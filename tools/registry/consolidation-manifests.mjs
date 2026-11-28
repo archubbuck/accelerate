@@ -92,7 +92,8 @@ export function familyManifest(name, description, catalog, readManifest) {
     peerDependencies = { ...sourcePeers };
   function addRange(set, dependency, range) {
     // A lower Angular floor and a narrower compatible range occur in legacy adapters.
-    if (dependency === "@angular/core") range = ">=19 <21";
+    if (id === "angular" && (dependency === "@angular/core" || dependency === "@angular/common")) range = ">=19 <23";
+    else if (dependency === "@angular/core") range = ">=19 <21";
     if (dependency === "tslib") range = "^2.6.2";
     assert.ok(
       !set[dependency] || set[dependency] === range,

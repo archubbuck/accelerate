@@ -1,0 +1,76 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const root = join(import.meta.dirname, "../..");
+const [angularVersion, source = "packed"] = process.argv.slice(2);
+if (!["21.2.0", "22.0.0"].includes(angularVersion) || !["packed", "npm"].includes(source)) {
+  throw new Error("Usage: node tools/registry/angular-consumer.mjs <21.2.0|22.0.0> [packed|npm]");
+}
+
+const directory = mkdtempSync(join(tmpdir(), "accelerate-angular-"));
+const run = (command, args, cwd = directory) =>
+  execFileSync(command, args, { cwd, stdio: "inherit" });
+try {
+  console.log(`Node ${process.version}`);
+  run("npm", ["--version"]);
+  const cli = join(directory, "cli");
+  mkdirSync(cli);
+  writeFileSync(join(cli, "package.json"), '{"private":true}\n');
+  run("npm", ["install", "--no-audit", "--no-fund", "--strict-peer-deps", `@angular/cli@${angularVersion}`], cli);
+  run(process.execPath, [
+    join(cli, "node_modules/@angular/cli/bin/ng.js"), "new", "consumer",
+    "--defaults", "--skip-git", "--skip-install", "--style=css", "--routing=false",
+    "--standalone=true", "--package-manager=npm",
+  ]);
+  const app = join(directory, "consumer");
+  const manifestPath = join(app, "package.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  for (const dependencies of [manifest.dependencies, manifest.devDependencies]) {
+    for (const name of Object.keys(dependencies)) {
+      if (name.startsWith("@angular/")) dependencies[name] = angularVersion;
+    }
+  }
+  const angularPackage = join(root, "packages/angular");
+  const version = JSON.parse(readFileSync(join(angularPackage, "package.json"), "utf8")).version;
+  if (source === "packed") {
+    const [archive] = JSON.parse(execFileSync("npm", [
+      "pack", "--json", "--ignore-scripts", "--pack-destination", directory,
+    ], { cwd: angularPackage, encoding: "utf8" }));
+    manifest.dependencies["@accelerate/angular"] = `file:${join(directory, archive.filename)}`;
+  } else {
+    manifest.dependencies["@accelerate/angular"] = version;
+  }
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  run("npm", ["install", "--no-audit", "--no-fund", "--strict-peer-deps"], app);
+  run("npm", ["ls", "@accelerate/angular", "@angular/core", "@angular/common", "@angular/compiler", "@angular/compiler-cli", "@angular/cli", "typescript"], app);
+  writeFileSync(join(app, "src/main.ts"), `
+import { Component, inject } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { AuthCanDirective, AuthorizationService, provideAuthorization } from '@accelerate/angular/authorization';
+import { injectLogger, provideLogging } from '@accelerate/angular/logging';
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [AuthCanDirective],
+  template: \`<span *authCan="'documents.read'">Authorized</span>\`
+})
+class App {
+  readonly auth = inject(AuthorizationService);
+  readonly logger = injectLogger('consumer');
+}
+
+bootstrapApplication(App, {
+  providers: [
+    provideAuthorization({ loader: async () => ({ userId: 'demo', roles: ['reader'], permissions: ['documents.read'] }) }),
+    provideLogging({ service: 'consumer' })
+  ]
+}).catch(console.error);
+`);
+  run("npm", ["run", "build", "--", "--configuration", "production"], app);
+  console.log(`Angular ${angularVersion} ${source} consumer production build succeeded`);
+} finally {
+  rmSync(directory, { recursive: true, force: true });
+}
