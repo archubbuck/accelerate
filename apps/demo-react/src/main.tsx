@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { AuthorizationProvider } from "@accelerate/authorization-react";
 import { App } from "./App";
+import "@accelerate/ui/theme.css";
 import "./style.css";
 const client = { async load() {
   const response = await fetch("/api/authorization/me", { credentials: "include" });
