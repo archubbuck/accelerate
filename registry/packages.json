@@ -2533,7 +2533,7 @@
       "priority": "P1",
       "wave": 9,
       "path": "packages/sdk",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": [],
       "description": "Accelerate — Find Accelerate packages, install examples and migration guides.",
       "publication": {
@@ -2685,9 +2685,9 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": [],
-      "description": "Accelerate — Framework-neutral state, forms, notifications and tables.",
+      "description": "Accelerate — Framework-neutral theme, state, forms, notifications and tables.",
       "publication": {
         "status": "unpublished"
       },
@@ -2705,7 +2705,7 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.1.14",
+      "version": "0.2.0",
       "dependencies": [
         "config",
         "http",
@@ -2713,7 +2713,7 @@
         "observability",
         "ui"
       ],
-      "description": "Accelerate — React bindings for Accelerate.",
+      "description": "Accelerate — React bindings and styled UI components for Accelerate.",
       "publication": {
         "status": "unpublished"
       },
@@ -2737,7 +2737,7 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.1.14",
+      "version": "0.1.15",
       "dependencies": [
         "config",
         "http",
