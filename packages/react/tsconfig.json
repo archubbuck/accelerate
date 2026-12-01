@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.features.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "exclude": []
+}

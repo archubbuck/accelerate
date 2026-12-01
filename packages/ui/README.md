@@ -1,8 +1,10 @@
 # Accelerate UI
 
-Framework-neutral state, forms, notifications and tables.
+Framework-neutral theme, state, forms, notifications and tables.
 
 Install with `npm install @accelerate/ui`. See the [Accelerate SDK catalog](https://www.npmjs.com/package/@accelerate/sdk) for the other packages.
+
+Import `@accelerate/ui/theme.css` once and apply `acc-theme` to the application root. The light theme is the default. Set `data-theme="dark"` on the root for the dark theme. Components and tokens are scoped to that root.
 
 ## Import migration
 
