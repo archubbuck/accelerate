@@ -10,5 +10,9 @@ for (const name of Object.keys(dependencies).filter(name => name.startsWith("@ac
   assert.equal(realpathSync(directory), directory, name + " must be installed in the demo");
   console.log(`${name}@${manifest.version} installed`);
 }
-assert.equal(typeof (await import("@accelerate/react/components")).PageHeader, "function");
-assert.ok(readFileSync(new URL(import.meta.resolve("@accelerate/ui/theme.css")), "utf8").includes(".acc-theme"));
+const { DataTable, MetricCard } = await import("@accelerate/react/components");
+assert.equal(typeof DataTable, "function");
+assert.equal(typeof MetricCard, "function");
+const theme = readFileSync(new URL(import.meta.resolve("@accelerate/ui/theme.css")), "utf8");
+assert.ok(theme.includes(".acc-table"));
+assert.ok(theme.includes(".acc-metric"));
