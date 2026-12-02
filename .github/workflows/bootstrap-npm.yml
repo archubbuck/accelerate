@@ -23,6 +23,9 @@ jobs:
         env:
           CONFIRM: ${{ inputs.confirm }}
         run: |
+          # Ignore accidental whitespace from pasted or mobile input.
+          CONFIRM="${CONFIRM#"${CONFIRM%%[![:space:]]*}"}"
+          CONFIRM="${CONFIRM%"${CONFIRM##*[![:space:]]}"}"
           if [ "$CONFIRM" != BOOTSTRAP ]; then
             echo '::error::Enter BOOTSTRAP exactly in the confirmation field.'
             exit 1
