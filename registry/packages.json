@@ -2533,7 +2533,7 @@
       "priority": "P1",
       "wave": 9,
       "path": "packages/sdk",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": [],
       "description": "Accelerate — Find Accelerate packages, install examples and migration guides.",
       "publication": {
@@ -2685,7 +2685,7 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": [],
       "description": "Accelerate — Framework-neutral theme, state, forms, notifications and tables.",
       "publication": {
@@ -2705,7 +2705,7 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": [
         "config",
         "http",
@@ -2737,7 +2737,7 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.1.16",
+      "version": "0.1.17",
       "dependencies": [
         "config",
         "http",

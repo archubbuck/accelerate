@@ -82,3 +82,79 @@ export function InlineNotice({ tone = "info", role, className, ...props }: Inlin
     />
   );
 }
+
+export type DataTableProps = {
+  caption: string;
+  hideCaption?: boolean;
+  className?: string;
+} & (
+  | { children: ReactNode; state?: never }
+  | {
+      children?: never;
+      state: { kind: "loading" | "empty" | "error"; message: ReactNode };
+    }
+);
+
+export function DataTable({ caption, hideCaption = false, children, className, state }: DataTableProps) {
+  const containerClass = ["acc-table-container", className].filter(Boolean).join(" ");
+
+  if (state) {
+    return (
+      <div className={containerClass} role="group" aria-label={caption}>
+        <InlineNotice tone={state.kind === "error" ? "error" : "info"}>
+          {state.message}
+        </InlineNotice>
+      </div>
+    );
+  }
+
+  return (
+    <div className={containerClass} role="region" aria-label={caption} tabIndex={0}>
+      <table className="acc-table">
+        <caption className={hideCaption ? "acc-table-caption-hidden" : undefined}>{caption}</caption>
+        {children}
+      </table>
+    </div>
+  );
+}
+
+export type MetricCardProps = Omit<ComponentPropsWithoutRef<"dl">, "children"> & {
+  label: ReactNode;
+  value: ReactNode;
+  description?: ReactNode;
+};
+
+export function MetricCard({ label, value, description, className, ...props }: MetricCardProps) {
+  return (
+    <dl {...props} className={["acc-card", "acc-metric", className].filter(Boolean).join(" ")}>
+      <dt>{label}</dt>
+      <dd>
+        <div className="acc-metric-value">{value}</div>
+        {description != null && <div className="acc-description">{description}</div>}
+      </dd>
+    </dl>
+  );
+}
+
+export type DetailListItem = {
+  id: string;
+  label: ReactNode;
+  value: ReactNode;
+};
+
+export type DetailListProps = Omit<ComponentPropsWithoutRef<"dl">, "children"> & {
+  items: readonly DetailListItem[];
+};
+
+export function DetailList({ items, className, ...props }: DetailListProps) {
+  return (
+    <dl {...props} className={["acc-detail-list", className].filter(Boolean).join(" ")}>
+      {items.map(({ id, label, value }) => (
+        <div key={id}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

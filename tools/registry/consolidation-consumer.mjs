@@ -110,7 +110,7 @@ try {
   const uiBundle = await build({
     absWorkingDir: directory,
     stdin: {
-      contents: 'import "@accelerate/ui/theme.css"; export { AppShell, PageHeader } from "@accelerate/react/components";',
+      contents: 'import "@accelerate/ui/theme.css"; export { AppShell, DataTable, DetailList, MetricCard, PageHeader } from "@accelerate/react/components";',
       resolveDir: directory,
     },
     bundle: true,
@@ -120,7 +120,9 @@ try {
     write: false,
   });
   const bundledTheme = uiBundle.outputFiles.find(file => file.path.endsWith(".css"));
-  assert.match(bundledTheme?.text ?? "", /\.acc-theme/);
+  for (const cssClass of [".acc-theme", ".acc-table", ".acc-detail-list", ".acc-metric"]) {
+    assert.ok(bundledTheme?.text.includes(cssClass), "Missing style for " + cssClass);
+  }
   writeFileSync(
     join(directory, "smoke.mjs"),
     `
@@ -129,7 +131,9 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AppShell, Button, FormField, InlineNotice, PageHeader, SectionCard } from "@accelerate/react/components";
+import {
+  AppShell, Button, DataTable, DetailList, FormField, InlineNotice, MetricCard, PageHeader, SectionCard,
+} from "@accelerate/react/components";
 import { catalog } from "@accelerate/sdk";
 import "@angular/compiler";
 import { createHttpClient, HttpStatusError, composeMiddleware } from "@accelerate/http";
@@ -168,6 +172,35 @@ assert.match(sample, /type="button"[^>]*>Clear/);
 assert.match(sample, /role="alert"[^>]*>Request failed/);
 const skipTarget = sample.match(/class="acc-skip-link" href="#([^"]+)"/)?.[1];
 assert.ok(skipTarget && sample.includes('id="' + skipTarget + '"'));
+
+const permissionMatrix = renderToStaticMarkup(h(DataTable, {
+  caption: "Effective permissions", hideCaption: true,
+},
+h("thead", null, h("tr", null, h("th", { scope: "col" }, "Permission"), h("th", { scope: "col" }, "Access"))),
+h("tbody", null, h("tr", null, h("th", { scope: "row" }, "documents.read"), h("td", null, "Allowed")))));
+assert.match(permissionMatrix, /role="region" aria-label="Effective permissions" tabindex="0"/);
+assert.ok(permissionMatrix.includes('<caption class="acc-table-caption-hidden">Effective permissions</caption>'));
+assert.ok(permissionMatrix.includes('<th scope="row">documents.read</th><td>Allowed</td>'));
+
+const closes = renderToStaticMarkup(h(DataTable, { caption: "Daily closing prices" },
+  h("tbody", null, h("tr", null, h("th", { scope: "row" }, "2026-12-01"),
+    h("td", { "data-align": "end" }, "$100.00")))));
+assert.ok(closes.includes("<caption>Daily closing prices</caption>"));
+assert.ok(closes.includes('<td data-align="end">$100.00</td>'));
+for (const [kind, role] of [["loading", "status"], ["empty", "status"], ["error", "alert"]]) {
+  const state = renderToStaticMarkup(h(DataTable, {
+    caption: "Daily closing prices", state: { kind, message: "Price history update" },
+  }));
+  assert.ok(state.includes('role="' + role + '"'));
+  assert.ok(state.includes("Price history update"));
+  assert.ok(!state.includes("<table"));
+}
+const summary = renderToStaticMarkup(h("section", null,
+  h(MetricCard, { label: "Available cash", value: "$100.00", description: "Practice balance" }),
+  h(DetailList, { items: [{ id: "latest", label: "Latest close", value: "$99.00" }] })));
+assert.ok(summary.includes('<dt>Available cash</dt><dd><div class="acc-metric-value">$100.00</div>'));
+assert.ok(summary.includes('<div class="acc-description">Practice balance</div>'));
+assert.ok(summary.includes('<dt>Latest close</dt><dd>$99.00</dd>'));
 
 assert.equal(HttpStatusError, client.HttpStatusError);
 const [streamClient, streamServer] = createMemoryStreamingPair();

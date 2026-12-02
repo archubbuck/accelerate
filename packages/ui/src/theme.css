@@ -267,6 +267,96 @@
   color: var(--acc-error-text);
 }
 
+.acc-theme .acc-table-container {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
+}
+
+.acc-theme .acc-table-container:focus-visible {
+  outline: 2px solid var(--acc-focus);
+  outline-offset: 3px;
+}
+
+.acc-theme .acc-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.acc-theme .acc-table caption {
+  padding-block-end: var(--acc-space-1);
+  text-align: start;
+  font-weight: 650;
+}
+
+.acc-theme .acc-table caption.acc-table-caption-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.acc-theme .acc-table > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+  padding: var(--acc-space-2);
+  border-block-end: 1px solid var(--acc-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.acc-theme .acc-table > thead > tr > th {
+  background: var(--acc-selected);
+}
+
+.acc-theme .acc-table > :is(thead, tbody, tfoot) > tr > [data-align="end"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.acc-theme :is(.acc-metric, .acc-detail-list) {
+  margin: 0;
+}
+
+.acc-theme :is(.acc-metric, .acc-detail-list) dt {
+  color: var(--acc-muted);
+}
+
+.acc-theme :is(.acc-metric, .acc-detail-list) dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.acc-theme .acc-metric-value {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 750;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.acc-theme .acc-metric dd > * {
+  margin-block-start: 0.25rem;
+}
+
+.acc-theme .acc-detail-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--acc-space-2);
+  padding-block: var(--acc-space-1);
+  border-block-end: 1px solid var(--acc-border);
+}
+
+.acc-theme .acc-detail-list dt {
+  overflow-wrap: anywhere;
+}
+
+.acc-theme .acc-detail-list dd {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
 .acc-theme .acc-menu-toggle {
   display: none;
 }

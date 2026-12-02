@@ -38,3 +38,31 @@ The default theme uses the light Trading Lab practice palette. Set `data-theme="
 `AppShell` renders the main landmark and provides a keyboard-accessible skip link. Supply the current navigation item from your router, using `current: "page"` for an exact match and `current: "location"` for a parent item. Its navigation uses standard links by default. In a Next.js client component, pass `linkComponent={Link}` from `next/link` to preserve client-side navigation. Brand and account slots accept app-owned links or controls.
 
 Use a unique `id` for each `FormField`. Its description and error are associated with the input. `Button` defaults to `type="button"`. Set `type="submit"` for a form submission. `InlineNotice` uses a polite status for informational updates and an alert for errors by default. For dynamic updates, mount the notice before changing its contents so assistive technology can announce the change.
+
+## Tables and summaries
+
+Use the native table elements inside `DataTable` to keep captions, row headers, and column headers meaningful. The table scrolls within its own keyboard-focusable region. Set `data-align="end"` on numeric headers and cells for consistent alignment and tabular numbers. Use `hideCaption` when a nearby heading already names the table so the caption remains available to assistive technology.
+
+```tsx
+import { DataTable, DetailList, MetricCard, SectionCard } from "@accelerate/react/components";
+
+export function PriceSummary() {
+  return (
+    <SectionCard aria-label="Price summary">
+      <MetricCard label="Latest close" value="$101.25" description="December 1" />
+      <DetailList items={[{ id: "sessions", label: "Trading sessions", value: 2 }]} />
+      <DataTable caption="Daily closing prices">
+        <thead>
+          <tr><th scope="col">Date</th><th scope="col" data-align="end">Close</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">December 1</th><td data-align="end">$101.25</td></tr>
+          <tr><th scope="row">November 30</th><td data-align="end">$100.00</td></tr>
+        </tbody>
+      </DataTable>
+    </SectionCard>
+  );
+}
+```
+
+Pass `state={{ kind: "empty", message: "No matching records." }}` in place of table children to present an empty state. Use `kind: "loading"` for pending data or `kind: "error"` for a failed request. Row formatting, sorting, and paging stay with the consumer. For an interactive data source, pair the renderer with `createTable` from `@accelerate/ui/tables` and `useTableSnapshot` from `@accelerate/react/tables`.

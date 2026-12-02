@@ -1,6 +1,6 @@
 {
   "name": "@accelerate/sdk",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Accelerate — Find Accelerate packages, install examples and migration guides.",
   "keywords": [
     "accelerate",
