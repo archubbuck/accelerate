@@ -1,6 +1,6 @@
 {
   "name": "@accelerate/angular",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "Accelerate — Angular bindings for Accelerate.",
   "keywords": [
     "accelerate",
@@ -87,8 +87,8 @@
     "@accelerate/tables-angular": "0.1.0"
   },
   "peerDependencies": {
-    "@angular/core": ">=19 <21",
-    "@angular/common": ">=19 <21",
+    "@angular/core": ">=19 <23",
+    "@angular/common": ">=19 <23",
     "rxjs": "^7.4.0"
   },
   "peerDependenciesMeta": {

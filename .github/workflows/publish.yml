@@ -61,5 +61,13 @@ jobs:
         run: node tools/registry/release.mjs pack
       - name: Verify consolidated packages in a clean consumer
         run: node tools/registry/consolidation-consumer.mjs
+      - name: Verify packed Angular consumers
+        run: |
+          node tools/registry/angular-consumer.mjs 21.2.0 packed
+          node tools/registry/angular-consumer.mjs 22.0.0 packed
       - name: Publish missing package versions
         run: node tools/registry/release.mjs publish
+      - name: Verify published Angular consumers
+        run: |
+          node tools/registry/angular-consumer.mjs 21.2.0 npm
+          node tools/registry/angular-consumer.mjs 22.0.0 npm

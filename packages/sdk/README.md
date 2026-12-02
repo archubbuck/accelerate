@@ -16,7 +16,7 @@ Choose the package you need. For the HTTP family, run `npm install @accelerate/h
 | [@accelerate/config](https://www.npmjs.com/package/@accelerate/config) | 0.1.0 | Configuration, secrets and feature flags. |
 | [@accelerate/ui](https://www.npmjs.com/package/@accelerate/ui) | 0.2.0 | Framework-neutral theme, state, forms, notifications and tables. |
 | [@accelerate/react](https://www.npmjs.com/package/@accelerate/react) | 0.2.0 | React bindings and styled UI components for Accelerate. |
-| [@accelerate/angular](https://www.npmjs.com/package/@accelerate/angular) | 0.1.15 | Angular bindings for Accelerate. |
+| [@accelerate/angular](https://www.npmjs.com/package/@accelerate/angular) | 0.1.16 | Angular bindings for Accelerate. |
 | [@accelerate/ai](https://www.npmjs.com/package/@accelerate/ai) | 0.4.9 | Model gateways, prompts, structured output, agents and evaluation. |
 | [@accelerate/testing](https://www.npmjs.com/package/@accelerate/testing) | 0.1.10 | Fixtures, transport helpers, contract and architecture tests. |
 | [@accelerate/tooling](https://www.npmjs.com/package/@accelerate/tooling) | 0.1.0 | Scaffolding, agent operations, AST tools and developer presets. |
