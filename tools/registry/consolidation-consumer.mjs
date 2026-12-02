@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { packageClosure } from "./consumer-dependencies.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -10,18 +11,6 @@ const catalogSource = JSON.parse(
   readFileSync(join(root, "registry/consolidation.json"), "utf8"),
 );
 const families = Object.keys(catalogSource.families);
-function closure(name, result = new Set()) {
-  if (result.has(name)) return result;
-  result.add(name);
-  const dir = name.split("/")[1];
-  const manifest = JSON.parse(
-    readFileSync(join(root, "packages", dir, "package.json"), "utf8"),
-  );
-  for (const dependency of Object.keys(manifest.dependencies ?? {})) {
-    if (families.includes(dependency)) closure(dependency, result);
-  }
-  return result;
-}
 const directory = mkdtempSync(join(tmpdir(), "accelerate-consolidation-"));
 const npmJson = (args, cwd) =>
   JSON.parse(execFileSync("npm", args, { cwd, encoding: "utf8" }));
@@ -58,7 +47,7 @@ try {
     ]);
   install(
     archives.get("@accelerate/sdk"),
-    ...Array.from(closure("@accelerate/http"), (name) => archives.get(name)),
+    ...Array.from(packageClosure("@accelerate/http"), (name) => archives.get(name)),
   );
   await build({
     absWorkingDir: directory,
