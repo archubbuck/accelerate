@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Can, useAuthorization } from "@accelerate/authorization-react";
-import { Button, InlineNotice, PageHeader, SectionCard } from "@accelerate/react/components";
+import { Button, DataTable, InlineNotice, MetricCard, PageHeader, SectionCard } from "@accelerate/react/components";
 type Person = { id: string; name: string; role: string };
 type Document = { id: string; title: string; body: string; status: string };
 type Decision = { allowed: boolean; permission: string; reason: string; matchedRoles: string[] };
@@ -56,19 +56,22 @@ export function App() {
         </div>}
       />
       {message && <InlineNotice>{message} <Button variant="secondary" onClick={() => setMessage("")}>Dismiss</Button></InlineNotice>}
-      <section className="summary"><div><strong>Status</strong><span>{auth.status}</span></div><div><strong>User</strong><span>{auth.userId ?? "Not selected"}</span></div><div><strong>Roles</strong><span>{auth.roles.join(", ") || "None"}</span></div><div><strong>Permissions</strong><span>{auth.permissions.length}</span></div></section>
+      <section className="summary" aria-label="Authorization summary">
+        <MetricCard label="Status" value={auth.status} />
+        <MetricCard label="User" value={auth.userId ?? "Not selected"} />
+        <MetricCard label="Roles" value={auth.roles.join(", ") || "None"} />
+        <MetricCard label="Permissions" value={auth.permissions.length} />
+      </section>
       {tab === "documents" && <section className="card"><h3>Document workspace</h3><Can permission="documents.create"><button onClick={() => { const title = prompt("Document title"); if (title) void action(() => api("/documents", json("POST", { title }))); }}>+ New document</button></Can><div className="grid">{documents.map(doc => <article key={doc.id}><span className="tag">{doc.status}</span><h3>{doc.title}</h3><p>{doc.body}</p><Can permission="documents.edit"><button onClick={() => { const title = prompt("Rename document",doc.title); if (title) void action(() => api("/documents/"+doc.id,json("PATCH",{title,body:doc.body}))); }}>Edit</button></Can><Can permission="documents.approve"><button onClick={() => void action(() => api("/documents/"+doc.id+"/approve",json("POST")))}>Approve</button></Can><Can permission="documents.delete"><button onClick={() => void action(() => api("/documents/"+doc.id,json("DELETE")))}>Delete</button></Can></article>)}</div>{!auth.can("documents.read") && <p>Choose an identity with document access.</p>}</section>}
       {tab === "permissions" && <SectionCard aria-label="Effective permission matrix">
         <h2>Effective permission matrix</h2>
-        <div className="permission-table">
-          <table>
-            <thead><tr><th scope="col">Permission</th><th scope="col">Description</th><th scope="col">Access</th></tr></thead>
-            <tbody>{Object.entries(catalog).map(([key, description]) => <tr key={key}>
-              <td><code>{key}</code></td><td>{description}</td>
-              <td className={auth.can(key) ? "yes" : "no"}>{auth.can(key) ? "Allowed" : "Denied"}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>
+        <DataTable caption="Effective permission matrix" hideCaption>
+          <thead><tr><th scope="col">Permission</th><th scope="col">Description</th><th scope="col">Access</th></tr></thead>
+          <tbody>{Object.entries(catalog).map(([key, description]) => <tr key={key}>
+            <th scope="row"><code>{key}</code></th><td>{description}</td>
+            <td className={auth.can(key) ? "yes" : "no"}>{auth.can(key) ? "Allowed" : "Denied"}</td>
+          </tr>)}</tbody>
+        </DataTable>
         <h2>Decision inspector</h2>
         <div className="permission-controls">
           <div className="demo-field">
