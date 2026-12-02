@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { packageClosure } from "./consumer-dependencies.mjs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,10 +36,13 @@ try {
   const angularPackage = join(root, "packages/angular");
   const version = JSON.parse(readFileSync(join(angularPackage, "package.json"), "utf8")).version;
   if (source === "packed") {
-    const [archive] = JSON.parse(execFileSync("npm", [
-      "pack", "--json", "--ignore-scripts", "--pack-destination", directory,
-    ], { cwd: angularPackage, encoding: "utf8" }));
-    manifest.dependencies["@accelerate/angular"] = `file:${join(directory, archive.filename)}`;
+    for (const name of packageClosure("@accelerate/angular")) {
+      const packagePath = join(root, "packages", name.split("/")[1]);
+      const [archive] = JSON.parse(execFileSync("npm", [
+        "pack", "--json", "--ignore-scripts", "--pack-destination", directory,
+      ], { cwd: packagePath, encoding: "utf8" }));
+      manifest.dependencies[name] = `file:${join(directory, archive.filename)}`;
+    }
   } else {
     manifest.dependencies["@accelerate/angular"] = version;
   }

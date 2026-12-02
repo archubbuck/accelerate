@@ -6,7 +6,7 @@ Choose the package you need. For the HTTP family, run `npm install @accelerate/h
 
 | Package | Version | Capability |
 | --- | --- | --- |
-| [@accelerate/sdk](https://www.npmjs.com/package/@accelerate/sdk) | 0.2.1 | Find Accelerate packages, install examples and migration guides. |
+| [@accelerate/sdk](https://www.npmjs.com/package/@accelerate/sdk) | 0.2.2 | Find Accelerate packages, install examples and migration guides. |
 | [@accelerate/core](https://www.npmjs.com/package/@accelerate/core) | 0.2.0 | Time, decimal arithmetic, validation and shared errors. |
 | [@accelerate/identity](https://www.npmjs.com/package/@accelerate/identity) | 0.5.8 | Authentication, authorization, API keys and auditing. |
 | [@accelerate/http](https://www.npmjs.com/package/@accelerate/http) | 0.3.8 | HTTP clients, Node adapters, resilience, rate limiting and OpenAPI. |
@@ -14,9 +14,9 @@ Choose the package you need. For the HTTP family, run `npm install @accelerate/h
 | [@accelerate/messaging](https://www.npmjs.com/package/@accelerate/messaging) | 0.3.0 | Events, jobs, workflows, scheduling and transactional outbox. |
 | [@accelerate/observability](https://www.npmjs.com/package/@accelerate/observability) | 0.1.0 | Logging, metrics, tracing, diagnostics and health checks. |
 | [@accelerate/config](https://www.npmjs.com/package/@accelerate/config) | 0.1.0 | Configuration, secrets and feature flags. |
-| [@accelerate/ui](https://www.npmjs.com/package/@accelerate/ui) | 0.2.0 | Framework-neutral theme, state, forms, notifications and tables. |
-| [@accelerate/react](https://www.npmjs.com/package/@accelerate/react) | 0.2.0 | React bindings and styled UI components for Accelerate. |
-| [@accelerate/angular](https://www.npmjs.com/package/@accelerate/angular) | 0.1.16 | Angular bindings for Accelerate. |
+| [@accelerate/ui](https://www.npmjs.com/package/@accelerate/ui) | 0.3.0 | Framework-neutral theme, state, forms, notifications and tables. |
+| [@accelerate/react](https://www.npmjs.com/package/@accelerate/react) | 0.3.0 | React bindings and styled UI components for Accelerate. |
+| [@accelerate/angular](https://www.npmjs.com/package/@accelerate/angular) | 0.1.17 | Angular bindings for Accelerate. |
 | [@accelerate/ai](https://www.npmjs.com/package/@accelerate/ai) | 0.4.9 | Model gateways, prompts, structured output, agents and evaluation. |
 | [@accelerate/testing](https://www.npmjs.com/package/@accelerate/testing) | 0.1.10 | Fixtures, transport helpers, contract and architecture tests. |
 | [@accelerate/tooling](https://www.npmjs.com/package/@accelerate/tooling) | 0.1.0 | Scaffolding, agent operations, AST tools and developer presets. |
