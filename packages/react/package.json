@@ -1,7 +1,7 @@
 {
   "name": "@accelerate/react",
-  "version": "0.1.14",
-  "description": "Accelerate — React bindings for Accelerate.",
+  "version": "0.2.0",
+  "description": "Accelerate — React bindings and styled UI components for Accelerate.",
   "keywords": [
     "accelerate",
     "typescript",
@@ -15,6 +15,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./components": {
+      "types": "./dist/features/components.d.ts",
+      "default": "./dist/features/components.js"
     },
     "./authentication": {
       "types": "./dist/modules/authentication-react/dist/index.d.ts",
@@ -54,7 +58,8 @@
   ],
   "scripts": {
     "build": "node ../../tools/registry/consolidation.mjs build react",
-    "typecheck": "tsc --noEmit --skipLibCheck --module NodeNext --moduleResolution NodeNext dist/index.d.ts"
+    "typecheck": "tsc --noEmit --skipLibCheck --module NodeNext --moduleResolution NodeNext dist/index.d.ts",
+    "test": "vitest run src"
   },
   "repository": {
     "type": "git",
@@ -71,11 +76,12 @@
   "dependencies": {
     "@accelerate/identity": "0.5.8",
     "@accelerate/config": "0.1.0",
-    "@accelerate/ui": "0.1.0",
+    "@accelerate/ui": "0.2.0",
     "@accelerate/http": "0.3.8",
     "@accelerate/observability": "0.1.0"
   },
   "devDependencies": {
+    "@types/react": "^18.3.18",
     "@accelerate/authentication-react": "0.1.0",
     "@accelerate/authorization-react": "0.1.3",
     "@accelerate/config-react": "0.1.0",

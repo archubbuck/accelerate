@@ -1,10 +1,10 @@
 # Accelerate React
 
-React bindings for Accelerate.
+React bindings and styled UI components for Accelerate.
 
 Install with `npm install @accelerate/react`. See the [Accelerate SDK catalog](https://www.npmjs.com/package/@accelerate/sdk) for the other packages.
 
-Use React 18 or newer and matching React declarations for TypeScript projects.
+Use React 18 or newer and matching React declarations for TypeScript projects. See the [sample app UI guide](https://github.com/archubbuck/accelerate/blob/main/docs/sample-app-ui.md) for the styled components and theme.
 
 ## Import migration
 

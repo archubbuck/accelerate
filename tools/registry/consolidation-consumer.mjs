@@ -96,6 +96,7 @@ try {
   install(
     ...archives.values(),
     "react@19",
+    "react-dom@19",
     "@types/react@19",
     "@angular/core@19",
     "@angular/common@19",
@@ -106,12 +107,29 @@ try {
     "pg@8",
     "@types/pg@8",
   );
+  const uiBundle = await build({
+    absWorkingDir: directory,
+    stdin: {
+      contents: 'import "@accelerate/ui/theme.css"; export { AppShell, PageHeader } from "@accelerate/react/components";',
+      resolveDir: directory,
+    },
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    outdir: directory,
+    write: false,
+  });
+  const bundledTheme = uiBundle.outputFiles.find(file => file.path.endsWith(".css"));
+  assert.match(bundledTheme?.text ?? "", /\.acc-theme/);
   writeFileSync(
     join(directory, "smoke.mjs"),
     `
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppShell, Button, FormField, InlineNotice, PageHeader, SectionCard } from "@accelerate/react/components";
 import { catalog } from "@accelerate/sdk";
 import "@angular/compiler";
 import { createHttpClient, HttpStatusError, composeMiddleware } from "@accelerate/http";
@@ -130,6 +148,26 @@ import { createStateMachine, createMemoryStateMachineStore } from "@accelerate/c
 import { preview } from "./node_modules/@accelerate/http/dist/operations/rate-limit-core/preview.mjs";
 import { discoverPackageOperations, validatePackageOperations } from "@accelerate/tooling/registry";
 import { readFileSync } from "node:fs";
+
+const sample = renderToStaticMarkup(h("div", { className: "acc-theme" },
+  h(AppShell, {
+    brand: h("a", { href: "/" }, "AccessLab"),
+    links: [{ href: "/permissions", label: "Permissions", current: "page" }],
+    account: h("a", { href: "/account" }, "Account"),
+  },
+  h(PageHeader, { title: "Permissions" }),
+  h(SectionCard, { "aria-label": "Find a permission" },
+    h(FormField, { id: "query", label: "Permission", description: "Use a name", error: "Required" }),
+    h(Button, null, "Clear"),
+    h(InlineNotice, { tone: "error" }, "Request failed")))));
+assert.ok(sample.includes("<h1>Permissions</h1>"));
+assert.match(sample, /aria-current="page"/);
+assert.match(sample, /aria-describedby="query-description query-error"/);
+assert.match(sample, /aria-invalid="true"/);
+assert.match(sample, /type="button"[^>]*>Clear/);
+assert.match(sample, /role="alert"[^>]*>Request failed/);
+const skipTarget = sample.match(/class="acc-skip-link" href="#([^"]+)"/)?.[1];
+assert.ok(skipTarget && sample.includes('id="' + skipTarget + '"'));
 
 assert.equal(HttpStatusError, client.HttpStatusError);
 const [streamClient, streamServer] = createMemoryStreamingPair();
@@ -220,13 +258,15 @@ import { durationMs } from "@accelerate/core/time";
 import { defineConfig } from "@accelerate/config/config";
 import { createStore } from "@accelerate/ui/state";
 import * as react from "@accelerate/react/authorization";
+import { AppShell, type AppShellProps } from "@accelerate/react/components";
+const shellProps: AppShellProps = { brand: "AccessLab", links: [], children: null };
 import * as angular from "@accelerate/angular/authorization";
 import { renderPrompt } from "@accelerate/ai/prompts";
 import { assertDefined } from "@accelerate/testing/core";
 import { parseSource } from "@accelerate/tooling/ast";
 void [catalog, client, preview, limiter, createPostgresDatabase, createMemoryEventBus,
   createLogger, definePermissions, durationMs, defineConfig, createStore,
-  react, angular, renderPrompt, assertDefined, parseSource];
+  react, angular, renderPrompt, assertDefined, parseSource, AppShell, shellProps];
 `,
   );
   run(process.execPath, [

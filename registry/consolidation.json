@@ -3,7 +3,7 @@
     "@accelerate/sdk": {
       "description": "Find Accelerate packages, install examples and migration guides.",
       "status": "stable",
-      "version": "0.2.0"
+      "version": "0.2.1"
     },
     "@accelerate/core": {
       "description": "Time, decimal arithmetic, validation and shared errors.",
@@ -58,18 +58,26 @@
       "status": "stable"
     },
     "@accelerate/ui": {
-      "description": "Framework-neutral state, forms, notifications and tables.",
-      "status": "stable"
+      "description": "Framework-neutral theme, state, forms, notifications and tables.",
+      "status": "stable",
+      "version": "0.2.0",
+      "stylesheets": ["theme.css"]
     },
     "@accelerate/react": {
-      "description": "React bindings for Accelerate.",
+      "description": "React bindings and styled UI components for Accelerate.",
       "status": "stable",
-      "version": "0.1.14"
+      "version": "0.2.0",
+      "sourceExports": {
+        "./components": "components"
+      },
+      "sourceDevDependencies": {
+        "@types/react": "^18.3.18"
+      }
     },
     "@accelerate/angular": {
       "description": "Angular bindings for Accelerate.",
       "status": "stable",
-      "version": "0.1.15"
+      "version": "0.1.16"
     },
     "@accelerate/ai": {
       "description": "Model gateways, prompts, structured output, agents and evaluation.",

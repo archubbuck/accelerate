@@ -1,0 +1,300 @@
+.acc-theme {
+  color-scheme: light;
+  --acc-canvas: #f7f7f2;
+  --acc-surface: #fffefa;
+  --acc-text: #182122;
+  --acc-muted: #4d5b59;
+  --acc-border: #d9ded7;
+  --acc-control-border: #74837f;
+  --acc-primary: #254d77;
+  --acc-primary-hover: #173d64;
+  --acc-on-primary: #fff;
+  --acc-selected: #eaf0f6;
+  --acc-focus: #376b9e;
+  --acc-success-bg: #e8f3ec;
+  --acc-success-text: #245940;
+  --acc-warning-bg: #fff2da;
+  --acc-warning-text: #554218;
+  --acc-error-bg: #fbe9e6;
+  --acc-error-text: #85281c;
+  --acc-font: system-ui, sans-serif;
+  --acc-space-1: 0.5rem;
+  --acc-space-2: 0.75rem;
+  --acc-space-3: 1rem;
+  --acc-space-4: 1.5rem;
+  --acc-radius-control: 0.5rem;
+  --acc-radius-card: 1rem;
+  --acc-content-width: 67.5rem;
+  --acc-control-height: 2.75rem;
+  min-block-size: 100dvh;
+  background: var(--acc-canvas);
+  color: var(--acc-text);
+  font: 1rem/1.55 var(--acc-font);
+}
+
+.acc-theme[data-theme="dark"] {
+  color-scheme: dark;
+  --acc-canvas: #101719;
+  --acc-surface: #182225;
+  --acc-text: #e5eceb;
+  --acc-muted: #a1b2b0;
+  --acc-border: #354748;
+  --acc-control-border: #6f8582;
+  --acc-primary: #91d9c2;
+  --acc-primary-hover: #adead7;
+  --acc-on-primary: #142923;
+  --acc-selected: #263d37;
+  --acc-focus: #a9e6d4;
+  --acc-success-bg: #203e34;
+  --acc-success-text: #a5ebce;
+  --acc-warning-bg: #3d321e;
+  --acc-warning-text: #f7d88d;
+  --acc-error-bg: #462826;
+  --acc-error-text: #ffb8ad;
+}
+
+.acc-theme :is(.acc-shell-header-inner, .acc-shell-content, .acc-card, .acc-button, .acc-field-input) {
+  box-sizing: border-box;
+}
+
+.acc-theme :is(.acc-shell-header a, .acc-button, .acc-field-input):focus-visible {
+  outline: 2px solid var(--acc-focus);
+  outline-offset: 3px;
+}
+
+.acc-theme .acc-shell-header {
+  position: relative;
+  background: var(--acc-surface);
+  border-block-end: 1px solid var(--acc-border);
+}
+
+.acc-theme :is(.acc-shell-header-inner, .acc-shell-content) {
+  max-inline-size: var(--acc-content-width);
+  margin-inline: auto;
+  padding-inline: var(--acc-space-4);
+}
+
+.acc-theme .acc-shell-header-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--acc-space-3);
+  min-block-size: 4rem;
+  padding-block: var(--acc-space-1);
+}
+
+.acc-theme .acc-shell-content {
+  padding-block: clamp(1.5rem, 4vw, 3rem);
+}
+
+.acc-theme .acc-brand {
+  min-inline-size: 0;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.acc-theme :is(.acc-brand a, .acc-primary-nav a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.acc-theme .acc-brand a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--acc-control-height);
+}
+
+.acc-theme .acc-primary-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.acc-theme .acc-primary-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--acc-control-height);
+  padding-inline: var(--acc-space-2);
+  border-radius: var(--acc-radius-control);
+  color: var(--acc-muted);
+  font-weight: 650;
+}
+
+.acc-theme .acc-primary-nav a:is(:hover, [aria-current]) {
+  background: var(--acc-selected);
+  color: var(--acc-primary);
+}
+
+.acc-theme .acc-account {
+  margin-inline-start: auto;
+}
+
+.acc-theme .acc-skip-link {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: var(--acc-space-1);
+  inset-inline-start: var(--acc-space-1);
+  translate: 0 -200%;
+  padding: var(--acc-space-2);
+  border-radius: var(--acc-radius-control);
+  background: var(--acc-surface);
+  color: var(--acc-primary);
+}
+
+.acc-theme .acc-skip-link:focus {
+  translate: 0;
+}
+
+.acc-theme .acc-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--acc-space-2) var(--acc-space-4);
+  margin-block-end: var(--acc-space-4);
+}
+
+.acc-theme .acc-page-header h1 {
+  margin: 0;
+  font-size: clamp(1.9rem, 5vw, 3rem);
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+}
+
+.acc-theme .acc-description {
+  color: var(--acc-muted);
+}
+
+.acc-theme .acc-page-header .acc-description {
+  margin-block-start: var(--acc-space-1);
+}
+
+.acc-theme .acc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--acc-space-1);
+}
+
+.acc-theme .acc-card {
+  min-inline-size: 0;
+  padding: clamp(1rem, 3vw, var(--acc-space-4));
+  border: 1px solid var(--acc-border);
+  border-radius: var(--acc-radius-card);
+  background: var(--acc-surface);
+}
+
+.acc-theme .acc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--acc-control-height);
+  padding: var(--acc-space-1) var(--acc-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--acc-radius-control);
+  background: var(--acc-primary);
+  color: var(--acc-on-primary);
+  font: 650 0.925rem/1.35 var(--acc-font);
+  text-align: center;
+  cursor: pointer;
+}
+
+.acc-theme .acc-button:hover:not(:disabled) {
+  background: var(--acc-primary-hover);
+}
+
+.acc-theme .acc-button[data-variant="secondary"] {
+  border-color: var(--acc-control-border);
+  background: var(--acc-surface);
+  color: var(--acc-primary);
+}
+
+.acc-theme .acc-button[data-variant="secondary"]:hover:not(:disabled) {
+  background: var(--acc-selected);
+}
+
+.acc-theme .acc-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.acc-theme .acc-field {
+  display: grid;
+  gap: var(--acc-space-1);
+}
+
+.acc-theme .acc-field label {
+  font-weight: 650;
+}
+
+.acc-theme .acc-field-input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--acc-control-height);
+  padding: var(--acc-space-1) var(--acc-space-2);
+  border: 1px solid var(--acc-control-border);
+  border-radius: var(--acc-radius-control);
+  background: var(--acc-surface);
+  color: var(--acc-text);
+  font: inherit;
+}
+
+.acc-theme .acc-field-input[aria-invalid="true"] {
+  border-color: var(--acc-error-text);
+}
+
+.acc-theme .acc-field-error {
+  color: var(--acc-error-text);
+}
+
+.acc-theme .acc-notice {
+  padding: var(--acc-space-2) var(--acc-space-3);
+  border-radius: var(--acc-radius-control);
+  background: var(--acc-selected);
+  color: var(--acc-text);
+}
+
+.acc-theme .acc-notice[data-tone="success"] {
+  background: var(--acc-success-bg);
+  color: var(--acc-success-text);
+}
+
+.acc-theme .acc-notice[data-tone="warning"] {
+  background: var(--acc-warning-bg);
+  color: var(--acc-warning-text);
+}
+
+.acc-theme .acc-notice[data-tone="error"] {
+  background: var(--acc-error-bg);
+  color: var(--acc-error-text);
+}
+
+.acc-theme .acc-menu-toggle {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .acc-theme :is(.acc-shell-header-inner, .acc-shell-content) {
+    padding-inline: var(--acc-space-3);
+  }
+
+  .acc-theme .acc-shell-header-inner {
+    flex-wrap: wrap;
+    gap: var(--acc-space-1);
+  }
+
+  .acc-theme .acc-brand {
+    flex: 1;
+  }
+
+  .acc-theme .acc-menu-toggle {
+    display: inline-flex;
+  }
+
+  .acc-theme .acc-primary-nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .acc-theme .acc-primary-nav[data-open="false"] {
+    display: none;
+  }
+}

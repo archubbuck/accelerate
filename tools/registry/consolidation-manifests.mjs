@@ -77,6 +77,12 @@ export function familyManifest(name, description, catalog, readManifest) {
       tag: "latest",
     },
   };
+  const stylesheets = catalog.families[name].stylesheets ?? [];
+  if (stylesheets.length) manifest.sideEffects = stylesheets.map(file => "./dist/" + file);
+  for (const file of stylesheets) {
+    assert.match(file, /^[a-z0-9-]+\.css$/);
+    manifest.exports["./" + file] = "./dist/" + file;
+  }
   for (const [subpath, source] of Object.entries(catalog.families[name].sourceExports ?? {})) {
     assert.match(subpath, /^\.\/[a-z0-9][a-z0-9/-]*$/);
     assert.match(source, /^[a-z0-9][a-z0-9/-]*$/);
