@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { packageClosure } from "./consumer-dependencies.mjs";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -48,22 +48,26 @@ try {
     }
   } else {
     manifest.dependencies["@accelerate/angular"] = version(angularPackage);
+    manifest.dependencies["@accelerate/ui"] = version(join(root, "packages/ui"));
     manifest.devDependencies["@accelerate/tooling"] = version(toolingPackage);
   }
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   run("npm", ["install", "--no-audit", "--no-fund", "--strict-peer-deps"], app);
   run("npm", ["ls", "@accelerate/angular", "@angular/core", "@angular/common", "@angular/compiler", "@angular/compiler-cli", "@angular/cli", "typescript"], app);
+  cpSync(join(import.meta.dirname, "fixtures/angular-schedule"), join(app, "src/schedule"), { recursive: true });
+  writeFileSync(join(app, "src/styles.css"), '@import "@accelerate/ui/theme.css";\n');
   writeFileSync(join(app, "src/main.ts"), `
 import { Component, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { AuthCanDirective, AuthorizationService, provideAuthorization } from '@accelerate/angular/authorization';
 import { injectLogger, provideLogging } from '@accelerate/angular/logging';
+import { SchedulePage, SCHEDULE_CLIENT } from './schedule/schedule-page';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [AuthCanDirective],
-  template: \`<span *authCan="'documents.read'">Authorized</span>\`
+  imports: [AuthCanDirective, SchedulePage],
+  template: \`<span *authCan="'documents.read'">Authorized</span><app-schedule-page />\`
 })
 class App {
   readonly auth = inject(AuthorizationService);
@@ -73,11 +77,17 @@ class App {
 bootstrapApplication(App, {
   providers: [
     provideAuthorization({ loader: async () => ({ userId: 'demo', roles: ['reader'], permissions: ['documents.read'] }) }),
-    provideLogging({ service: 'consumer' })
+    provideLogging({ service: 'consumer' }),
+    { provide: SCHEDULE_CLIENT, useValue: {
+      async list() {
+        return { entries: [{ scheduleId: 'schedule-1', label: 'Schedule 1' }], totalCount: 1 };
+      }
+    } }
   ]
 }).catch(console.error);
 `);
   run("npm", ["run", "build", "--", "--configuration", "production"], app);
+  run("npm", ["test", "--", "--watch=false", "--include=src/schedule/schedule-page.spec.ts"], app);
   verifyMigration(app);
   run("npm", ["run", "build", "--", "--configuration", "production"], app);
   console.log(`Angular ${angularVersion} ${source} standalone and migrated NgModule production builds succeeded`);

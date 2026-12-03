@@ -25,3 +25,10 @@ Accelerate should support two entry points for Angular teams. A new application 
 - Resolve the project license and dependency license inventory, private vulnerability reporting, SBOM and provenance evidence, supported versions and response ownership before requesting production approval.
 - Have the pilot team validate relevant browser targets, accessibility, CSP, internal registry access, telemetry redaction, and recovery from a rollback. Record the evidence against the exact SDK versions.
 - Let the pilot determine demand for styled Angular components, organization-specific adapters, and broader compatibility. The first delivery targets adoption tooling, integration guidance, and compatibility verification.
+
+## Component and behavior replacement
+
+- Inventory the selected page's controls, interaction contracts, and service dependencies. Replace matching presentation and behavior with Accelerate APIs while preserving the page's external contracts.
+- Add Angular equivalents for the shared button, section card, and inline notice. Keep native button and section elements so existing form behavior, event handlers, and semantics carry over.
+- Verify a scheduling-page example that uses the Accelerate table controller for loading and pagination. Translate the existing service's paging conventions in a feature-local adapter. Compile the migrated page from packed packages and verify the adapter contract.
+- Document how to retain a vendor capability behind a feature-owned component or service until there is an equivalent with the behavior the page requires.

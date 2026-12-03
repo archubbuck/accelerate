@@ -37,7 +37,7 @@ In a component or service field initializer, call `injectLogger("ScheduleSummary
 
 1. Create a branch with a passing production build and clean lockfile. Choose a low-risk slice such as adding logging to a read-only schedule view. Include shared Angular libraries that supply providers or consume the same injection tokens.
 2. Add the approved Angular package to the app's dependency-owning manifest. For standalone apps, register the provider in `ApplicationConfig.providers`. For NgModule apps, put it in the root module's `providers`. In an Nx workspace, use the actual project source paths and run the existing project build and test targets. Leave route, provider, and interceptor ordering under application control.
-3. Verify the changed route with the current design system and authentication. Keep Angular Material, Kendo UI, or internal controls as the rendering layer. If you adopt Accelerate CSS, import `@accelerate/ui/theme.css` once and scope the `acc-theme` class to the pilot feature. Test keyboard navigation, focus, and contrast with the app's theme.
+3. Verify the changed route with the current design system and authentication. Keep Angular Material, Kendo UI, or internal controls as the rendering layer. For Accelerate presentation directives, import `@accelerate/ui/theme.css` once and scope the `acc-theme` class to the pilot feature. Test keyboard navigation, focus, and contrast with the app's theme.
 4. Keep the existing identity provider and backend session contract. Map permissions from the server, refresh them when identities change, and reset the Angular authorization snapshot on logout. Log stable event names and approved fields. Review redaction and transports before routing events to centralized telemetry.
 5. Keep the pilot in a reversible commit or release. To roll back, revert its source, manifest, and lockfile changes as a unit, reinstall from the restored lockfile, then rebuild and redeploy the prior artifact.
 
@@ -54,6 +54,35 @@ Run this command from the workspace root once the tooling version is available i
 For an existing app adopting Accelerate for the first time, wire the chosen SDK capability into that feature manually. For example, a route can register `provideLogging(...)` in its route `providers` and the page can call `injectLogger(...)` from the canonical package. A reusable component can consume a provider from its owning route or application injector.
 
 Check the provider boundary before moving an existing import. When a component consumes an injection token registered elsewhere, the provider and its consumers must use the same legacy or canonical token. Use a feature-local provider when the capability can be isolated. If the component needs a shared identity or authorization instance, migrate that provider and its affected consumers together. Keep legacy dependencies installed for pages that still use them. Verify the pilot and at least one adjacent legacy route before rollout.
+
+## Replace controls and behavior within the selected feature
+
+Start with a list of the page's controls, actions, API calls, and states. Record what users need to keep, such as submit behavior, keyboard navigation, sorting, pagination, loading, retry, and empty states. Migrate a control only after identifying the Angular equivalent and how it maps to those behaviors.
+
+| Existing responsibility | Accelerate replacement | Feature-owned contract |
+| --- | --- | --- |
+| Action or submit button | `AccButton` on a native `button` | Keep the explicit button type, click handler, disabled state, and accessible name. |
+| Titled panel | `AccSectionCard` on a native `section` | Keep its heading, content, and accessible label. |
+| Loading, empty, or error notice | `AccInlineNotice` with `accTone` | Set the tone and provide the existing message and retry action. |
+| Page requests, loading, and retry | `createTable` from `@accelerate/ui/tables` and `toTableSignal` from `@accelerate/angular/tables` | Adapt the existing client to `TableDataProvider`, including cancellation, row mapping, and pagination conventions. |
+| Vendor grid features such as pinned columns or specialized editors | A feature-owned grid component backed by the current renderer | Expose feature row data and actions through its inputs and outputs. Keep vendor types and callbacks inside the component. |
+
+Import the three presentation directives from `@accelerate/angular/components`. Load `@accelerate/ui/theme.css` once and scope `acc-theme` to the feature. For example, replace a legacy action's custom disabled input and output with the equivalent native button bindings. Keep the retry handler.
+
+```html
+<legacy-action [isDisabled]="loading()" (pressed)="reload()">Retry</legacy-action>
+```
+
+```html
+<button accButton type="button" accVariant="secondary"
+  [disabled]="loading()" (click)="reload()">
+  Retry
+</button>
+```
+
+The [scheduling page](../tools/registry/fixtures/angular-schedule/schedule-page.ts) replaces presentation controls and delegates data loading and pagination to Accelerate. Its [data adapter](../tools/registry/fixtures/angular-schedule/schedule-data.ts) maps the existing client's one-based page numbers and response fields to the Accelerate table contract and forwards cancellation. The component receives the existing client through an injection token, so it can use the same backend while adjacent pages continue using their existing integration.
+
+Verify the selected feature's success, loading, empty, and failure paths with its existing tests. Check the user actions and navigation of one adjacent legacy route before rolling out the feature.
 
 ## Move legacy Accelerate imports to canonical packages
 

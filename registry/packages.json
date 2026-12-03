@@ -2745,7 +2745,7 @@
         "observability",
         "ui"
       ],
-      "description": "Accelerate — Angular bindings for Accelerate.",
+      "description": "Accelerate — Angular bindings and styled UI primitives for Accelerate.",
       "publication": {
         "status": "unpublished"
       },

@@ -18,7 +18,7 @@ Building or migrating an Angular application? See the [Angular adoption guide](h
 | [@accelerate/config](https://www.npmjs.com/package/@accelerate/config) | 0.1.0 | Configuration, secrets and feature flags. |
 | [@accelerate/ui](https://www.npmjs.com/package/@accelerate/ui) | 0.3.0 | Framework-neutral theme, state, forms, notifications and tables. |
 | [@accelerate/react](https://www.npmjs.com/package/@accelerate/react) | 0.3.0 | React bindings and styled UI components for Accelerate. |
-| [@accelerate/angular](https://www.npmjs.com/package/@accelerate/angular) | 0.1.18 | Angular bindings for Accelerate. |
+| [@accelerate/angular](https://www.npmjs.com/package/@accelerate/angular) | 0.1.18 | Angular bindings and styled UI primitives for Accelerate. |
 | [@accelerate/ai](https://www.npmjs.com/package/@accelerate/ai) | 0.4.9 | Model gateways, prompts, structured output, agents and evaluation. |
 | [@accelerate/testing](https://www.npmjs.com/package/@accelerate/testing) | 0.1.10 | Fixtures, transport helpers, contract and architecture tests. |
 | [@accelerate/tooling](https://www.npmjs.com/package/@accelerate/tooling) | 0.1.1 | Scaffolding, agent operations, AST tools and developer presets. |
@@ -33,6 +33,7 @@ Building or migrating an Angular application? See the [Angular adoption guide](h
 - `@accelerate/messaging` — `@accelerate/messaging/notifications`, `@accelerate/messaging/notifications/email`, `@accelerate/messaging/notifications/postgres`, `@accelerate/messaging/notifications/webhook`
 - `@accelerate/ui` — `@accelerate/ui/theme.css`
 - `@accelerate/react` — `@accelerate/react/components`
+- `@accelerate/angular` — `@accelerate/angular/components`
 - `@accelerate/ai` — `@accelerate/ai/agents/durable`, `@accelerate/ai/usage/budgets`, `@accelerate/ai/usage/postgres`
 
 Import `catalog` from `@accelerate/sdk` for versioned package and entry-point metadata. Optional provider entry points may require their corresponding peer dependencies.

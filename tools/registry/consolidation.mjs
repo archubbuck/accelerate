@@ -73,7 +73,7 @@ const guidance = {
   core: "See [typed state machines](https://github.com/archubbuck/accelerate/blob/main/docs/state-machine.md) for guarded transitions and optimistic revisions.",
   ai: "See [persistent AI usage and budget enforcement](https://github.com/archubbuck/accelerate/blob/main/docs/ai-budgets.md) for guarded gateway and agent calls. See [structured generation and recovery](https://github.com/archubbuck/accelerate/blob/main/docs/structured-output.md) for schema-constrained output. See [durable agent execution](https://github.com/archubbuck/accelerate/blob/main/docs/durable-agents.md) for checkpointed model and tool activities.",
   angular:
-    "The declared peer range accepts Angular 19 through 22 with matching core and common versions, plus RxJS 7.4 or newer within version 7. Release checks build isolated CLI consumers with Angular 21.2.0 and 22.0.0 on Node 24. See the [Angular adoption guide](https://github.com/archubbuck/accelerate/blob/main/docs/angular-adoption.md) for fresh setup, incremental migration, and rollback.",
+    "The declared peer range accepts Angular 19 through 22 with matching core and common versions, plus RxJS 7.4 or newer within version 7. Release checks build isolated CLI consumers with Angular 21.2.0 and 22.0.0 on Node 24. Import the button, section card, and inline notice directives from \`@accelerate/angular/components\`, and load \`@accelerate/ui/theme.css\` once. See the [Angular adoption guide](https://github.com/archubbuck/accelerate/blob/main/docs/angular-adoption.md) for feature replacement, adapters, and rollback.",
   ui: "Import `@accelerate/ui/theme.css` once and apply `acc-theme` to the application root. The light theme is the default. Set `data-theme=\"dark\"` on the root for the dark theme. Components and tokens are scoped to that root.",
   react:
     "Use React 18 or newer and matching React declarations for TypeScript projects. See the [sample app UI guide](https://github.com/archubbuck/accelerate/blob/main/docs/sample-app-ui.md) for the styled components and theme.",
@@ -268,9 +268,12 @@ function buildFamily(catalog, name, dist) {
       copyModule(catalog, manifest, legacy, operations);
   }
   if (Object.keys(catalog.families[name].sourceExports ?? {}).length) {
+    const familyDir = dirname(dist);
+    const compiler = name === "@accelerate/angular"
+      ? join(familyDir, "node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js")
+      : join(root, "node_modules/typescript/bin/tsc");
     execFileSync(process.execPath, [
-      join(root, "node_modules/typescript/bin/tsc"),
-      "-p", join(dirname(dist), "tsconfig.features.json"),
+      compiler, "-p", join(familyDir, "tsconfig.features.json"),
     ], { stdio: "inherit" });
   }
   for (const file of catalog.families[name].stylesheets ?? []) {
