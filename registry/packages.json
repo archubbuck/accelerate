@@ -2533,7 +2533,7 @@
       "priority": "P1",
       "wave": 9,
       "path": "packages/sdk",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "dependencies": [],
       "description": "Accelerate — Find Accelerate packages, install examples and migration guides.",
       "publication": {
@@ -2737,7 +2737,7 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.1.17",
+      "version": "0.1.18",
       "dependencies": [
         "config",
         "http",
@@ -2823,7 +2823,7 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": [],
       "description": "Accelerate — Scaffolding, agent operations, AST tools and developer presets.",
       "publication": {

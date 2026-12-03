@@ -4,7 +4,7 @@ Scaffolding, agent operations, AST tools and developer presets.
 
 Install with `npm install @accelerate/tooling`. See the [Accelerate SDK catalog](https://www.npmjs.com/package/@accelerate/sdk) for the other packages.
 
-Run `npx --package @accelerate/tooling create-accelerate --help` to use the existing scaffolding CLI. The CLI still accepts existing catalog IDs.
+Run `npx --package @accelerate/tooling create-accelerate --help` to use the existing scaffolding CLI. Use `npx --package @accelerate/tooling accelerate-migrate --help` to preview and apply legacy import changes. See the [Angular adoption guide](https://github.com/archubbuck/accelerate/blob/main/docs/angular-adoption.md).
 
 ## Import migration
 

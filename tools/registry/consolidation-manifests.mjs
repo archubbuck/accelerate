@@ -149,6 +149,7 @@ export function familyManifest(name, description, catalog, readManifest) {
         operations: "./dist/operations/package-manifest.json",
       };
   }
+  if (id === "tooling") manifest.bin["accelerate-migrate"] = "./dist/migrate.mjs";
   if (id === "sdk") manifest.exports["./catalog.json"] = "./dist/catalog.json";
   if (Object.keys(dependencies).length) manifest.dependencies = dependencies;
   if (Object.keys(devDependencies).length)
