@@ -1,0 +1,119 @@
+<a class="acc-skip-link" href="#main">Skip to builder</a>
+<header class="studio-header">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">✦</span>
+    <span>Accelerate <span class="brand-divider">/</span> UI Builder</span>
+  </div>
+  <span class="storage-label">Saved in this browser</span>
+</header>
+
+<div class="studio">
+  <aside class="library">
+    <button class="acc-button new-page" data-variant="secondary" type="button"
+      [disabled]="!!pending()" (click)="selectPage(null)">
+      <span aria-hidden="true">+</span> New page
+    </button>
+    <nav aria-labelledby="library-title">
+      <h2 id="library-title">Your pages</h2>
+      @for (page of pages(); track page.id) {
+        <button class="saved-page" type="button" [attr.aria-current]="page.id === activeId() ? 'page' : null"
+          [disabled]="!!pending()" (click)="selectPage(page.id)">{{ page.title }}</button>
+      } @empty {
+        <p class="library-empty">Generated pages appear here.</p>
+      }
+    </nav>
+  </aside>
+
+  <main id="main" [class.workspace]="!!active()">
+    @if (storageError()) {
+      <p class="acc-notice storage-warning" data-tone="warning" role="alert">{{ storageError() }}</p>
+    }
+    @if (active(); as page) {
+      <div class="workspace-title">
+        <h1>{{ page.title }}</h1>
+        <div class="segments" role="group" aria-label="Page view">
+          <button type="button" [attr.aria-pressed]="view() === 'preview'" (click)="view.set('preview')">Preview</button>
+          <button type="button" [attr.aria-pressed]="view() === 'yaml'" (click)="view.set('yaml'); copyStatus.set('')">YAML</button>
+        </div>
+      </div>
+      <div class="workspace-grid">
+        <section class="chat-panel" aria-labelledby="chat-title">
+          <h2 id="chat-title">Chat</h2>
+          <div class="chat-log" #chatLog role="log" aria-label="Page conversation" tabindex="0">
+            <ng-container [ngTemplateOutlet]="conversation" />
+          </div>
+          <ng-container [ngTemplateOutlet]="promptForm" />
+        </section>
+        <section class="canvas" aria-label="Generated page">
+          @if (view() === 'preview') {
+            @if (definition(); as currentPage) {
+              <app-page-preview [page]="currentPage" />
+            }
+          } @else {
+            <div class="yaml-panel">
+              <div class="yaml-header">
+                <h2>Page definition</h2>
+                <button class="acc-button" data-variant="secondary" type="button" (click)="copyYaml(page.yaml)">Copy YAML</button>
+              </div>
+              <span role="status">{{ copyStatus() }}</span>
+              <pre tabindex="0"><code>{{ page.yaml }}</code></pre>
+            </div>
+          }
+        </section>
+      </div>
+    } @else {
+      <section class="welcome" aria-labelledby="welcome-title">
+        <div class="welcome-copy">
+          <h1 id="welcome-title">What should we build?</h1>
+          <p>Describe a page and build it with Accelerate components.</p>
+        </div>
+        @if (messages().length) {
+          <div class="chat-log welcome-chat" #chatLog role="log" aria-label="Page conversation" tabindex="0">
+            <ng-container [ngTemplateOutlet]="conversation" />
+          </div>
+        }
+        <ng-container [ngTemplateOutlet]="promptForm" />
+        @if (!messages().length) {
+          <div class="suggestions" aria-label="Example prompts">
+            @for (suggestion of suggestions; track suggestion.label) {
+              <button type="button" [disabled]="!!pending()" (click)="composer.set('prompt', suggestion.prompt)">
+                {{ suggestion.label }}
+              </button>
+            }
+          </div>
+        }
+      </section>
+    }
+  </main>
+</div>
+
+<ng-template #conversation>
+  @for (message of messages(); track $index) {
+    <div class="message" [class.from-user]="message.role === 'user'">
+      <span>{{ message.role === 'user' ? 'You' : 'Builder' }}</span>
+      <p>{{ message.content }}</p>
+    </div>
+  }
+  @if (pending()) {
+    <div class="message from-user"><span>You</span><p>{{ pending() }}</p></div>
+  }
+</ng-template>
+
+<ng-template #promptForm>
+  <form class="composer" (submit)="$event.preventDefault(); submit()" [attr.aria-busy]="!!pending()">
+    <label class="sr-only" for="page-prompt">{{ active() ? 'Describe a change' : 'Describe a page' }}</label>
+    <textarea id="page-prompt" class="acc-field-input" rows="3" [value]="form().values.prompt"
+      [maxLength]="promptLimit" [readOnly]="!!pending()"
+      [placeholder]="active() ? 'What would you like to change?' : 'Describe the page you want to build…'"
+      (input)="composer.set('prompt', $any($event.target).value)"></textarea>
+    <div class="composer-actions">
+      <span role="status">{{ pending() ? (active() ? 'Updating…' : 'Building your page…') : '' }}</span>
+      <button class="acc-button" type="submit" [disabled]="!form().valid || !!pending()">
+        {{ active() ? 'Send' : 'Generate page' }} <span aria-hidden="true">↑</span>
+      </button>
+    </div>
+    @if (error()) {
+      <p class="acc-notice composer-error" data-tone="error" role="alert">{{ error() }}</p>
+    }
+  </form>
+</ng-template>

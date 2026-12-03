@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/agentic-ui-builder/browser",
+  "functions": {
+    "api/generate.ts": { "maxDuration": 60 }
+  }
+}
