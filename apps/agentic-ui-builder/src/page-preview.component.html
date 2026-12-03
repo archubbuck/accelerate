@@ -1,0 +1,111 @@
+<article class="acc-shell-content generated-page">
+  <header class="acc-page-header">
+    <div>
+      <h1>{{ page().title }}</h1>
+      @if (page().description; as description) {
+        <p class="acc-description">{{ description }}</p>
+      }
+    </div>
+  </header>
+  @for (section of page().sections; track section; let sectionIndex = $index) {
+    <section class="generated-section">
+      @if (section.title) {
+        <h2>{{ section.title }}</h2>
+      }
+      <div class="generated-grid" [attr.data-columns]="section.columns">
+        @for (block of section.blocks; track block; let blockIndex = $index) {
+          @switch (block.type) {
+            @case ('card') {
+              <section class="acc-card">
+                <h3>{{ block.title }}</h3>
+                <p>{{ block.body }}</p>
+              </section>
+            }
+            @case ('metric') {
+              <div class="acc-card">
+                <dl class="acc-metric">
+                  <dt>{{ block.label }}</dt>
+                  <dd class="acc-metric-value">{{ block.value }}</dd>
+                  @if (block.detail) { <dd>{{ block.detail }}</dd> }
+                </dl>
+              </div>
+            }
+            @case ('notice') {
+              <div class="acc-notice" [attr.data-tone]="block.tone">{{ block.text }}</div>
+            }
+            @case ('details') {
+              <section class="acc-card">
+                <h3>{{ block.title }}</h3>
+                <dl class="acc-detail-list">
+                  @for (item of block.items; track $index) {
+                    <div><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
+                  }
+                </dl>
+              </section>
+            }
+            @case ('table') {
+              <div class="acc-card">
+                <div class="acc-table-container" tabindex="0" role="region" [attr.aria-label]="block.title">
+                  <table class="acc-table">
+                    <caption>{{ block.title }}</caption>
+                    <thead>
+                      <tr>
+                        @for (column of block.columns; track $index) { <th scope="col">{{ column }}</th> }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of block.rows; track $index) {
+                        <tr>
+                          @for (cell of row; track $index) { <td>{{ cell }}</td> }
+                        </tr>
+                      } @empty {
+                        <tr><td [attr.colspan]="block.columns.length">No rows</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+            @case ('form') {
+              @let formId = sectionIndex + '-' + blockIndex;
+              <section class="acc-card">
+                <h3>{{ block.title }}</h3>
+                @if (block.description) { <p class="acc-description">{{ block.description }}</p> }
+                <form class="generated-form" (submit)="submitPreview($event, formId)">
+                  @for (field of block.fields; track $index) {
+                    @let id = 'preview-' + formId + '-' + $index;
+                    <div class="acc-field">
+                      <label [attr.for]="id">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
+                      @switch (field.kind) {
+                        @case ('select') {
+                          <select class="acc-field-input" [id]="id" [required]="!!field.required">
+                            <option value="">Choose an option</option>
+                            @for (option of field.options; track $index) {
+                              <option [value]="option">{{ option }}</option>
+                            }
+                          </select>
+                        }
+                        @case ('textarea') {
+                          <textarea class="acc-field-input" [id]="id" [required]="!!field.required" rows="3"></textarea>
+                        }
+                        @default {
+                          <input class="acc-field-input" [id]="id" [type]="field.kind" [required]="!!field.required">
+                        }
+                      }
+                    </div>
+                  }
+                  <div class="acc-actions">
+                    <button class="acc-button" type="submit">{{ block.submitLabel }}</button>
+                  </div>
+                  @if (submitted().includes(formId)) {
+                    <div class="acc-notice" data-tone="success" role="status">Preview form submitted. No data was sent.</div>
+                  }
+                </form>
+              </section>
+            }
+          }
+        }
+      </div>
+    </section>
+  }
+</article>
