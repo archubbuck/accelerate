@@ -1,0 +1,104 @@
+<dialog #dialog class="editor" aria-labelledby="editor-heading"
+  (cancel)="$event.preventDefault(); dismissed.emit()">
+  <form class="editor-form" (submit)="save($event)" novalidate>
+    <header class="editor-heading">
+      <div>
+        <span class="editor-id">{{ session().item ? displayId(session().item!) : 'CANVAS NODE' }}</span>
+        <h2 id="editor-heading">{{ session().item ? 'Edit work item' : 'New work item' }}</h2>
+      </div>
+      <button type="button" class="icon-button" aria-label="Close editor" (click)="dismissed.emit()">
+        <svg [lucideIcon]="icons.X" [size]="20" />
+      </button>
+    </header>
+
+    <div class="editor-body">
+      <fieldset class="type-field">
+        <legend>Work item type</legend>
+        <div class="type-options">
+          @for (type of types; track type) {
+            <label class="type-option" [attr.data-type]="type">
+              <input type="radio" name="item-type" [value]="type" [checked]="form().values.type === type"
+                (change)="set('type', type)">
+              <svg [lucideIcon]="typeIcons[type]" [size]="16" />
+              {{ type }}
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <div class="acc-field">
+        <label for="item-title">Title</label>
+        <input id="item-title" class="acc-field-input" maxlength="100" required autofocus
+          placeholder="Give this work item a name" [value]="form().values.title"
+          [attr.aria-invalid]="submitted() && form().errors.title ? 'true' : null"
+          [attr.aria-describedby]="submitted() && form().errors.title ? 'title-error' : null"
+          (input)="set('title', $any($event.target).value)">
+        @if (submitted() && form().errors.title) {
+          <small id="title-error" class="acc-field-error" role="alert">{{ form().errors.title }}</small>
+        }
+      </div>
+
+      <div class="acc-field">
+        <label for="item-description">Description</label>
+        <textarea id="item-description" class="acc-field-input" rows="4" maxlength="3000"
+          placeholder="Add context, notes, or acceptance criteria" [value]="form().values.description"
+          (input)="set('description', $any($event.target).value)"></textarea>
+      </div>
+
+      <div class="paired-fields">
+        <div class="acc-field">
+          <label for="item-status">Status</label>
+          <select id="item-status" class="acc-field-input" [value]="form().values.status"
+            (change)="set('status', $any($event.target).value)">
+            @for (status of statuses; track status) {
+              <option [value]="status" [selected]="form().values.status === status">{{ status }}</option>
+            }
+          </select>
+        </div>
+        <div class="acc-field">
+          <label for="item-priority">Priority</label>
+          <select id="item-priority" class="acc-field-input" [value]="form().values.priority"
+            (change)="set('priority', $any($event.target).value)">
+            @for (priority of priorities; track priority) {
+              <option [value]="priority" [selected]="form().values.priority === priority">{{ priority }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="acc-field">
+        <label for="item-parent">Parent node</label>
+        <select id="item-parent" class="acc-field-input" [value]="form().values.parentId"
+          (change)="set('parentId', $any($event.target).value)">
+          <option value="">No parent</option>
+          @for (parent of parents(); track parent.id) {
+            <option [value]="parent.id" [selected]="form().values.parentId === parent.id">{{ displayId(parent) }} · {{ parent.title }}</option>
+          }
+        </select>
+      </div>
+
+      @if (session().item) {
+        @if (confirmDelete()) {
+          <div class="delete-confirm">
+            <p>Delete this work item?
+              @if (childCount()) {
+                Its child nodes will move up one level.
+              }
+            </p>
+            <button type="button" class="danger-button" (click)="deleted.emit()">Delete item</button>
+            <button type="button" class="plain-button" (click)="confirmDelete.set(false)">Keep item</button>
+          </div>
+        } @else {
+          <button type="button" class="delete-link" (click)="confirmDelete.set(true)">
+            <svg [lucideIcon]="icons.Trash" [size]="16" /> Delete work item
+          </button>
+        }
+      }
+    </div>
+
+    <footer class="editor-footer">
+      <button type="button" class="acc-button" data-variant="secondary" (click)="dismissed.emit()">Cancel</button>
+      <button type="submit" class="acc-button">{{ session().item ? 'Save changes' : 'Create work item' }}</button>
+    </footer>
+  </form>
+</dialog>

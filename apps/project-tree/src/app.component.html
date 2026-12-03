@@ -1,0 +1,140 @@
+<div class="acc-theme workbench" data-theme="dark">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon"><svg [lucideIcon]="icons.GitBranch" [size]="20" /></span>
+      <span>Workbranch</span>
+    </div>
+    <span class="topbar-divider" aria-hidden="true"></span>
+    <span class="breadcrumb">Project workspace</span>
+    <span class="local-status" [class.storage-off]="!storageAvailable()" role="status">
+      <span></span>{{ storageAvailable() ? 'Local workspace' : 'Storage unavailable' }}
+    </span>
+  </header>
+
+  <main class="workspace">
+    <div class="project-header">
+      <div class="project-heading">
+        <span class="project-kicker"><svg [lucideIcon]="icons.GitBranch" [size]="13" /> Project canvas</span>
+        <h1>Website launch</h1>
+      </div>
+      <div class="project-actions">
+        <div class="project-progress" aria-label="Project progress">
+          <span><strong>{{ done() }} of {{ items().length }}</strong> complete</span>
+          <progress [value]="done()" [max]="items().length || 1" [attr.aria-label]="progress() + '% complete'"></progress>
+        </div>
+        <button class="acc-button add-button" type="button" [attr.aria-pressed]="placing()" (click)="togglePlacement()">
+          <svg [lucideIcon]="icons.Plus" [size]="18" /> New node
+        </button>
+      </div>
+    </div>
+
+    <div class="canvas-frame">
+      <section #viewport class="canvas" tabindex="0" aria-label="Work item canvas"
+        aria-describedby="canvas-help" [class.placing]="placing()" [class.dragging]="dragging()"
+        [style.background-position]="view().x + 'px ' + view().y + 'px, center'"
+        [style.background-size]="(22 * view().scale) + 'px ' + (22 * view().scale) + 'px, 100% 100%'"
+        (pointerdown)="beginGesture($event)" (pointermove)="moveGesture($event)"
+        (pointerup)="endGesture($event)" (pointercancel)="clearGesture($event)"
+        (lostpointercapture)="clearGesture($event)" (keydown)="canvasKey($event)">
+
+        <div class="world" [style.transform]="'translate(' + view().x + 'px,' + view().y + 'px) scale(' + view().scale + ')'">
+          <svg class="connections" aria-hidden="true">
+            @for (edge of edges(); track edge.id) {
+              <path class="connector" [attr.data-type]="edge.type" [attr.d]="edge.path" />
+            }
+          </svg>
+
+          @for (node of nodes(); track node.id) {
+            <div class="node" [attr.data-type]="node.type" [style.left.px]="node.x" [style.top.px]="node.y">
+              <button type="button" class="node-card" [attr.data-node-id]="node.id"
+                [attr.aria-label]="node.title + ', ' + node.type + ', ' + node.status"
+                (focus)="revealFocusedNode($event, node)" (click)="edit(node)">
+                @if (node.parentId) { <span class="port input-port" aria-hidden="true"></span> }
+                <span class="node-meta">
+                  <span class="node-type"><svg [lucideIcon]="typeIcons[node.type]" [size]="14" />{{ node.type }}</span>
+                  <span class="node-id">{{ displayId(node) }}</span>
+                </span>
+                <span class="node-title" [title]="node.title">{{ node.title }}</span>
+                <span class="node-status" [attr.data-status]="node.status"><span></span>{{ node.status }}</span>
+                <span class="port output-port" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="branch-button" data-canvas-control
+                [attr.aria-label]="'Add child to ' + node.title" (focus)="revealFocusedNode($event, node)" (click)="addChild(node)">
+                <svg [lucideIcon]="icons.Plus" [size]="14" />
+              </button>
+            </div>
+          }
+        </div>
+
+        @if (!items().length && !placing()) {
+          <div class="empty-state" data-canvas-control>
+            <svg [lucideIcon]="icons.GitBranch" [size]="30" />
+            <h2>Start your project tree</h2>
+            <p>Add a node to begin mapping your work.</p>
+            <button class="acc-button add-button" type="button" (click)="togglePlacement()">
+              <svg [lucideIcon]="icons.Plus" [size]="17" /> New node
+            </button>
+          </div>
+        }
+
+        @if (placing()) {
+          <div class="placement-guide" role="status" data-canvas-control>
+            <svg [lucideIcon]="icons.Crosshair" [size]="18" />
+            <span>Click the canvas to place a node.</span>
+            <button type="button" class="plain-button" (click)="placeInCenter()">Place in center</button>
+            <button type="button" class="icon-button" aria-label="Cancel placement" (click)="togglePlacement()">
+              <svg [lucideIcon]="icons.X" [size]="16" />
+            </button>
+          </div>
+        }
+
+        <div class="canvas-footer" data-canvas-control>
+          <div class="canvas-controls" role="group" aria-label="Canvas view controls">
+            <button class="icon-button" type="button" aria-label="Zoom out" title="Zoom out" (click)="zoom(1 / 1.2)">
+              <svg [lucideIcon]="icons.Minus" [size]="17" />
+            </button>
+            <output class="zoom-level" aria-label="Zoom">{{ zoomPercent() }}%</output>
+            <button class="icon-button" type="button" aria-label="Zoom in" title="Zoom in" (click)="zoom(1.2)">
+              <svg [lucideIcon]="icons.Plus" [size]="17" />
+            </button>
+            <span class="control-divider"></span>
+            <button class="icon-button" type="button" aria-label="Fit all nodes" title="Fit all nodes" (click)="fit()">
+              <svg [lucideIcon]="icons.Maximize" [size]="16" />
+            </button>
+          </div>
+
+          <div class="legend" aria-label="Status legend">
+            @for (status of statuses; track status) {
+              <span class="node-status" [attr.data-status]="status"><span></span>{{ status }}</span>
+            }
+          </div>
+
+          @if (items().length) {
+            <div class="minimap" aria-hidden="true">
+              <span><svg [lucideIcon]="icons.LocateFixed" [size]="12" /> Overview</span>
+              <svg [attr.viewBox]="overview()">
+                @for (edge of edges(); track edge.id) {
+                  <path class="map-line" [attr.d]="edge.path" vector-effect="non-scaling-stroke" />
+                }
+                @for (node of nodes(); track node.id) {
+                  <rect class="map-node" [attr.data-type]="node.type" [attr.x]="node.x" [attr.y]="node.y"
+                    [attr.width]="cardWidth" [attr.height]="cardHeight" rx="12" />
+                }
+              </svg>
+            </div>
+          }
+        </div>
+      </section>
+
+      <div class="canvas-caption">
+        <span id="canvas-help">Drag the canvas to pan <span>·</span> Scroll to zoom <span>·</span> Select a node to edit</span>
+        <span>{{ items().length }} {{ items().length === 1 ? 'work item' : 'work items' }}</span>
+      </div>
+    </div>
+  </main>
+
+  @if (editor(); as session) {
+    <app-item-editor [session]="session" [parents]="parents()" [childCount]="childCount()"
+      (dismissed)="closeEditor()" (saved)="save($event)" (deleted)="deleteItem()" />
+  }
+</div>

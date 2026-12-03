@@ -106,6 +106,7 @@ The root scripts run across the pnpm workspace. Applications under `apps/` are i
 | **AccessLab (authorization)** | Fastify API, React frontend, Angular frontend | [Authorization demos](apps/README.md) |
 | **Logging** | Angular, React, Node.js, HTTP API, OpenTelemetry | [Logging demos](apps/logging-README.md) |
 | **AI Trading Lab** | Next.js trading practice and research sandbox | [AI Trading Lab demo](apps/ai-trading-lab/README.md) |
+| **Workbranch** | Angular project management canvas with a top-down work item tree | [Workbranch demo](apps/project-tree/README.md) |
 
 Demo apps verify compatibility with **published npm packages**, not only local source builds. Install dependencies within each app directory as described in its guide. The authorization API demo uses a dedicated PostgreSQL database; do not connect demo identity-switching or administrative features to production data.
 
