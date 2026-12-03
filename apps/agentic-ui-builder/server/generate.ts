@@ -55,10 +55,14 @@ export function createPageGenerator(provider: ModelProvider, model: string) {
   };
 }
 
-export function openAiProvider(apiKey: string, fetchResponse: typeof fetch = fetch): ModelProvider {
+export function openAiProvider(
+  apiKey: string,
+  fetchResponse: typeof fetch = fetch,
+  endpoint = 'https://api.openai.com/v1/responses',
+): ModelProvider {
   return {
     async generate({ model, messages, maxOutputTokens, signal }) {
-      const response = await fetchResponse('https://api.openai.com/v1/responses', {
+      const response = await fetchResponse(endpoint, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model, input: messages, max_output_tokens: maxOutputTokens, store: false }),

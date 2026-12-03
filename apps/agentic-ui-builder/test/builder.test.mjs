@@ -124,3 +124,18 @@ test('reopens page definitions and conversations and skips invalid storage entri
   setActivePage(storage, null);
   assert.equal(readActivePage(storage), null);
 });
+
+test('Vercel function rejects invalid methods, media types, and payloads', async () => {
+  const { default: handler } = await import('../api/generate.ts');
+  const url = 'https://example.com/api/generate';
+  const post = body => new Request(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+  });
+  assert.equal((await handler.fetch(new Request(url))).status, 405);
+  assert.equal((await handler.fetch(new Request(url, { method: 'POST', body: 'plain text' }))).status, 415);
+  assert.equal((await handler.fetch(post('invalid JSON'))).status, 400);
+  assert.equal((await handler.fetch(post('{}'))).status, 400);
+  assert.equal((await handler.fetch(post(' '.repeat(256 * 1024 + 1)))).status, 413);
+});
