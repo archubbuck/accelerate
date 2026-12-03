@@ -1,0 +1,51 @@
+<div class="work-items-panel">
+  @if (items().length) {
+    <div class="acc-table-container work-items-scroll" tabindex="0" role="region" aria-label="Project work items">
+      <table class="acc-table work-items-table">
+        <caption class="acc-table-caption-hidden">Website launch work items</caption>
+        <thead>
+          <tr>
+            <th scope="col">Work item</th>
+            <th scope="col">Type</th>
+            <th scope="col">Status</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Parent</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of items(); track item.id) {
+            <tr>
+              <th scope="row">
+                <button type="button" class="work-item-title" (click)="editItem.emit(item)">
+                  <span>{{ item.title }}</span>
+                  <span class="node-id">{{ displayId(item) }}</span>
+                </button>
+              </th>
+              <td>
+                <span class="node-type" [attr.data-type]="item.type">
+                  <svg [lucideIcon]="typeIcons[item.type]" [size]="14" />{{ item.type }}
+                </span>
+              </td>
+              <td><span class="node-status" [attr.data-status]="item.status"><span></span>{{ item.status }}</span></td>
+              <td>{{ item.priority }}</td>
+              <td class="work-item-parent">
+                @if (byId().get(item.parentId); as parent) {
+                  <span>{{ parent.title }}</span>
+                  <span class="node-id">{{ displayId(parent) }}</span>
+                } @else {
+                  <span class="work-item-no-parent">None</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="work-items-empty">
+      <h2>No work items yet</h2>
+      <p>Add a node on the canvas to start tracking work.</p>
+      <a routerLink="/">Open canvas</a>
+    </div>
+  }
+</div>
