@@ -1,17 +1,14 @@
-<div class="acc-theme workbench" data-theme="dark">
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-icon"><svg [lucideIcon]="icons.GitBranch" [size]="20" /></span>
-      <span>Workbranch</span>
+<main class="workspace">
+  @if (showTable) {
+    <div class="project-header work-items-heading">
+      <div class="project-heading">
+        <span class="project-kicker">Website launch</span>
+        <h1 #tableHeading tabindex="-1">Work items</h1>
+      </div>
+      <span class="work-items-count">{{ items().length }} {{ items().length === 1 ? 'item' : 'items' }}</span>
     </div>
-    <span class="topbar-divider" aria-hidden="true"></span>
-    <span class="breadcrumb">Project workspace</span>
-    <span class="local-status" [class.storage-off]="!storageAvailable()" role="status">
-      <span></span>{{ storageAvailable() ? 'Local workspace' : 'Storage unavailable' }}
-    </span>
-  </header>
-
-  <main class="workspace">
+    <app-work-items-table [items]="items()" (editItem)="edit($event)" />
+  } @else {
     <div class="project-header">
       <div class="project-heading">
         <span class="project-kicker"><svg [lucideIcon]="icons.GitBranch" [size]="13" /> Project canvas</span>
@@ -131,10 +128,10 @@
         <span>{{ items().length }} {{ items().length === 1 ? 'work item' : 'work items' }}</span>
       </div>
     </div>
-  </main>
-
-  @if (editor(); as session) {
-    <app-item-editor [session]="session" [parents]="parents()" [childCount]="childCount()"
-      (dismissed)="closeEditor()" (saved)="save($event)" (deleted)="deleteItem()" />
   }
-</div>
+</main>
+
+@if (editor(); as session) {
+  <app-item-editor [session]="session" [parents]="parents()" [childCount]="childCount()"
+    (dismissed)="closeEditor()" (saved)="save($event)" (deleted)="deleteItem()" />
+}

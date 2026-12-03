@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideLocateFixed as LocateFixed, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
+import { ActivatedRoute } from '@angular/router';
+import { WorkItemsTableComponent } from './work-items-table.component';
 import { BoardStore } from './board-store';
 import { CARD_HEIGHT, CARD_WIDTH, connector, displayId, parentOptions, positionBelow, STATUSES } from './board';
 import type { ItemFields, Point, WorkItem } from './board';
@@ -18,15 +20,18 @@ interface Gesture {
 }
 
 @Component({
-  selector: 'app-root',
-  imports: [LucideDynamicIcon, ItemEditorComponent],
+  selector: 'app-workspace',
+  host: { class: 'workspace-route' },
+  imports: [LucideDynamicIcon, ItemEditorComponent, WorkItemsTableComponent],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent {
   private readonly store = inject(BoardStore);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly viewport = viewChild.required<ElementRef<HTMLElement>>('viewport');
+  private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
+  private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');
+  readonly showTable = inject(ActivatedRoute).snapshot.data['showTable'] === true;
   private gesture?: Gesture;
   private focusBeforeEditor?: HTMLElement;
   readonly view = signal<View>({ x: 0, y: 0, scale: 1 });
@@ -42,7 +47,6 @@ export class AppComponent {
   });
   readonly parents = computed(() => parentOptions(this.items(), this.editor()?.item?.id ?? 'new'));
   readonly childCount = computed(() => this.items().filter(item => item.parentId === this.editor()?.item?.id).length);
-  readonly storageAvailable = this.store.storageAvailable;
   readonly done = computed(() => this.items().filter(item => item.status === 'Done').length);
   readonly progress = computed(() => Math.round(this.done() / (this.items().length || 1) * 100));
   readonly zoomPercent = computed(() => Math.round(this.view().scale * 100));
@@ -76,7 +80,8 @@ export class AppComponent {
   readonly displayId = displayId;
 
   ngAfterViewInit(): void {
-    const viewport = this.viewport().nativeElement;
+    const viewport = this.viewport()?.nativeElement;
+    if (!viewport) return;
     const observer = new ResizeObserver(([entry]) => {
       const previous = this.size();
       const { width, height } = entry.contentRect;
@@ -132,7 +137,7 @@ export class AppComponent {
   }
 
   private viewportPoint(event: MouseEvent): Point {
-    const rect = this.viewport().nativeElement.getBoundingClientRect();
+    const rect = this.viewport()!.nativeElement.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
@@ -147,7 +152,7 @@ export class AppComponent {
 
   togglePlacement(): void {
     this.placing.update(placing => !placing);
-    if (this.placing()) this.viewport().nativeElement.focus({ preventScroll: true });
+    if (this.placing()) this.viewport()!.nativeElement.focus({ preventScroll: true });
   }
 
   private openEditor(session: EditorSession): void {
@@ -181,7 +186,8 @@ export class AppComponent {
     const previous = restoreFocus ? this.focusBeforeEditor : undefined;
     requestAnimationFrame(() => {
       if (this.editor()) return;
-      (previous?.isConnected ? previous : this.viewport().nativeElement).focus({ preventScroll: true });
+      const fallback = this.tableHeading()?.nativeElement ?? this.viewport()?.nativeElement;
+      (previous?.isConnected ? previous : fallback)?.focus({ preventScroll: true });
     });
   }
 
@@ -224,7 +230,7 @@ export class AppComponent {
     const id = event.target.closest<HTMLElement>('[data-node-id]')?.dataset['nodeId'];
     const item = this.items().find(candidate => candidate.id === id);
     this.gesture = { pointerId: event.pointerId, start: this.viewportPoint(event), view: this.view(), item, moved: false };
-    if (!item) this.viewport().nativeElement.setPointerCapture(event.pointerId);
+    if (!item) this.viewport()!.nativeElement.setPointerCapture(event.pointerId);
   }
 
   moveGesture(event: PointerEvent): void {
@@ -236,7 +242,7 @@ export class AppComponent {
     if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
     if (gesture.item && this.placing()) return;
     if (!gesture.moved) {
-      this.viewport().nativeElement.setPointerCapture(event.pointerId);
+      this.viewport()!.nativeElement.setPointerCapture(event.pointerId);
       gesture.moved = true;
       this.dragging.set(true);
     }
@@ -272,7 +278,7 @@ export class AppComponent {
       this.placing.set(false);
       return;
     }
-    if (event.target !== this.viewport().nativeElement) return;
+    if (event.target !== this.viewport()!.nativeElement) return;
     if (event.key === 'Enter' && this.placing()) {
       this.placeInCenter();
       return;
