@@ -1,9 +1,13 @@
+import process from 'node:process';
 import { ModelError } from '@accelerate/ai/core';
 import { parsePage, requestSchema } from '../shared/page.ts';
-import { createPageGenerator, openAiProvider } from './generate.ts';
+import { createPageGenerator, openAiProvider, ResponsesApiError } from './generate.ts';
 
-export async function handleGeneration(input: unknown, oidcToken?: string): Promise<Response> {
-  const env = process.env;
+export async function handleGeneration(
+  input: unknown,
+  oidcToken?: string,
+  env: typeof process.env = process.env,
+): Promise<Response> {
   const request = requestSchema.safeParse(input);
   if (!request.success) {
     return Response.json({ error: 'The page builder request is invalid.' }, { status: 400 });
@@ -30,6 +34,11 @@ export async function handleGeneration(input: unknown, oidcToken?: string): Prom
     return Response.json(await createPageGenerator(provider, modelId)(request.data));
   } catch (error) {
     console.error(error instanceof ModelError ? error.message : error instanceof Error ? error.name : 'Generation error');
+    if (!directKey && error instanceof ResponsesApiError && error.code === 'customer_verification_required') {
+      return Response.json({
+        error: 'Live generation requires customer verification in the Vercel team’s AI Gateway settings.',
+      }, { status: 503 });
+    }
     return Response.json({ error: 'The AI could not return a valid response. Try your prompt again.' }, { status: 502 });
   }
 }

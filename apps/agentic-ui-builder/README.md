@@ -21,7 +21,7 @@ Open http://127.0.0.1:4311. For Angular live reload, keep `npm start` running an
 
 Use `apps/agentic-ui-builder` as the project root. Vercel serves the Angular build and runs `/api/generate` as a Node.js function on the same domain. Keep Deployment Protection enabled for all deployments so only authorized users can send model requests.
 
-The function uses the project's Vercel OIDC token with AI Gateway and defaults to `openai/gpt-4.1-mini`. Set `AI_GATEWAY_MODEL` to change the Gateway model. An explicitly configured server-side `OPENAI_API_KEY` uses the OpenAI API directly.
+Complete any customer verification requested in the team's AI Gateway dashboard. The function uses the project's Vercel OIDC token with AI Gateway and defaults to `openai/gpt-4.1-mini`. Set `AI_GATEWAY_MODEL` to change the Gateway model. An explicitly configured server-side `OPENAI_API_KEY` uses the OpenAI API directly.
 
 ## How it works
 

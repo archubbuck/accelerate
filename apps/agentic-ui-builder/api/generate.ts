@@ -1,3 +1,5 @@
+import process from 'node:process';
+import { Buffer } from 'node:buffer';
 import { handleGeneration } from '../server/handle-generation.ts';
 
 const bodyLimit = 256 * 1024;

@@ -55,6 +55,16 @@ export function createPageGenerator(provider: ModelProvider, model: string) {
   };
 }
 
+export class ResponsesApiError extends ModelError {
+  readonly code: string | undefined;
+
+  constructor(status: number, errorCode: unknown) {
+    const code = typeof errorCode === 'string' && /^[a-z0-9_-]{1,64}$/i.test(errorCode) ? errorCode : undefined;
+    super(`Responses API returned HTTP ${status}${code ? ` (${code})` : ''}.`);
+    this.code = code;
+  }
+}
+
 export function openAiProvider(
   apiKey: string,
   fetchResponse: typeof fetch = fetch,
@@ -75,9 +85,7 @@ export function openAiProvider(
       });
       if (!response.ok) {
         const detail = await response.json().catch(() => null);
-        const errorCode = detail?.error?.code ?? detail?.error?.type;
-        const code = typeof errorCode === 'string' && /^[a-z0-9_-]{1,64}$/i.test(errorCode) ? ` (${errorCode})` : '';
-        throw new ModelError(`Responses API returned HTTP ${response.status}${code}.`);
+        throw new ResponsesApiError(response.status, detail?.error?.code ?? detail?.error?.type);
       }
       const result = await response.json();
       if (result.status !== 'completed') throw new ModelError('Responses API did not complete the response.');

@@ -141,3 +141,15 @@ test('Vercel function rejects invalid methods, media types, and payloads', async
   assert.equal((await handler.fetch(post('{}'))).status, 400);
   assert.equal((await handler.fetch(post(' '.repeat(256 * 1024 + 1)))).status, 413);
 });
+
+test('reports Vercel team verification requirements without retrying the model', async t => {
+  const { handleGeneration } = await import('../server/handle-generation.ts');
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    error: { code: 'customer_verification_required' },
+  }, { status: 403 }));
+  t.mock.method(console, 'error', () => {});
+  const result = await handleGeneration({ prompt: 'Build a tracker', currentYaml: null, history: [] }, 'test-token', {});
+  assert.equal(result.status, 503);
+  assert.match((await result.json()).error, /customer verification/);
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
