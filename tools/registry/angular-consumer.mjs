@@ -130,25 +130,38 @@ const deep = import('@accelerate/logging-angular/private');
 const text = '@accelerate/logging-angular';
 `;
   writeFileSync(fixturePath, fixture);
-  const migrate = (...options) => JSON.parse(execFileSync("npm", [
-    "exec", "--offline", "--", "accelerate-migrate", "src", "migration-fixture", ...options,
+  const migrate = (...args) => JSON.parse(execFileSync("npm", [
+    "exec", "--offline", "--", "accelerate-migrate", ...args,
   ], { cwd: app, encoding: "utf8" }));
 
-  const preview = migrate();
+  const preview = migrate("src", "migration-fixture");
   assert.equal(preview.status, "preview");
   assert.equal(preview.references.length, 5);
   assert.equal(preview.manualReview.length, 2);
   assert.deepEqual(preview.packages, ["@accelerate/angular", "@accelerate/observability"]);
   assert.equal(readFileSync(entry, "utf8"), legacyEntry);
   assert.equal(readFileSync(fixturePath, "utf8"), fixture);
-  assert.equal(migrate("--apply").status, "success");
+  const siblingPath = join(app, "migration-fixture/sibling.ts");
+  const sibling = "export { provideLogging } from '@accelerate/logging-angular';\n";
+  writeFileSync(siblingPath, sibling);
+  const scopedPreview = migrate("migration-fixture/check.ts");
+  assert.equal(scopedPreview.filesScanned, 1);
+  assert.equal(scopedPreview.references.length, 3);
+  assert.equal(readFileSync(fixturePath, "utf8"), fixture);
+
+  const scopedApply = migrate("migration-fixture/check.ts", "--apply");
+  assert.equal(scopedApply.status, "success");
+  assert.equal(scopedApply.filesScanned, 1);
+  assert.equal(readFileSync(siblingPath, "utf8"), sibling);
+  assert.equal(readFileSync(entry, "utf8"), legacyEntry);
+  assert.equal(migrate("src", "--apply").status, "success");
   assert.equal(readFileSync(entry, "utf8"), legacyEntry
     .replace("@accelerate/authorization-angular", "@accelerate/angular/authorization")
     .replace("@accelerate/logging-angular", "@accelerate/angular/logging"));
   assert.equal(readFileSync(fixturePath, "utf8"), fixture
     .replaceAll("@accelerate/logging-core", "@accelerate/observability/logging")
     .replace("import(\`@accelerate/logging-angular\`)", "import(\`@accelerate/angular/logging\`)"));
-  const repeat = migrate("--apply");
+  const repeat = migrate("src", "migration-fixture/check.ts", "--apply");
   assert.equal(repeat.status, "no-op");
   assert.equal(repeat.manualReview.length, 2);
 }

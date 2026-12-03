@@ -41,6 +41,20 @@ In a component or service field initializer, call `injectLogger("ScheduleSummary
 4. Keep the existing identity provider and backend session contract. Map permissions from the server, refresh them when identities change, and reset the Angular authorization snapshot on logout. Log stable event names and approved fields. Review redaction and transports before routing events to centralized telemetry.
 5. Keep the pilot in a reversible commit or release. To roll back, revert its source, manifest, and lockfile changes as a unit, reinstall from the restored lockfile, then rebuild and redeploy the prior artifact.
 
+## Migrate a single page or component
+
+For the smallest pilot, select the page or component's TypeScript file. If the feature owns several files, list the files explicitly or pass its dedicated feature directory.
+
+```sh
+npx --package @accelerate/tooling@0.1.1 accelerate-migrate apps/scheduler/src/app/schedule/schedule-summary.component.ts
+```
+
+Run this command from the workspace root once the tooling version is available in your registry. Review the preview, add any listed canonical packages at approved versions, and rerun the same command with `--apply`. A file target edits only that file. The command leaves sibling components, templates, styles, dependency manifests, and imported files outside the selection.
+
+For an existing app adopting Accelerate for the first time, wire the chosen SDK capability into that feature manually. For example, a route can register `provideLogging(...)` in its route `providers` and the page can call `injectLogger(...)` from the canonical package. A reusable component can consume a provider from its owning route or application injector.
+
+Check the provider boundary before moving an existing import. When a component consumes an injection token registered elsewhere, the provider and its consumers must use the same legacy or canonical token. Use a feature-local provider when the capability can be isolated. If the component needs a shared identity or authorization instance, migrate that provider and its affected consumers together. Keep legacy dependencies installed for pages that still use them. Verify the pilot and at least one adjacent legacy route before rollout.
+
 ## Move legacy Accelerate imports to canonical packages
 
 The migration command ships in `@accelerate/tooling@0.1.1`. Use that version once it is available in your approved registry. From the dependency-owning workspace root, preview the paths you want to migrate.

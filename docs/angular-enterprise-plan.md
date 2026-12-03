@@ -1,6 +1,6 @@
 # Enterprise Angular adoption plan
 
-Accelerate should support two entry points for Angular teams. A new application can start with Angular CLI and add one Accelerate capability. An existing application can migrate a single feature or a set of related imports while keeping its router, UI library, identity provider, and API contracts.
+Accelerate should support two entry points for Angular teams. A new application can start with Angular CLI and add one Accelerate capability. An existing application can migrate a single page, component, or set of related imports while keeping its router, UI library, identity provider, and API contracts.
 
 ## 1. Define the pilot baseline
 
@@ -17,7 +17,7 @@ Accelerate should support two entry points for Angular teams. A new application 
 ## 3. Verify real consumers
 
 - Extend the existing packed checks to exercise migration before an Angular production build on both matrix versions. Include a fresh standalone consumer and an existing NgModule-style consumer.
-- Verify dry runs, exact import rewrites, repeat runs, and safe handling of unsupported forms. Build through the same npm artifacts the consumer would install.
+- Verify dry runs, exact import rewrites, single-file isolation, repeat runs, and safe handling of unsupported forms. Build through the same npm artifacts the consumer would install.
 - Keep public release separate from repository verification. Verify version availability and registry mirroring before giving a pilot team an install version.
 
 ## 4. Qualify a production rollout
