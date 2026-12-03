@@ -1,3 +1,4 @@
+import { ModelError } from '@accelerate/ai/core';
 import { parsePage, requestSchema } from '../shared/page.ts';
 import { createPageGenerator, openAiProvider } from './generate.ts';
 
@@ -28,7 +29,7 @@ export async function handleGeneration(input: unknown, oidcToken?: string): Prom
   try {
     return Response.json(await createPageGenerator(provider, modelId)(request.data));
   } catch (error) {
-    console.error(error instanceof Error ? error.name : 'Generation error');
+    console.error(error instanceof ModelError ? error.message : error instanceof Error ? error.name : 'Generation error');
     return Response.json({ error: 'The AI could not return a valid response. Try your prompt again.' }, { status: 502 });
   }
 }

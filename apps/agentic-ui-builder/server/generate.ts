@@ -1,4 +1,4 @@
-import type { ModelProvider } from '@accelerate/ai/core';
+import { ModelError, type ModelProvider } from '@accelerate/ai/core';
 import { ModelGateway } from '@accelerate/ai/gateway';
 import { parseModelReply, parsePage, requestSchema } from '../shared/page.ts';
 
@@ -65,17 +65,27 @@ export function openAiProvider(
       const response = await fetchResponse(endpoint, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, input: messages, max_output_tokens: maxOutputTokens, store: false }),
+        body: JSON.stringify({
+          model,
+          input: messages.map(({ role, content }) => ({ type: 'message', role, content })),
+          max_output_tokens: maxOutputTokens,
+          store: false,
+        }),
         signal,
       });
-      if (!response.ok) throw new Error(`OpenAI returned HTTP ${response.status}.`);
+      if (!response.ok) {
+        const detail = await response.json().catch(() => null);
+        const errorCode = detail?.error?.code ?? detail?.error?.type;
+        const code = typeof errorCode === 'string' && /^[a-z0-9_-]{1,64}$/i.test(errorCode) ? ` (${errorCode})` : '';
+        throw new ModelError(`Responses API returned HTTP ${response.status}${code}.`);
+      }
       const result = await response.json();
-      if (result.status !== 'completed') throw new Error('OpenAI did not complete the response.');
+      if (result.status !== 'completed') throw new ModelError('Responses API did not complete the response.');
       const content = (result.output ?? []).flatMap((item: { type: string; content?: { type: string; text?: string }[] }) =>
         item.type === 'message' ? item.content ?? [] : [],
       ).filter((part: { type: string }) => part.type === 'output_text')
         .map((part: { text: string }) => part.text).join('\n');
-      if (!content.trim()) throw new Error('OpenAI did not return a text response.');
+      if (!content.trim()) throw new ModelError('Responses API did not return text.');
       return { content };
     },
   };

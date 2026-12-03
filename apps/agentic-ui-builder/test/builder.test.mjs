@@ -90,13 +90,15 @@ test('OpenAI adapter sends messages to Responses and extracts assistant text', a
   const provider = openAiProvider('test-key', async (url, request) => {
     assert.equal(url, 'https://api.openai.com/v1/responses');
     assert.equal(request.headers.Authorization, 'Bearer test-key');
-    assert.equal(JSON.parse(request.body).store, false);
+    const body = JSON.parse(request.body);
+    assert.equal(body.store, false);
+    assert.deepEqual(body.input, [{ type: 'message', role: 'user', content: 'Build a tracker' }]);
     return Response.json({ status: 'completed', output: [
       { type: 'reasoning' },
       { type: 'message', content: [{ type: 'output_text', text: modelReply() }] },
     ] });
   });
-  assert.equal((await provider.generate({ model: 'test', messages: [] })).content, modelReply());
+  assert.equal((await provider.generate({ model: 'test', messages: [{ role: 'user', content: 'Build a tracker' }] })).content, modelReply());
 });
 
 test('reopens page definitions and conversations and skips invalid storage entries', () => {
