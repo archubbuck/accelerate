@@ -1,0 +1,51 @@
+{
+  "name": "ai-trading-lab",
+  "version": "0.7.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test test/*.test.mjs",
+    "test:sdk": "node --test test/sdk.integration.mjs",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "research:budget": "node --env-file-if-exists=.env.local scripts/research-budget.mjs",
+    "paper:map": "node --env-file-if-exists=.env.local scripts/paper-map.mjs",
+    "recovery:check": "node --env-file-if-exists=.env.local scripts/recovery-check.mjs",
+    "release:smoke": "node --env-file-if-exists=.env.local scripts/release-smoke.mjs",
+    "test:clerk": "playwright test --config playwright.role.config.mjs",
+    "test:seed-roles": "node scripts/seed-role-fixtures.mjs",
+    "test:postgres": "node --test test/postgres.integration.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs"
+  },
+  "dependencies": {
+    "@accelerate/ai": "0.4.9",
+    "@accelerate/config": "0.1.0",
+    "@accelerate/core": "0.2.0",
+    "@accelerate/data": "0.8.0",
+    "@accelerate/http": "0.3.8",
+    "@accelerate/identity": "0.5.8",
+    "@accelerate/messaging": "0.3.0",
+    "@accelerate/observability": "0.1.0",
+    "@accelerate/react": "0.3.0",
+    "@accelerate/sdk": "0.2.0",
+    "@accelerate/testing": "0.1.10",
+    "@accelerate/ui": "0.3.0",
+    "@clerk/nextjs": "7.10.10",
+    "@opentelemetry/api": "1.9.0",
+    "next": "^15.5.0",
+    "pg": "8.16.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@clerk/backend": "3.33.1",
+    "@clerk/testing": "2.3.10",
+    "@playwright/test": "1.65.1",
+    "typescript": "5.9.3"
+  }
+}

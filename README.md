@@ -105,6 +105,7 @@ The root scripts run across the pnpm workspace. Applications under `apps/` are i
 | --- | --- | --- |
 | **AccessLab (authorization)** | Fastify API, React frontend, Angular frontend | [Authorization demos](apps/README.md) |
 | **Logging** | Angular, React, Node.js, HTTP API, OpenTelemetry | [Logging demos](apps/logging-README.md) |
+| **AI Trading Lab** | Next.js trading practice and research sandbox | [AI Trading Lab demo](apps/ai-trading-lab/README.md) |
 
 Demo apps verify compatibility with **published npm packages**, not only local source builds. Install dependencies within each app directory as described in its guide. The authorization API demo uses a dedicated PostgreSQL database; do not connect demo identity-switching or administrative features to production data.
 
@@ -115,6 +116,7 @@ The repository provides manually triggered GitHub Actions workflows:
 - [Bootstrap npm packages (one-time token)](.github/workflows/bootstrap-npm.yml): initial publication of package names that are not yet on npm.
 - [Publish npm packages](.github/workflows/publish.yml): builds, typechecks, tests, and publishes unpublished versions using npm trusted publishing (OIDC).
 - [Authorization demo CI](.github/workflows/demo-ci.yml) and [Logging demo CI](.github/workflows/logging-demo-ci.yml): independently validate npm-installed consumer applications.
+- [AI Trading Lab demo CI](.github/workflows/ai-trading-lab-demo-ci.yml) runs the architecture checks, unit and integration tests, and production build.
 
 Each package version is immutable on npm: bump the version before republishing changed code or README content. Configure npm trusted publishing **for each package** before using the normal publish workflow; new package names may require token-based bootstrap first. The publish workflow skips versions that already exist in the registry.
 
