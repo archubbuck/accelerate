@@ -194,22 +194,34 @@ function table(caption: string, columns: string[], rows: readonly (readonly (str
   region.setAttribute("aria-label", caption);
   region.tabIndex = 0;
   const node = element("table", "", "acc-table");
+  node.setAttribute("role", "table");
   const tableCaption = node.createCaption();
   tableCaption.className = "acc-table-caption-hidden";
   tableCaption.textContent = caption;
-  const header = node.createTHead().insertRow();
+  const head = node.createTHead();
+  head.setAttribute("role", "rowgroup");
+  const header = head.insertRow();
+  header.setAttribute("role", "row");
   for (const column of columns) {
     const heading = element("th", column);
     heading.scope = "col";
+    heading.setAttribute("role", "columnheader");
     header.append(heading);
   }
   const body = node.createTBody();
+  body.setAttribute("role", "rowgroup");
   for (const cells of rows) {
     const row = body.insertRow();
+    row.setAttribute("role", "row");
     for (const [index, value] of cells.entries()) {
       const cell = index === 0 ? element("th") : element("td");
       if (index === 0) cell.scope = "row";
-      cell.append(value);
+      cell.setAttribute("role", index === 0 ? "rowheader" : "cell");
+      const label = element("span", columns[index], "acc-admin-cell-label");
+      label.setAttribute("aria-hidden", "true");
+      const content = element("div", "", "acc-admin-cell-value");
+      content.append(value);
+      cell.append(label, content);
       row.append(cell);
     }
   }

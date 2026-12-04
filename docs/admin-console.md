@@ -2,7 +2,7 @@
 
 Mount `<acc-admin-console>` on an Angular or React administration route to reuse the access management, audit history, and log search screens. Import `@accelerate/ui/theme.css` and `@accelerate/ui/admin-console.css` at the app root and apply `acc-theme` to a parent of the console. Register the element in the browser with `registerAdminConsole()` from `@accelerate/ui/admin-console`. The module can be imported by a server-rendered app.
 
-The console uses a vertical sidebar for its available views. On narrow screens, the sidebar stacks above the active view. Its tables use the standard Accelerate table classes.
+The console uses a vertical sidebar for its available views. On narrow screens, the sidebar stacks above the active view. Its tables use the standard Accelerate table classes, with labeled rows on narrow screens. Filter controls wrap to fit the active view.
 
 Each app supplies an `AdminConsoleClient` backed by its authenticated API. Include only the sections available to the current session. Omit `access.apply` for a read-only access overview. Pass each request's abort signal to the underlying HTTP client. Set the element's `client` property to the new client when the account or tenant changes, or to `null` when the user signs out.
 

@@ -65,6 +65,9 @@ describe("administration console", () => {
     await vi.waitFor(() => expect(root.textContent).toContain("<img src=x>"));
     expect(document.activeElement).toBe(root.querySelector('nav [aria-current="page"]'));
     expect(root.querySelector('div[aria-label="Logs"] .acc-table-caption-hidden')?.textContent).toBe("Logs");
+    const message = root.querySelector('[aria-label="Logs"].acc-table-container tbody td:nth-child(4)');
+    expect(message?.querySelector('.acc-admin-cell-label[aria-hidden="true"]')?.textContent).toBe("Message");
+    expect(message?.querySelector(".acc-admin-cell-value")?.textContent).toBe("<img src=x>");
     expect(root.querySelector("img")).toBeNull();
     root.querySelector("select")!.value = "error";
     root.querySelector("input[type=text]")!.value = " request-1 ";

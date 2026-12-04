@@ -12,7 +12,7 @@ import { adminDemo } from './admin-demo';
   `,
   styles: `
     :host { display: block; flex: 1; min-block-size: 0; overflow: auto; }
-    .admin-demo-notice { margin-block: 0; padding-block-end: 0; color: var(--acc-muted); }
+    .admin-demo-notice { margin-block: 0; padding-block: var(--acc-space-3) 0; color: var(--acc-muted); }
   `,
 })
 export class AdminComponent {
