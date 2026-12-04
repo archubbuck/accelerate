@@ -260,6 +260,11 @@ try {
 `,
   );
   run(process.execPath, ["smoke.mjs"]);
+  writeFileSync(
+    join(directory, "admin-capability-consumer.mjs"),
+    readFileSync(join(import.meta.dirname, "admin-capability-consumer.mjs")),
+  );
+  run(process.execPath, ["--test", "admin-capability-consumer.mjs"]);
   run(process.execPath, ["node_modules/.bin/create-accelerate", "--help"]);
   writeFileSync(
     join(directory, "types.mts"),

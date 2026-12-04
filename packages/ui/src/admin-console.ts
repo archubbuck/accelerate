@@ -2,7 +2,7 @@ export type AdminSection = "access" | "audit" | "logs";
 
 export interface AdminAccessSnapshot {
   permissions: readonly { key: string; label: string }[];
-  roles: readonly { id: string; name: string; active: boolean; permissions: readonly string[] }[];
+  roles: readonly { id: string; name: string; active: boolean; managed?: boolean; permissions: readonly string[] }[];
   users: readonly { id: string; name: string; roleIds: readonly string[] }[];
 }
 
@@ -263,6 +263,7 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
   function renderSnapshot(snapshot: AdminAccessSnapshot): void {
     const permissions = snapshot.permissions.map(({ key, label }) => [key, label] as const);
     const roles = snapshot.roles.map(({ id, name }) => [id, name] as const);
+    const managedRoles = snapshot.roles.filter(role => role.managed !== false).map(({ id, name }) => [id, name] as const);
     const users = snapshot.users.map(({ id, name }) => [id, name] as const);
     const roleNames = new Map(roles);
     const heading = element("h2", "Roles and permissions");
@@ -271,7 +272,7 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
       role.name + (role.active ? "" : " (inactive)"),
       ...permissions.map(([permission, label]) => {
         const granted = role.permissions.includes(permission);
-        if (!access.apply) return granted ? "Granted" : "Denied";
+        if (!access.apply || role.managed === false) return granted ? "Granted" : "Denied";
         const control = button(granted ? "Granted" : "Denied", () => {
           void apply({ type: "permission", roleId: role.id, permission, granted: !granted });
         });
@@ -287,8 +288,8 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
       content.append(form("Create role", [field("Role name", name), field("Role key", key)], () => {
         void apply({ type: "create-role", name: name.value.trim(), key: key.value.trim() });
       }));
-      if (roles.length) {
-        const role = select(roles);
+      if (managedRoles.length) {
+        const role = select(managedRoles);
         const state = select([["active", "Active"], ["inactive", "Inactive"]]);
         content.append(form("Update role status", [field("Role", role), field("New status", state)], () => {
           void apply({ type: "role-status", roleId: role.value, active: state.value === "active" });
@@ -300,9 +301,9 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
       user.name, user.roleIds.map(id => roleNames.get(id) ?? id).join(", ") || "Unassigned",
     ]);
     content.append(element("h2", "Role assignments"), table("Assigned roles", ["User", "Roles"], assignmentRows));
-    if (access.apply && users.length && roles.length) {
+    if (access.apply && users.length && managedRoles.length) {
       const user = select(users);
-      const role = select(roles);
+      const role = select(managedRoles);
       const assignment = select([["assign", "Assign"], ["remove", "Remove"]]);
       content.append(form("Update assignment", [field("User", user), field("Role", role), field("Action", assignment)], () => {
         void apply({ type: "assignment", userId: user.value, roleId: role.value, assigned: assignment.value === "assign" });

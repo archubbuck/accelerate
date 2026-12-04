@@ -38,10 +38,28 @@ The board, type definitions, and custom values are saved together in the current
 
 ## Structured logging
 
-Workbranch uses the Accelerate Angular logging provider to record work item and type changes and browser storage availability. Events go to the browser console and exclude item titles, descriptions, and field values.
+Workbranch uses the Accelerate Angular logging provider to record work item and type changes and browser storage availability. Events go to the browser console and, for authorized operators, to the administration log. Event messages exclude item titles, descriptions, and field values.
 
 ## SDK usage
 
 This standalone demo installs published packages. `@accelerate/ui` supplies the theme, board store, and form controller. `@accelerate/angular` exposes those controllers as Angular signals through its state and forms adapters.
 
 Run `npm test` for graph and persistence regression checks, `npm run typecheck` for TypeScript, and `npm run build` for production output.
+
+## Administration
+
+Open **Administration** or visit `/administration`. The console uses the shared Accelerate UI implementation for role management, permission inspection, audit history, and log search. The canvas and work items still use the current browser's local workspace.
+
+Use a dedicated PostgreSQL database for each environment. Keep its connection string in `WORKBRANCH_DATABASE_URL` on the server. Apply the migrations and create the initial workspace owner using the database's provisioning credentials.
+
+```sh
+npm run admin:account -- migrate
+npm run admin:account -- owner owner 'Workspace owner'
+npm run start:api
+```
+
+In another terminal run `npm start`. Enter the access key printed by the owner command. Keys expire after eight hours, are held in browser memory for the current page session, and are stored as hashes in the database. Run `npm run admin:account -- user reviewer 'Read-only reviewer'` to issue another operator a key. Grant that account the required role from the console. Reissuing a key invalidates earlier keys for the account. Use `npm run admin:account -- revoke reviewer` to invalidate its keys immediately.
+
+For Vercel, use `apps/project-tree` as the project root and enable source files outside the root directory. The console imports the shared UI directly from this checkout while its SDK version awaits publication. Place the runtime database connection string in the appropriate Vercel environment. The runtime database role needs only SELECT on the Workbranch account and key tables, read and write access for the authorization tables, SELECT and INSERT on audit events and logs, and USAGE on their identity sequences.
+
+Signed-in operators with `logging.write` send allowlisted board events. The log viewer shows up to 100 matching events from the last 30 days and accepts a request or trace ID. Board contents and credentials are excluded. Sessions without a configured database receive an unavailable status from the API.

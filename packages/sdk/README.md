@@ -29,7 +29,7 @@ Choose the package you need. For the HTTP family, run `npm install @accelerate/h
 - `@accelerate/http` — `@accelerate/http/streaming`, `@accelerate/http/streaming/memory`, `@accelerate/http/streaming/websocket`
 - `@accelerate/data` — `@accelerate/data/document-ingestion`, `@accelerate/data/document-ingestion/postgres`, `@accelerate/data/experiments`, `@accelerate/data/experiments/postgres`, `@accelerate/data/ledger`, `@accelerate/data/ledger/memory`, `@accelerate/data/ledger/postgres`, `@accelerate/data/provenance`, `@accelerate/data/provenance/postgres`, `@accelerate/data/search`, `@accelerate/data/search/memory`, `@accelerate/data/search/postgres`, `@accelerate/data/storage`, `@accelerate/data/storage/memory`, `@accelerate/data/storage/s3`, `@accelerate/data/time-series`, `@accelerate/data/time-series/postgres`
 - `@accelerate/messaging` — `@accelerate/messaging/notifications`, `@accelerate/messaging/notifications/email`, `@accelerate/messaging/notifications/postgres`, `@accelerate/messaging/notifications/webhook`
-- `@accelerate/ui` — `@accelerate/ui/admin-console`, `@accelerate/ui/components`, `@accelerate/ui/theme.css`
+- `@accelerate/ui` — `@accelerate/ui/admin-console`, `@accelerate/ui/admin-console.css`, `@accelerate/ui/components`, `@accelerate/ui/theme.css`
 - `@accelerate/react` — `@accelerate/react/components`
 - `@accelerate/angular` — `@accelerate/angular/components`
 - `@accelerate/ai` — `@accelerate/ai/agents/durable`, `@accelerate/ai/usage/budgets`, `@accelerate/ai/usage/postgres`

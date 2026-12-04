@@ -62,7 +62,8 @@
       "status": "stable",
       "version": "0.4.0",
       "stylesheets": [
-        "theme.css"
+        "theme.css",
+        "admin-console.css"
       ],
       "sourceExports": {
         "./components": "components",

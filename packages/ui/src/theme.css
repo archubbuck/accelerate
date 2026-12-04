@@ -388,29 +388,3 @@
     display: none;
   }
 }
-
-.acc-theme .acc-admin-panel {
-  display: grid;
-  min-inline-size: 0;
-  gap: var(--acc-space-3);
-  margin-block-start: var(--acc-space-3);
-}
-
-.acc-theme .acc-admin-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--acc-space-2);
-}
-
-.acc-theme .acc-admin-console :is(h1, h2, p) {
-  margin: 0;
-}
-
-.acc-theme .acc-admin-console h1 {
-  margin-block-end: var(--acc-space-3);
-}
-
-.acc-theme .acc-admin-console [role="status"]:empty {
-  display: none;
-}

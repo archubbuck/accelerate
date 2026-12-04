@@ -12,7 +12,8 @@
   ],
   "type": "module",
   "sideEffects": [
-    "./dist/theme.css"
+    "./dist/theme.css",
+    "./dist/admin-console.css"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -22,6 +23,7 @@
       "default": "./dist/index.js"
     },
     "./theme.css": "./dist/theme.css",
+    "./admin-console.css": "./dist/admin-console.css",
     "./components": {
       "types": "./dist/features/components.d.ts",
       "default": "./dist/features/components.js"
