@@ -111,7 +111,7 @@ Use the [Accelerate Design MCP](docs/design-mcp.md) to retrieve component contra
 | **Workbranch** | Angular project management with a tree canvas, access administration, audit history, and searchable logs | [Workbranch demo](apps/project-tree/README.md) |
 | **UI Builder** | Angular page generation and editing through chat | [UI Builder demo](apps/agentic-ui-builder/README.md) |
 
-Install demo dependencies within each app directory as described in its guide. Workbranch uses a dedicated PostgreSQL database for administration.
+Install demo dependencies within each app directory as described in its guide. Workbranch provides a public, read-only administration demo.
 
 ## Publishing and verification
 
@@ -119,7 +119,7 @@ The repository provides manually triggered GitHub Actions workflows:
 
 - [Bootstrap npm packages (one-time token)](.github/workflows/bootstrap-npm.yml): initial publication of package names that are not yet on npm.
 - [Publish npm packages](.github/workflows/publish.yml): builds, typechecks, tests, and publishes unpublished versions using npm trusted publishing (OIDC).
-- [Workbranch demo CI](.github/workflows/project-tree-demo-ci.yml) checks the application and its PostgreSQL-backed administration API. [SDK CI](.github/workflows/ci.yml) checks installed packages for React, Angular, HTTP log correlation, and OpenTelemetry.
+- [Workbranch demo CI](.github/workflows/project-tree-demo-ci.yml) checks the application and its administration demo. [SDK CI](.github/workflows/ci.yml) checks installed packages for React, Angular, HTTP log correlation, and OpenTelemetry.
 - [AI Trading Lab demo CI](.github/workflows/ai-trading-lab-demo-ci.yml) runs the architecture checks, unit and integration tests, and production build.
 
 Each package version is immutable on npm: bump the version before republishing changed code or README content. Configure npm trusted publishing **for each package** before using the normal publish workflow; new package names may require token-based bootstrap first. The publish workflow skips versions that already exist in the registry.
