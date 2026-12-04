@@ -1,66 +1,176 @@
 <div class="work-items-panel">
-  <div class="table-type-filter acc-field">
-    <label for="table-item-type">Work item type</label>
-    <select class="acc-field-input" id="table-item-type" (change)="filter.set($any($event.target).value)">
-      <option value="" [selected]="!filter()">All types</option>
-      @for (type of types(); track type.id) {
-        <option [value]="type.id">{{ type.name }}{{ type.archived ? ' (Archived)' : '' }}</option>
+  <div class="work-items-view-controls" #toolbar (keydown.escape)="closePanel(toolbar, $event)">
+    <div class="work-items-toolbar" role="group" aria-label="Work item view settings">
+      <select class="acc-field-input work-items-type-scope" aria-label="Work item type scope"
+        (change)="changeView({ type: $any($event.target).value })">
+        <option value="" [selected]="'' === view().type">All types</option>
+        @for (type of types(); track type.id) {
+          <option [value]="type.id" [selected]="type.id === view().type">{{ type.name }}{{ type.archived ? ' (Archived)' : '' }}</option>
+        }
+      </select>
+      <button type="button" class="view-action" data-action="filter" [class.configured]="result().filterCount"
+        [attr.aria-expanded]="panel() === 'filters'" aria-controls="view-filters" (click)="togglePanel('filters')">
+        <svg [lucideIcon]="icons.filter" [size]="15" aria-hidden="true" /> Filter
+        @if (result().filterCount) { <span class="view-counter">{{ result().filterCount }}</span> }
+      </button>
+      <button type="button" class="view-action" data-action="group" [class.configured]="activeGroup()"
+        [attr.aria-expanded]="panel() === 'group'" aria-controls="view-group" (click)="togglePanel('group')">
+        <svg [lucideIcon]="icons.group" [size]="15" aria-hidden="true" /> Group
+      </button>
+      <button type="button" class="view-action" data-action="sort" [class.configured]="sorts().length"
+        [attr.aria-expanded]="panel() === 'sort'" aria-controls="view-sort" (click)="togglePanel('sort')">
+        <svg [lucideIcon]="icons.sort" [size]="15" aria-hidden="true" /> Sort
+        @if (sorts().length) { <span class="view-counter">{{ sorts().length }}</span> }
+      </button>
+      <button type="button" class="view-action" data-action="color" [class.configured]="view().color"
+        [attr.aria-expanded]="panel() === 'color'" aria-controls="view-color" (click)="togglePanel('color')">
+        <svg [lucideIcon]="icons.color" [size]="15" aria-hidden="true" /> Color
+      </button>
+      <button type="button" class="view-action" data-action="columns" [class.configured]="columnCount() < columnOptions().length + 1"
+        [attr.aria-expanded]="panel() === 'columns'" aria-controls="view-columns" (click)="togglePanel('columns')">
+        <svg [lucideIcon]="icons.columns" [size]="15" aria-hidden="true" /> Columns
+      </button>
+      <span class="view-results" role="status">
+        {{ result().count }}{{ result().count !== items().length ? ' of ' + items().length : '' }}
+        {{ items().length === 1 ? 'item' : 'items' }}
+      </span>
+    </div>
+
+    <section id="view-filters" class="view-panel filter-panel" aria-label="Filters" [hidden]="panel() !== 'filters'">
+      @if (panel() === 'filters') {
+        <ng-container *ngTemplateOutlet="filterGroup; context: { $implicit: view().filter, root: true }" />
       }
-    </select>
+    </section>
+    <section id="view-sort" class="view-panel" aria-label="Sorting" [hidden]="panel() !== 'sort'">
+      @for (sort of sorts(); track sort.field; let index = $index; let first = $first; let last = $last) {
+        <div class="sort-row">
+          <select class="acc-field-input" [attr.aria-label]="'Sort field ' + (index + 1)"
+            (change)="changeSort(index, { field: $any($event.target).value, direction: sort.direction })">
+            @for (field of fields(); track field.id) {
+              <option [value]="field.id" [disabled]="field.id !== sort.field && !availableSorts().includes(field)" [selected]="field.id === sort.field">{{ field.label }}</option>
+            }
+          </select>
+          <select class="acc-field-input" [attr.aria-label]="'Sort direction ' + (index + 1)"
+            (change)="changeSort(index, { field: sort.field, direction: $any($event.target).value })">
+            <option value="asc" [selected]="'asc' === sort.direction">Ascending</option>
+            <option value="desc" [selected]="'desc' === sort.direction">Descending</option>
+          </select>
+          <div class="view-row-actions">
+            <button type="button" class="view-icon-button" [disabled]="first" aria-label="Move sort earlier" (click)="moveSort(index, -1)">
+              <svg [lucideIcon]="icons.up" [size]="15" aria-hidden="true" />
+            </button>
+            <button type="button" class="view-icon-button" [disabled]="last" aria-label="Move sort later" (click)="moveSort(index, 1)">
+              <svg [lucideIcon]="icons.down" [size]="15" aria-hidden="true" />
+            </button>
+            <button type="button" class="view-icon-button" aria-label="Remove sort" (click)="changeSort(index, null)">
+              <svg [lucideIcon]="icons.remove" [size]="15" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      }
+      <button type="button" class="plain-button view-add" [disabled]="!availableSorts().length" (click)="addSort()">
+        <svg [lucideIcon]="icons.add" [size]="15" aria-hidden="true" /> Add sort
+      </button>
+    </section>
+    <section id="view-group" class="view-panel" aria-label="Grouping" [hidden]="panel() !== 'group'">
+      <label class="view-setting">
+        Group by
+        <select class="acc-field-input" (change)="changeView({ group: $any($event.target).value })">
+          <option value="" [selected]="'' === (activeGroup()?.id ?? '')">None</option>
+          @for (field of groupFields(); track field.id) {
+            <option [value]="field.id" [selected]="field.id === (activeGroup()?.id ?? '')">{{ field.label }}</option>
+          }
+        </select>
+      </label>
+    </section>
+    <section id="view-color" class="view-panel" aria-label="Row colors" [hidden]="panel() !== 'color'">
+      <label class="view-setting">
+        Color rows by
+        <select class="acc-field-input" (change)="changeView({ color: $any($event.target).value })">
+          <option value="" [selected]="'' === view().color">None</option>
+          @for (field of colorFields; track field.id) {
+            <option [value]="field.id" [selected]="field.id === view().color">{{ field.label }}</option>
+          }
+        </select>
+      </label>
+    </section>
+    <section id="view-columns" class="view-panel" aria-label="Visible columns" [hidden]="panel() !== 'columns'">
+      <div class="view-column-options">
+        @for (field of columnOptions(); track field.id) {
+          <label><input type="checkbox" [checked]="!hidden().has(field.id)" (change)="toggleColumn(field.id)" /> {{ field.label }}</label>
+        }
+      </div>
+    </section>
   </div>
-  @if (visibleItems().length) {
+  @if (result().count) {
     <div class="acc-table-container work-items-scroll" tabindex="0" role="region" aria-label="Project work items">
       <table class="acc-table work-items-table">
         <caption class="acc-table-caption-hidden">Website launch work items</caption>
         <thead>
           <tr>
             <th scope="col">Work item</th>
-            <th scope="col">Type</th>
-            <th scope="col">Status</th>
-            <th scope="col">Priority</th>
-            <th scope="col">Parent</th>
-            @for (field of columns(); track field.id) {
-              <th scope="col">{{ field.name }}</th>
+            @for (field of columnOptions(); track field.id) {
+              @if (!hidden().has(field.id)) {
+                <th scope="col">{{ field.label }}</th>
+              }
             }
           </tr>
         </thead>
-        <tbody>
-          @for (item of visibleItems(); track item.id) {
-            @let type = typesById().get(item.type);
-            <tr>
-              <th scope="row">
-                <button type="button" class="work-item-title" (click)="editItem.emit(item)">
-                  <span>{{ item.title }}</span>
-                  <span class="node-id">{{ displayId(item) }}</span>
-                </button>
-              </th>
-              <td>
-                <span class="node-type" [attr.data-type]="type?.color ?? 'Task'">
-                  <svg [lucideIcon]="typeIcons[type?.icon ?? 'Task']" [size]="14" />{{ type?.name ?? item.type }}
-                </span>
-              </td>
-              <td><span class="node-status" [attr.data-status]="item.status"><span></span>{{ item.status }}</span></td>
-              <td>{{ item.priority }}</td>
-              <td class="work-item-parent">
-                @if (byId().get(item.parentId); as parent) {
-                  <span>{{ parent.title }}</span>
-                  <span class="node-id">{{ displayId(parent) }}</span>
-                } @else {
-                  <span class="work-item-no-parent">None</span>
+        @for (group of result().groups; track group.value) {
+          <tbody>
+            @if (activeGroup()) {
+              <tr class="work-items-group">
+                <th scope="rowgroup" [attr.colspan]="columnCount()">
+                  <svg [lucideIcon]="icons.group" [size]="14" />
+                  {{ group.label }} <span class="view-counter">{{ group.rows.length }}</span>
+                </th>
+              </tr>
+            }
+            @for (item of group.rows; track item.id) {
+              @let type = typesById().get(item.type);
+              <tr class="work-items-row" [attr.data-type]="rowColor(item)">
+                <th scope="row">
+                  <button type="button" class="work-item-title" (click)="editItem.emit(item)">
+                    <span>{{ item.title }}</span>
+                    <span class="node-id">{{ displayId(item) }}</span>
+                  </button>
+                </th>
+                @if (!hidden().has('type')) {
+                  <td>
+                    <span class="node-type" [attr.data-type]="type?.color ?? 'Task'">
+                      <svg [lucideIcon]="typeIcons[type?.icon ?? 'Task']" [size]="14" />{{ type?.name ?? item.type }}
+                    </span>
+                  </td>
                 }
-              </td>
-              @for (field of columns(); track field.id) {
-                <td class="custom-table-value">{{ formatFieldValue(field, item.customValues[field.id]) }}</td>
-              }
-            </tr>
-          }
-        </tbody>
+                @if (!hidden().has('status')) {
+                  <td><span class="node-status" [attr.data-status]="item.status"><span></span>{{ item.status }}</span></td>
+                }
+                @if (!hidden().has('priority')) {
+                  <td>{{ item.priority }}</td>
+                }
+                @if (!hidden().has('parent')) {
+                  <td class="work-item-parent">
+                    @if (byId().get(item.parentId); as parent) {
+                      <span>{{ parent.title }}</span>
+                      <span class="node-id">{{ displayId(parent) }}</span>
+                    } @else {
+                      <span class="work-item-no-parent">None</span>
+                    }
+                  </td>
+                }
+                @for (field of visibleColumns(); track field.id) {
+                  <td class="custom-table-value">{{ formatFieldValue(field, item.customValues[field.id]) }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        }
       </table>
     </div>
-  } @else if (filter()) {
+  } @else if (items().length) {
     <div class="work-items-empty">
-      <h2>No work items of this type</h2>
-      <button class="plain-button" type="button" (click)="filter.set('')">Show all types</button>
+      <h2>No matching work items</h2>
+      <button class="plain-button" type="button" (click)="changeView({ type: '', filter: defaultView().filter })">Clear filters</button>
     </div>
   } @else {
     <div class="work-items-empty">
@@ -70,3 +180,77 @@
     </div>
   }
 </div>
+
+<ng-template #filterGroup let-group let-root="root">
+  <div class="filter-group" [class.filter-nested]="!root">
+    @if (!root || group.children.length) {
+      <div class="filter-group-heading">
+        <label class="view-setting">
+          Match
+          <select class="acc-field-input" (change)="setGroupMode(group, $any($event.target).value)">
+            <option value="all" [selected]="'all' === group.mode">All conditions</option>
+            <option value="any" [selected]="'any' === group.mode">Any condition</option>
+          </select>
+        </label>
+        @if (!root) {
+          <button class="view-icon-button" type="button" aria-label="Remove condition group" (click)="changeFilter(group.id, removeNode)">
+            <svg [lucideIcon]="icons.remove" [size]="15" aria-hidden="true" />
+          </button>
+        }
+      </div>
+    }
+    @for (node of group.children; track node.id; let first = $first) {
+      <div class="filter-line">
+        <span class="filter-connector">{{ first ? 'Where' : group.mode === 'all' ? 'And' : 'Or' }}</span>
+        @if (node.kind === 'group') {
+          <ng-container *ngTemplateOutlet="filterGroup; context: { $implicit: node, root: false }" />
+        } @else {
+          @let field = fieldsById().get(node.field);
+          <div class="filter-rule">
+            <select class="acc-field-input" aria-label="Filter field" (change)="changeRuleField(node.id, $any($event.target).value)">
+              @if (!field) { <option [value]="node.field" [selected]="node.field === node.field">Unavailable field</option> }
+              @for (candidate of fields(); track candidate.id) {
+                <option [value]="candidate.id" [selected]="candidate.id === node.field">{{ candidate.label }}</option>
+              }
+            </select>
+            @if (field) {
+              <select class="acc-field-input" aria-label="Filter operator" (change)="changeRule(node, { operator: $any($event.target).value })">
+                @for (operator of operatorsFor(field); track operator.value) {
+                  <option [value]="operator.value" [selected]="operator.value === node.operator">{{ operator.label }}</option>
+                }
+              </select>
+              @if (needsValue(node.operator)) {
+                @if (field.options; as options) {
+                  <select class="acc-field-input" aria-label="Filter value" (change)="changeRule(node, { value: $any($event.target).value })">
+                    <option value="" [selected]="'' === node.value">Choose value</option>
+                    @for (option of options; track option.value) {
+                      <option [value]="option.value" [selected]="option.value === node.value">{{ option.label }}</option>
+                    }
+                  </select>
+                } @else {
+                  <input class="acc-field-input" aria-label="Filter value"
+                    [type]="field.kind === 'date' || field.kind === 'number' ? field.kind : 'text'" [value]="node.value"
+                    step="any" (input)="changeRule(node, { value: $any($event.target).value })" />
+                }
+              }
+            }
+            <button class="view-icon-button filter-remove" type="button" aria-label="Remove condition" (click)="changeFilter(node.id, removeNode)">
+              <svg [lucideIcon]="icons.remove" [size]="15" aria-hidden="true" />
+            </button>
+          </div>
+        }
+      </div>
+    }
+    <div class="filter-actions">
+      <button type="button" class="plain-button view-add" (click)="addRule(group)">
+        <svg [lucideIcon]="icons.add" [size]="15" aria-hidden="true" /> Add condition
+      </button>
+      <button type="button" class="plain-button view-add" (click)="addGroup(group)">
+        <svg [lucideIcon]="icons.add" [size]="15" aria-hidden="true" /> Add group
+      </button>
+      @if (root && group.children.length) {
+        <button type="button" class="plain-button" (click)="changeView({ filter: defaultView().filter })">Clear conditions</button>
+      }
+    </div>
+  </div>
+</ng-template>
