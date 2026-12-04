@@ -3,10 +3,12 @@ on:
   push:
     paths:
       - 'apps/project-tree/**'
+      - 'packages/ui/src/admin-console*'
       - '.github/workflows/project-tree-demo-ci.yml'
   pull_request:
     paths:
       - 'apps/project-tree/**'
+      - 'packages/ui/src/admin-console*'
       - '.github/workflows/project-tree-demo-ci.yml'
   workflow_dispatch:
 permissions:

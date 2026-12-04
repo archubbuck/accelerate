@@ -1,6 +1,20 @@
 {
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/project-tree/browser",
   "rewrites": [
-    { "source": "/work-items", "destination": "/index.html" },
-    { "source": "/settings/work-item-types", "destination": "/index.html" }
+    {
+      "source": "/work-items",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings/work-item-types",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/administration",
+      "destination": "/index.html"
+    }
   ]
 }

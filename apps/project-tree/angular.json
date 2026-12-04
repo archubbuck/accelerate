@@ -22,7 +22,8 @@
             "tsConfig": "tsconfig.json",
             "assets": [],
             "styles": [
-              "src/styles.css"
+              "src/styles.css",
+              "../../packages/ui/src/admin-console.css"
             ],
             "scripts": []
           },

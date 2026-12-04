@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { registerAdminConsole, type AdminConsoleClient, type AdminConsoleElement } from "./admin-console";
+
+const snapshot = {
+  permissions: [{ key: "board.edit", label: "Edit boards" }],
+  roles: [{ id: "editor", name: "Editor", active: true, permissions: ["board.edit"] }],
+  users: [{ id: "alex", name: "Alex", roleIds: ["editor"] }],
+};
+
+function mount(client: AdminConsoleClient): AdminConsoleElement {
+  registerAdminConsole();
+  const console = document.createElement("acc-admin-console") as AdminConsoleElement;
+  console.client = client;
+  document.body.append(console);
+  return console;
+}
+
+function click(root: HTMLElement, label: string): void {
+  const control = [...root.querySelectorAll("button")].find(button =>
+    (button.getAttribute("aria-label") ?? button.textContent) === label,
+  );
+  if (!control) throw new Error("Missing control: " + label);
+  control.click();
+}
+
+afterEach(() => document.body.replaceChildren());
+
+describe("administration console", () => {
+  it("reads roles and delegates permission edits, assignments, and inspection to the client", async () => {
+    const access = {
+      load: vi.fn().mockResolvedValue(snapshot),
+      apply: vi.fn().mockResolvedValue(undefined),
+      inspect: vi.fn().mockResolvedValue({ allowed: true, reason: "GRANTED", matchedRoles: ["Editor"] }),
+    };
+    const root = mount({ access });
+    await vi.waitFor(() => expect(root.textContent).toContain("Permission matrix"));
+    click(root, "Revoke Edit boards for Editor");
+    await vi.waitFor(() => expect(access.load).toHaveBeenCalledTimes(2));
+    expect(access.apply).toHaveBeenCalledWith({
+      type: "permission", roleId: "editor", permission: "board.edit", granted: false,
+    }, expect.any(AbortSignal));
+    await vi.waitFor(() => expect(root.textContent).toContain("Access updated."));
+    click(root, "Update assignment");
+    await vi.waitFor(() => expect(access.load).toHaveBeenCalledTimes(3));
+    expect(access.apply).toHaveBeenLastCalledWith({
+      type: "assignment", userId: "alex", roleId: "editor", assigned: true,
+    }, expect.any(AbortSignal));
+    await vi.waitFor(() => expect(root.textContent).toContain("Access updated."));
+    click(root, "Check permission");
+    await vi.waitFor(() => expect(root.textContent).toContain("Granted · GRANTED · Editor"));
+    expect(access.inspect).toHaveBeenCalledWith("alex", "board.edit", expect.any(AbortSignal));
+  });
+
+  it("filters logs and renders returned text without interpreting markup", async () => {
+    const logs = vi.fn().mockResolvedValue([{
+      timestamp: "2026-12-04T15:00:00Z", service: "example", level: "error",
+      message: "<img src=x>", requestId: "request-1",
+    }]);
+    const root = mount({ audit: async () => [], logs });
+    click(root, "Logs");
+    await vi.waitFor(() => expect(root.textContent).toContain("<img src=x>"));
+    expect(root.querySelector("img")).toBeNull();
+    root.querySelector("select")!.value = "error";
+    root.querySelector("input[type=text]")!.value = " request-1 ";
+    click(root, "Search logs");
+    expect(logs).toHaveBeenLastCalledWith({
+      level: "error", since: undefined, correlationId: "request-1",
+    }, expect.any(AbortSignal));
+  });
+
+  it("clears previous account data when the host replaces its client", async () => {
+    let complete!: (value: typeof snapshot) => void;
+    const load = vi.fn().mockImplementation(() => new Promise(resolve => { complete = resolve; }));
+    const root = mount({ access: { load, inspect: vi.fn() } });
+    const signal = load.mock.calls[0][0] as AbortSignal;
+    root.client = { audit: async () => [] };
+    complete(snapshot);
+    expect(signal.aborted).toBe(true);
+    await vi.waitFor(() => expect(root.textContent).toContain("No results."));
+    expect(root.textContent).not.toContain("Alex");
+    expect(root.textContent).not.toContain("Access management");
+  });
+});

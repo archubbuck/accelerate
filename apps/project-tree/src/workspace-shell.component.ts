@@ -24,6 +24,9 @@ import { BoardStore } from './board-store';
           <a routerLink="/settings/work-item-types" routerLinkActive="active" ariaCurrentWhenActive="page">
             <svg [lucideIcon]="settingsIcon" [size]="15" /> Types
           </a>
+          <a routerLink="/administration" routerLinkActive="active" ariaCurrentWhenActive="page">
+            Administration
+          </a>
         </nav>
         <span class="local-status" [class.storage-off]="!storageAvailable()" role="status">
           <span class="local-status-dot"></span><span class="local-status-label">{{ storageAvailable() ? 'Local workspace' : 'Storage unavailable' }}</span>
