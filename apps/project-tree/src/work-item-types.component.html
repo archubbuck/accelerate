@@ -40,24 +40,31 @@
         <textarea class="acc-field-input" id="type-description" rows="2" maxlength="240" [value]="draft().description"
           (input)="patch({ description: $any($event.target).value })"></textarea>
       </div>
-      <div class="paired-fields">
-        <div class="acc-field">
-          <label for="type-color">Color</label>
-          <select class="acc-field-input" id="type-color" (change)="patch({ color: $any($event.target).value })">
-            @for (style of styles; track style) {
-              <option [value]="style" [selected]="draft().color === style">{{ colors[style] }}</option>
-            }
-          </select>
+      <fieldset class="appearance-field">
+        <legend>Color <span>{{ colors[draft().color] }}</span></legend>
+        <div class="appearance-options">
+          @for (color of colorIds; track color) {
+            <label class="appearance-option" [title]="colors[color]" [attr.data-type]="color">
+              <input type="radio" name="type-color" [value]="color" [checked]="draft().color === color"
+                [attr.aria-label]="colors[color]" (change)="patch({ color })">
+              <span class="color-swatch" aria-hidden="true"></span>
+            </label>
+          }
         </div>
-        <div class="acc-field">
-          <label for="type-icon">Icon</label>
-          <select class="acc-field-input" id="type-icon" (change)="patch({ icon: $any($event.target).value })">
-            @for (style of styles; track style) {
-              <option [value]="style" [selected]="draft().icon === style">{{ style }}</option>
-            }
-          </select>
+      </fieldset>
+      <fieldset class="appearance-field">
+        <legend>Icon <span>{{ builtInIconLabels[draft().icon] ?? draft().icon }}</span></legend>
+        <div class="appearance-options">
+          @for (icon of iconIds; track icon) {
+            @let label = builtInIconLabels[icon] ?? icon;
+            <label class="appearance-option" [title]="label" [attr.data-type]="draft().color">
+              <input type="radio" name="type-icon" [value]="icon" [checked]="draft().icon === icon"
+                [attr.aria-label]="label" (change)="patch({ icon })">
+              <svg [lucideIcon]="typeIcons[icon]" [size]="19" aria-hidden="true" />
+            </label>
+          }
         </div>
-      </div>
+      </fieldset>
 
       <section class="field-settings" aria-labelledby="fields-heading">
         <header class="type-settings-heading">

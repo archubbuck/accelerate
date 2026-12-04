@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { LucideDynamicIcon } from '@lucide/angular';
 import { BoardStore } from './board-store';
 import { CustomFieldControlComponent } from './custom-field-control.component';
-import { TYPE_ICONS } from './icons';
-import { FIELD_KINDS, TYPE_STYLES } from './work-item-types';
-import type { FieldDefinition, WorkItemType } from './work-item-types';
+import { TYPE_ICONS, type TypeIcon } from './icons';
+import { FIELD_KINDS, TYPE_COLORS } from './work-item-types';
+import type { FieldDefinition, TypeColor, WorkItemType } from './work-item-types';
 
 @Component({
   selector: 'app-work-item-types',
@@ -24,9 +24,13 @@ export class WorkItemTypesComponent {
   readonly notice = signal('');
   readonly kinds = Object.keys(FIELD_KINDS) as FieldDefinition['kind'][];
   readonly kindLabels = FIELD_KINDS;
-  readonly styles = TYPE_STYLES;
-  readonly colors = { Milestone: 'Mint', Epic: 'Purple', Task: 'Blue', Bug: 'Rose' };
+  readonly colors = TYPE_COLORS;
+  readonly colorIds = Object.keys(TYPE_COLORS) as TypeColor[];
   readonly typeIcons = TYPE_ICONS;
+  readonly iconIds = Object.keys(TYPE_ICONS) as TypeIcon[];
+  readonly builtInIconLabels: Partial<Record<TypeIcon, string>> = {
+    Milestone: 'Flag', Epic: 'Layers', Task: 'Task list', Bug: 'Bug',
+  };
 
   select(type: WorkItemType): void {
     if (type.id === this.draft().id) return;

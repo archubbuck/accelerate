@@ -1,5 +1,13 @@
-export const TYPE_STYLES = ['Milestone', 'Epic', 'Task', 'Bug'] as const;
-export type TypeStyle = typeof TYPE_STYLES[number];
+import type { TypeIcon } from './icons';
+
+const BUILT_IN_TYPES = ['Milestone', 'Epic', 'Task', 'Bug'] as const;
+
+export const TYPE_COLORS = {
+  Milestone: 'Mint', Epic: 'Purple', Task: 'Blue', Bug: 'Rose',
+  Amber: 'Amber', Orange: 'Orange', Crimson: 'Crimson', Pink: 'Pink',
+  Indigo: 'Indigo', Cyan: 'Cyan', Lime: 'Lime', Slate: 'Slate',
+} as const;
+export type TypeColor = keyof typeof TYPE_COLORS;
 
 export const FIELD_KINDS = {
   text: 'Text', multiline: 'Long text', number: 'Number', date: 'Date',
@@ -23,14 +31,14 @@ export interface WorkItemType {
   id: string;
   name: string;
   description: string;
-  color: TypeStyle;
-  icon: TypeStyle;
+  color: TypeColor;
+  icon: TypeIcon;
   archived: boolean;
   fields: FieldDefinition[];
 }
 
 export function builtInTypes(): WorkItemType[] {
-  return TYPE_STYLES.map(name => ({
+  return BUILT_IN_TYPES.map(name => ({
     id: name, name, description: '', color: name, icon: name, archived: false, fields: [],
   }));
 }
