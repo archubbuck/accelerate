@@ -4,11 +4,13 @@ on:
     paths:
       - 'apps/project-tree/**'
       - 'packages/ui/src/admin-console*'
+      - 'packages/ui/src/admin-table.ts'
       - '.github/workflows/project-tree-demo-ci.yml'
   pull_request:
     paths:
       - 'apps/project-tree/**'
       - 'packages/ui/src/admin-console*'
+      - 'packages/ui/src/admin-table.ts'
       - '.github/workflows/project-tree-demo-ci.yml'
   workflow_dispatch:
 permissions:

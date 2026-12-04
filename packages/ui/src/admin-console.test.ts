@@ -77,6 +77,49 @@ describe("administration console", () => {
     }, expect.any(AbortSignal));
   });
 
+  it("sorts, filters, groups, colors, and hides columns independently", async () => {
+    const root = mount({
+      audit: async () => [{ timestamp: "2026-12-04T15:00:00Z", actor: "one", action: "created", target: "reviewer" }],
+      logs: async () => [
+        { timestamp: "2026-12-04T15:00:00Z", level: "warn", service: "example", message: "warning" },
+        { timestamp: "2026-12-04T16:00:00Z", level: "info", service: "example", message: "info" },
+      ],
+    });
+    click(root, "Logs");
+    await vi.waitFor(() => expect(root.querySelector('table caption')?.textContent).toBe("Logs"));
+    const choose = (label: string, value: string) => {
+      const select = root.querySelector<HTMLSelectElement>('select[aria-label="' + label + '"]')!;
+      select.value = value;
+      select.dispatchEvent(new Event("change"));
+    };
+    click(root, "Sort");
+    click(root, "+ Add sort");
+    choose("Sort direction 1", "desc");
+    expect(root.querySelector("tbody tr .acc-admin-cell-value")?.textContent).toBe("2026-12-04T16:00:00Z");
+    click(root, "Group");
+    choose("Group by", "1");
+    expect([...root.querySelectorAll(".acc-admin-table-group")].map(heading => heading.textContent)).toEqual(["info · 1", "warn · 1"]);
+    click(root, "Color");
+    choose("Color rows by", "1");
+    expect(root.querySelectorAll("tbody tr[data-color]")).toHaveLength(2);
+    click(root, "Columns");
+    const message = [...root.querySelectorAll(".acc-admin-table-column")].find(label => label.textContent === "Message")!;
+    message.querySelector("input")!.click();
+    expect([...root.querySelectorAll("thead th")].map(header => header.textContent)).not.toContain("Message");
+    click(root, "Filter");
+    click(root, "+ Add filter");
+    choose("Filter field 1", "1");
+    const input = root.querySelector<HTMLInputElement>('input[aria-label="Filter value 1"]')!;
+    input.value = "warn";
+    input.dispatchEvent(new Event("input"));
+    expect(root.querySelector(".acc-admin-table-count")?.textContent).toBe("1 of 2 rows");
+    click(root, "Audit history");
+    await vi.waitFor(() => expect(root.querySelector(".acc-admin-table-count")?.textContent).toBe("1 row"));
+    expect(root.querySelector(".acc-admin-table-group")).toBeNull();
+    click(root, "Logs");
+    await vi.waitFor(() => expect(root.querySelector(".acc-admin-table-count")?.textContent).toBe("1 of 2 rows"));
+  });
+
   it("clears previous account data when the host replaces its client", async () => {
     let complete!: (value: typeof snapshot) => void;
     const load = vi.fn().mockImplementation(() => new Promise(resolve => { complete = resolve; }));
