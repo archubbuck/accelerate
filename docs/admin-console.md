@@ -43,4 +43,4 @@ function AdminRoute({ client }: { client: AdminConsoleClient | null }) {
 }
 ```
 
-Workbranch uses `@accelerate/angular/logging` for structured browser events. Events go to the browser console. Signed-in operators with logging access can send allowlisted board events to the authenticated Workbranch API, which stores them in PostgreSQL. See [Workbranch setup](../apps/project-tree/README.md#administration).
+The public Workbranch demo uses sample access and audit data and keeps logs from the current browser session in memory. See [Workbranch Administration](../apps/project-tree/README.md#administration).
