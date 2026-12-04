@@ -34,7 +34,8 @@ export default async function workbranchAdmin(req: IncomingMessage, res: ServerR
     }
     const url = new URL(req.url ?? '/api/workbranch-admin', 'http://workbranch.internal');
     const result = await dispatch(new Request(url, input));
-    res.writeHead(result.status, Object.fromEntries(result.headers));
+    result.headers.forEach((value, key) => res.setHeader(key, value));
+    res.statusCode = result.status;
     res.end(Buffer.from(await result.arrayBuffer()));
   } catch {
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
