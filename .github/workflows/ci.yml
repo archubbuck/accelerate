@@ -21,8 +21,11 @@ jobs:
       - name: Verify Accelerate Design MCP distribution
         run: |
           pnpm --filter @accelerate/design-mcp lint
-          pnpm --filter @accelerate/design-mcp deploy --prod "${RUNNER_TEMP}/accelerate-design-mcp"
-          node "${RUNNER_TEMP}/accelerate-design-mcp/dist/cli.js" validate packages/design-mcp/fixtures/review.html '{"profileId":"meadow","profileVersion":"1.0.0"}'
+          archive=$(npm pack ./packages/design-mcp --ignore-scripts --pack-destination "$RUNNER_TEMP")
+          deployment="$RUNNER_TEMP/accelerate-design-mcp"
+          mkdir -p "$deployment"
+          npm install --prefix "$deployment" --omit=dev --no-audit --no-fund "$RUNNER_TEMP/$archive"
+          node "$deployment/node_modules/@accelerate/design-mcp/dist/cli.js" validate packages/design-mcp/fixtures/review.html '{"profileId":"meadow","profileVersion":"1.0.0"}'
       - name: Verify offline Accelerate prototype in Chromium
         run: |
           pnpm --filter @accelerate/design-mcp exec playwright-core install --with-deps chromium

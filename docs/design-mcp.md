@@ -19,15 +19,18 @@ Glean's documented custom-server flow accepts MCP revision 2025-06-18 over **Str
 
 ### Build and operate the endpoint
 
-A hosting operator can produce the portable service using the workspace build and pnpm production deployment:
+Build the service in the workspace, then install the package archive and its production dependencies into a standalone deployment directory.
 
 ```sh
 pnpm install --no-frozen-lockfile
 pnpm --filter @accelerate/design-mcp... build
-pnpm --filter @accelerate/design-mcp deploy --prod /path/to/new/accelerate-mcp
+deployment=/path/to/new/accelerate-mcp
+mkdir -p "$deployment"
+archive=$(npm pack ./packages/design-mcp --ignore-scripts --pack-destination "$deployment")
+npm install --prefix "$deployment" --omit=dev "$deployment/$archive"
 ```
 
-Transfer the full deployment directory to the Node host or preserve it in your existing packaging pipeline. Run Node 22 or 24 on the target platform. The directory contains `dist/cli.js` and its production dependencies. Configure a reverse proxy or ingress to provide HTTPS and forward the intended Host header and authentication to the adapter. Keep the plain HTTP process on loopback or on a protected internal hop. Disable intermediary response caching. For private network deployments, the networking operator and Glean Solutions Engineer must establish approved reachability before registration.
+Transfer the full deployment directory to the Node host or preserve it in your existing packaging pipeline. Run Node 22 or 24 on the target platform. The service and its production dependencies live under `node_modules` in the deployment directory. Configure a reverse proxy or ingress to provide HTTPS and forward the intended Host header and authentication to the adapter. Keep the plain HTTP process on loopback or on a protected internal hop. Disable intermediary response caching. For private network deployments, the networking operator and Glean Solutions Engineer must establish approved reachability before registration.
 
 Create a unique, random base64url API key of 32 bytes or more per connection, for example with Node's `randomBytes(32).toString("base64url")`. Keep the raw key in the client's secret store. Add the lowercase SHA-256 digest of the exact key string to an operator-owned file based on [credentials.example.json](../packages/design-mcp/config/credentials.example.json). The server checks the key on each request and only exposes private profiles whose exact `id@version` is granted by that key. An empty grant list gives access to the shipped profiles. Use separate connection identities for cohorts with different profile access. Glean admins should assign each shared connection to groups entitled to everything granted to that credential. For per-user authorization beyond those groups, use an operator-approved upstream identity integration and a credential strategy that preserves that isolation.
 
@@ -48,7 +51,7 @@ Create a unique, random base64url API key of 32 bytes or more per connection, fo
 From the deployment directory, set the required environment variables and run:
 
 ```sh
-node dist/cli.js http
+node node_modules/@accelerate/design-mcp/dist/cli.js http
 ```
 
 Use your secret manager for the credential material, restrict access to the operator files and restart the process after credential or profile changes. The endpoint uses stateless Streamable HTTP. Confirm from an authorized network that MCP Inspector can initialize, list eight tools and call `get_manifest` on the configured HTTPS URL. A plain GET to the MCP path returns 405 after authentication. HTTP 401 indicates a missing or invalid bearer credential. HTTP 403 indicates a rejected Host or Origin. Use the server's stderr for operational diagnostics and redact credentials and profile content from shared traces.
