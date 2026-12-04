@@ -30,6 +30,7 @@ import { AdminSession } from './admin-session';
     }
   `,
   styles: `
+    :host { display: block; flex: 1; min-block-size: 0; overflow: auto; }
     .admin-session-controls { display: flex; justify-content: end; padding-block-end: 0; }
     .admin-sign-in { max-inline-size: 30rem; }
     .admin-sign-in h1 { margin-block-start: 0; }

@@ -35,6 +35,9 @@ describe("administration console", () => {
     };
     const root = mount({ access });
     await vi.waitFor(() => expect(root.textContent).toContain("Permission matrix"));
+    const sidebar = root.querySelector(".acc-admin-layout > nav")!;
+    expect(sidebar.querySelector('[aria-current="page"]')?.textContent).toBe("Access management");
+    expect(root.querySelector('div[aria-label="Permission matrix"] .acc-table-caption-hidden')?.textContent).toBe("Permission matrix");
     click(root, "Revoke Edit boards for Editor");
     await vi.waitFor(() => expect(access.load).toHaveBeenCalledTimes(2));
     expect(access.apply).toHaveBeenCalledWith({
@@ -60,6 +63,8 @@ describe("administration console", () => {
     const root = mount({ audit: async () => [], logs });
     click(root, "Logs");
     await vi.waitFor(() => expect(root.textContent).toContain("<img src=x>"));
+    expect(document.activeElement).toBe(root.querySelector('nav [aria-current="page"]'));
+    expect(root.querySelector('div[aria-label="Logs"] .acc-table-caption-hidden')?.textContent).toBe("Logs");
     expect(root.querySelector("img")).toBeNull();
     root.querySelector("select")!.value = "error";
     root.querySelector("input[type=text]")!.value = " request-1 ";

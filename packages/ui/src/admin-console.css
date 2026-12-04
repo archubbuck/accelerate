@@ -1,8 +1,32 @@
-.acc-theme .acc-admin-panel {
+.acc-theme .acc-admin-layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 12rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--acc-space-4);
+}
+
+.acc-theme .acc-admin-nav {
   display: grid;
   min-inline-size: 0;
+  gap: var(--acc-space-1);
+}
+
+.acc-theme .acc-admin-nav .acc-button {
+  justify-content: flex-start;
+  text-align: start;
+}
+
+@media (max-width: 42rem) {
+  .acc-theme .acc-admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.acc-theme .acc-admin-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
   gap: var(--acc-space-3);
-  margin-block-start: var(--acc-space-3);
 }
 
 .acc-theme .acc-admin-controls {
