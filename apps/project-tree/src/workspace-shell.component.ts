@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { LucideDynamicIcon, LucideGitBranch, LucideTable2 } from '@lucide/angular';
+import { LucideDynamicIcon, LucideGitBranch, LucideSlidersHorizontal, LucideTable2 } from '@lucide/angular';
 import { BoardStore } from './board-store';
 
 @Component({
@@ -21,6 +21,9 @@ import { BoardStore } from './board-store';
           <a routerLink="/work-items" routerLinkActive="active" ariaCurrentWhenActive="page">
             <svg [lucideIcon]="tableIcon" [size]="15" /> Work items
           </a>
+          <a routerLink="/settings/work-item-types" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <svg [lucideIcon]="settingsIcon" [size]="15" /> Types
+          </a>
         </nav>
         <span class="local-status" [class.storage-off]="!storageAvailable()" role="status">
           <span class="local-status-dot"></span><span class="local-status-label">{{ storageAvailable() ? 'Local workspace' : 'Storage unavailable' }}</span>
@@ -34,5 +37,6 @@ import { BoardStore } from './board-store';
 export class WorkspaceShellComponent {
   readonly storageAvailable = inject(BoardStore).storageAvailable;
   readonly branchIcon = LucideGitBranch;
+  readonly settingsIcon = LucideSlidersHorizontal;
   readonly tableIcon = LucideTable2;
 }

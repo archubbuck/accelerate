@@ -12,19 +12,20 @@
     </header>
 
     <div class="editor-body">
-      <fieldset class="type-field">
-        <legend>Work item type</legend>
-        <div class="type-options">
-          @for (type of types; track type) {
-            <label class="type-option" [attr.data-type]="type">
-              <input type="radio" name="item-type" [value]="type" [checked]="form().values.type === type"
-                (change)="set('type', type)">
-              <svg [lucideIcon]="typeIcons[type]" [size]="16" />
-              {{ type }}
-            </label>
+      <div class="acc-field">
+        <label for="item-type">Work item type</label>
+        <select id="item-type" class="acc-field-input" (change)="selectType($any($event.target).value)"
+          [attr.aria-describedby]="selectedType()?.description ? 'item-type-help' : null">
+          @for (type of availableTypes(); track type.id) {
+            <option [value]="type.id" [selected]="type.id === form().values.type">
+              {{ type.name }}{{ type.archived ? ' (Archived)' : '' }}
+            </option>
           }
-        </div>
-      </fieldset>
+        </select>
+        @if (selectedType()?.description; as description) {
+          <small class="settings-help" id="item-type-help">{{ description }}</small>
+        }
+      </div>
 
       <div class="acc-field">
         <label for="item-title">Title</label>
@@ -76,6 +77,25 @@
           }
         </select>
       </div>
+
+      @if (customFields().length) {
+        <fieldset class="custom-item-fields">
+          <legend>Custom fields</legend>
+          @for (field of customFields(); track field.id) {
+            @let error = submitted() ? fieldErrors()[field.id] : undefined;
+            @let controlId = 'item-field-' + field.id;
+            <div class="acc-field">
+              <label [for]="controlId">{{ field.name }}{{ field.required ? ' (required)' : '' }}</label>
+              <app-custom-field-control [controlId]="controlId" [field]="field" [required]="field.required"
+                [value]="form().values.customValues[field.id] ?? ''" [invalid]="!!error"
+                [describedBy]="error ? controlId + '-error' : (field.help ? controlId + '-help' : undefined)"
+                (valueChange)="setCustomValue(field.id, $event)" />
+              @if (field.help) { <small class="settings-help" [id]="controlId + '-help'">{{ field.help }}</small> }
+              @if (error) { <small class="acc-field-error" [id]="controlId + '-error'" role="alert">{{ error }}</small> }
+            </div>
+          }
+        </fieldset>
+      }
 
       @if (session().item) {
         @if (confirmDelete()) {

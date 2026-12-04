@@ -41,6 +41,8 @@ export class AppComponent {
   readonly placing = signal(false);
   readonly editor = signal<EditorSession | null>(null);
   readonly items = computed(() => this.store.board().items);
+  readonly types = computed(() => this.store.board().types);
+  readonly typesById = computed(() => new Map(this.types().map(type => [type.id, type])));
   readonly nodes = computed(() => {
     const preview = this.preview();
     return this.items().map(item => preview?.id === item.id ? { ...item, ...preview } : item);
@@ -54,7 +56,7 @@ export class AppComponent {
     const byId = new Map(this.nodes().map(item => [item.id, item]));
     return this.nodes().flatMap(item => {
       const parent = byId.get(item.parentId);
-      return parent ? [{ id: item.id, type: parent.type, path: connector(parent, item) }] : [];
+      return parent ? [{ id: item.id, color: this.typesById().get(parent.type)?.color ?? 'Task', path: connector(parent, item) }] : [];
     });
   });
   readonly bounds = computed(() => {
@@ -162,9 +164,11 @@ export class AppComponent {
   }
 
   private newItem(position: Point, parentId = ''): void {
+    const type = this.types().find(type => type.id === 'Task' && !type.archived)
+      ?? this.types().find(type => !type.archived)!;
     this.openEditor({
       item: null,
-      fields: { title: '', description: '', status: 'To do', priority: 'Medium', type: 'Task', parentId },
+      fields: { title: '', description: '', status: 'To do', priority: 'Medium', type: type.id, parentId, customValues: {} },
       position,
     });
   }

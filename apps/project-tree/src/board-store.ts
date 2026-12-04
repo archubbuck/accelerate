@@ -3,6 +3,7 @@ import { toStoreSignal } from '@accelerate/angular/state';
 import { createStore } from '@accelerate/ui/state';
 import { STORAGE_KEY, loadBoard, parentOptions, removeItem } from './board';
 import type { ItemFields, Point, WorkItem } from './board';
+import { typeDefinitionError, type WorkItemType } from './work-item-types';
 
 @Injectable({ providedIn: 'root' })
 export class BoardStore {
@@ -35,10 +36,24 @@ export class BoardStore {
       }
       const number = board.nextNumber;
       return {
+        ...board,
         items: [...board.items, { ...normalized, ...position, id: `item-${number}`, number }],
         nextNumber: number + 1,
       };
     });
+  }
+
+  saveType(type: WorkItemType): string {
+    const board = this.store.getSnapshot();
+    const error = typeDefinitionError(type, board.types, board.items.map(item => item.customValues));
+    if (error) return error;
+    this.store.update(current => ({
+      ...current,
+      types: current.types.some(other => other.id === type.id)
+        ? current.types.map(other => other.id === type.id ? type : other)
+        : [...current.types, type],
+    }));
+    return '';
   }
 
   move(id: string, position: Point): void {
