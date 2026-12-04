@@ -63,11 +63,13 @@
       "version": "0.4.0",
       "stylesheets": [
         "theme.css",
-        "admin-console.css"
+        "admin-console.css",
+        "data-table.css"
       ],
       "sourceExports": {
         "./components": "components",
-        "./admin-console": "admin-console"
+        "./admin-console": "admin-console",
+        "./data-table": "data-table"
       },
       "sourceDevDependencies": {
         "jsdom": "^26.1.0"

@@ -319,7 +319,7 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
   min-width: 0;
   overflow: hidden;
 }
-.acc-theme.workbench :is(.work-items-panel, .acc-admin-console .acc-table-container) {
+.acc-theme.workbench :is(.work-items-panel, .acc-data-table) {
   border: 1px solid var(--acc-border);
   border-radius: 13px;
   background: #151f2d;

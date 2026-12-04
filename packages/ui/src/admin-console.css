@@ -1,3 +1,5 @@
+@import "./data-table.css";
+
 .acc-theme .acc-admin-layout {
   display: grid;
   grid-template-columns: minmax(10rem, 12rem) minmax(0, 1fr);
@@ -45,14 +47,6 @@
   text-align: start;
 }
 
-.acc-theme .acc-admin-console .acc-table {
-  overflow-wrap: anywhere;
-}
-
-.acc-theme .acc-admin-cell-label {
-  display: none;
-}
-
 .acc-theme .acc-admin-console :is(h1, h2, p) {
   margin: 0;
 }
@@ -68,39 +62,5 @@
 @media (max-width: 42rem) {
   .acc-theme .acc-admin-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .acc-theme .acc-admin-console :is(table, tbody, tr) {
-    display: block;
-  }
-
-  .acc-theme .acc-admin-console thead {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .acc-theme .acc-admin-console .acc-table tbody tr + tr {
-    border-block-start: 1px solid var(--acc-border);
-  }
-
-  .acc-theme .acc-admin-console .acc-table > tbody > tr > :is(th, td) {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
-    gap: var(--acc-space-2);
-    padding-block: var(--acc-space-1);
-    border-block-end: 0;
-  }
-
-  .acc-theme .acc-admin-cell-label {
-    display: block;
-    color: var(--acc-muted);
-  }
-
-  .acc-theme .acc-admin-cell-value {
-    min-inline-size: 0;
   }
 }

@@ -99,7 +99,7 @@ try {
   const uiBundle = await build({
     absWorkingDir: directory,
     stdin: {
-      contents: 'import "@accelerate/ui/theme.css"; export { AppShell, DataTable, DetailList, MetricCard, PageHeader } from "@accelerate/react/components";',
+      contents: 'import "@accelerate/ui/theme.css"; import "@accelerate/ui/data-table.css"; export { createDataTable } from "@accelerate/ui/data-table"; export { AppShell, DataTable, DetailList, MetricCard, PageHeader } from "@accelerate/react/components";',
       resolveDir: directory,
     },
     bundle: true,
@@ -109,7 +109,7 @@ try {
     write: false,
   });
   const bundledTheme = uiBundle.outputFiles.find(file => file.path.endsWith(".css"));
-  for (const cssClass of [".acc-theme", ".acc-table", ".acc-detail-list", ".acc-metric"]) {
+  for (const cssClass of [".acc-theme", ".acc-table", ".acc-data-table-toolbar", ".acc-detail-list", ".acc-metric"]) {
     assert.ok(bundledTheme?.text.includes(cssClass), "Missing style for " + cssClass);
   }
   writeFileSync(
