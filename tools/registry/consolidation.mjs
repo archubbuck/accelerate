@@ -33,7 +33,8 @@ export function loadConsolidation() {
   const catalog = json("registry/consolidation.json");
   const registered = json("registry/packages.json").packages;
   const legacy = registered.filter(
-    ({ name }) => !Object.hasOwn(catalog.families, name),
+    ({ name, path }) => !Object.hasOwn(catalog.families, name) &&
+      !(path && readManifest(name).private === true),
   );
   assert.deepEqual(
     Object.keys(catalog.migrations).sort(),

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "accelerateDesign": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${ACCELERATE_REPO_ROOT}/packages/design-mcp/dist/cli.js", "stdio"],
+      "tools": ["*"]
+    }
+  }
+}

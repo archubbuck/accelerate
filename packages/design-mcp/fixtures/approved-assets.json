@@ -1,0 +1,16 @@
+[
+  {
+    "id": "test-square",
+    "mime": "image/png",
+    "license": "CC0-1.0 (generated test fixture)",
+    "sha256": "fe9310323995384a5cc933d456838a06561ea557ffee27441d428bbccdc99556",
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAE0lEQVR4nGMIs6gkiBhGFQ1GRQA/rJPxpfugeQAAAABJRU5ErkJggg=="
+  },
+  {
+    "id": "test-font",
+    "mime": "font/woff2",
+    "license": "CC0-1.0 (generated test fixture)",
+    "sha256": "67d054a4fac1ca5fdf38c32f16284b74f5752cdf46fc6f34cc89faeb93f3abe4",
+    "base64": "d09GMgABAAAAAAFsAAoAAAAAAywAAAEjAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAANAocNgE2AiQDBgsGAAQgBYIRBy0bhwJAngV2i3Nq3bMq5rOlTVblw0s81C/d2/2bC6276kpX4BiM6+4cwqPVjcfIOHB0HZ0bmBKpGqoQCsPPQhE06b94GlKW9t7kLd0jMKCdj8b+/UXadR4OJIQXaBdxQAFlku2Mk+oTkbnFRo+99lYth8BIcbICvNliYqLtTa8F5w3Ae2yiYSOGdZQ9lBJMTKfqxV4IoO85FAKFEaAAUfOLbaH/8wcEgv3P/uX+Z1r7gPerxK0e5V1AkyDcYMyBB/tHMQAgckCPkUqABADAnFcMwhYCpLEtAZoN2wLUrtgxV03UrHDickXTkmfaHHhpC6HD5DYCiekTL101PfofqgXtTaJKJ00hQILiHpAKG8rXr88VWOD4kqvebNqqrhhylkR2ZwUAAA=="
+  }
+]

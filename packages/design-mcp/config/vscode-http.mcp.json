@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "accelerateDesign": {
+      "type": "http",
+      "url": "https://mcp.example.invalid/mcp",
+      "headers": { "Authorization": "Bearer ${ACCELERATE_MCP_API_KEY}" },
+      "tools": ["*"]
+    }
+  }
+}

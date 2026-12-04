@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "meadow",
+  "version": "1.0.0",
+  "sdkVersions": ["0.2.2"],
+  "themes": {
+    "light": {
+      "--acc-primary": "#563879",
+      "--acc-primary-hover": "#41275f",
+      "--acc-on-primary": "#ffffff",
+      "--acc-focus": "#634493",
+      "--acc-selected": "#f1eafb"
+    },
+    "dark": {
+      "--acc-primary": "#dcbcff",
+      "--acc-primary-hover": "#eddaff",
+      "--acc-on-primary": "#281737",
+      "--acc-focus": "#e1c7ff",
+      "--acc-selected": "#3c2b4e"
+    }
+  },
+  "assets": ["theme", "disclosure"],
+  "extensions": ["button-disclosure"],
+  "examples": ["button-disclosure"],
+  "rules": ["require-main-heading"]
+}
