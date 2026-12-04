@@ -13,7 +13,8 @@
   "type": "module",
   "sideEffects": [
     "./dist/theme.css",
-    "./dist/admin-console.css"
+    "./dist/admin-console.css",
+    "./dist/data-table.css"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -24,6 +25,7 @@
     },
     "./theme.css": "./dist/theme.css",
     "./admin-console.css": "./dist/admin-console.css",
+    "./data-table.css": "./dist/data-table.css",
     "./components": {
       "types": "./dist/features/components.d.ts",
       "default": "./dist/features/components.js"
@@ -31,6 +33,10 @@
     "./admin-console": {
       "types": "./dist/features/admin-console.d.ts",
       "default": "./dist/features/admin-console.js"
+    },
+    "./data-table": {
+      "types": "./dist/features/data-table.d.ts",
+      "default": "./dist/features/data-table.js"
     },
     "./forms": {
       "types": "./dist/modules/forms-core/dist/index.d.ts",

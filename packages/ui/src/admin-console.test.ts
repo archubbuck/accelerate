@@ -66,8 +66,8 @@ describe("administration console", () => {
     expect(document.activeElement).toBe(root.querySelector('nav [aria-current="page"]'));
     expect(root.querySelector('div[aria-label="Logs"] .acc-table-caption-hidden')?.textContent).toBe("Logs");
     const message = root.querySelector('[aria-label="Logs"].acc-table-container tbody td:nth-child(4)');
-    expect(message?.querySelector('.acc-admin-cell-label[aria-hidden="true"]')?.textContent).toBe("Message");
-    expect(message?.querySelector(".acc-admin-cell-value")?.textContent).toBe("<img src=x>");
+    expect(message?.querySelector('.acc-data-table-cell-label[aria-hidden="true"]')?.textContent).toBe("Message");
+    expect(message?.querySelector(".acc-data-table-cell-value")?.textContent).toBe("<img src=x>");
     expect(root.querySelector("img")).toBeNull();
     root.querySelector("select")!.value = "error";
     root.querySelector("input[type=text]")!.value = " request-1 ";
@@ -95,15 +95,15 @@ describe("administration console", () => {
     click(root, "Sort");
     click(root, "+ Add sort");
     choose("Sort direction 1", "desc");
-    expect(root.querySelector("tbody tr .acc-admin-cell-value")?.textContent).toBe("2026-12-04T16:00:00Z");
+    expect(root.querySelector("tbody tr .acc-data-table-cell-value")?.textContent).toBe("2026-12-04T16:00:00Z");
     click(root, "Group");
     choose("Group by", "1");
-    expect([...root.querySelectorAll(".acc-admin-table-group")].map(heading => heading.textContent)).toEqual(["info · 1", "warn · 1"]);
+    expect([...root.querySelectorAll(".acc-data-table-group")].map(heading => heading.textContent)).toEqual(["info · 1", "warn · 1"]);
     click(root, "Color");
     choose("Color rows by", "1");
     expect(root.querySelectorAll("tbody tr[data-color]")).toHaveLength(2);
     click(root, "Columns");
-    const message = [...root.querySelectorAll(".acc-admin-table-column")].find(label => label.textContent === "Message")!;
+    const message = [...root.querySelectorAll(".acc-data-table-column")].find(label => label.textContent === "Message")!;
     message.querySelector("input")!.click();
     expect([...root.querySelectorAll("thead th")].map(header => header.textContent)).not.toContain("Message");
     click(root, "Filter");
@@ -112,12 +112,12 @@ describe("administration console", () => {
     const input = root.querySelector<HTMLInputElement>('input[aria-label="Filter value 1"]')!;
     input.value = "warn";
     input.dispatchEvent(new Event("input"));
-    expect(root.querySelector(".acc-admin-table-count")?.textContent).toBe("1 of 2 rows");
+    expect(root.querySelector(".acc-data-table-count")?.textContent).toBe("1 of 2 rows");
     click(root, "Audit history");
-    await vi.waitFor(() => expect(root.querySelector(".acc-admin-table-count")?.textContent).toBe("1 row"));
-    expect(root.querySelector(".acc-admin-table-group")).toBeNull();
+    await vi.waitFor(() => expect(root.querySelector(".acc-data-table-count")?.textContent).toBe("1 row"));
+    expect(root.querySelector(".acc-data-table-group")).toBeNull();
     click(root, "Logs");
-    await vi.waitFor(() => expect(root.querySelector(".acc-admin-table-count")?.textContent).toBe("1 of 2 rows"));
+    await vi.waitFor(() => expect(root.querySelector(".acc-data-table-count")?.textContent).toBe("1 of 2 rows"));
   });
 
   it("clears previous account data when the host replaces its client", async () => {

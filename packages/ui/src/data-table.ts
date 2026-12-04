@@ -1,10 +1,10 @@
-type Cell = string | HTMLElement;
-type Row = readonly Cell[];
+export type DataTableCell = string | HTMLElement;
+type Row = readonly DataTableCell[];
 type Panel = "Filter" | "Group" | "Sort" | "Color" | "Columns";
 type Rule = { column: number; value: string };
 type Sort = { column: number; direction: "asc" | "desc" };
 
-export interface AdminTableState {
+interface TableViewState {
   columns: string;
   filters: Rule[];
   matchAny: boolean;
@@ -14,11 +14,11 @@ export interface AdminTableState {
   hidden: Set<number>;
 }
 
-export type AdminTableView = (caption: string, columns: string[], rows: readonly Row[]) => HTMLElement;
+export type DataTableView = (caption: string, columns: string[], rows: readonly Row[]) => HTMLElement;
 
 const panels: readonly Panel[] = ["Filter", "Group", "Sort", "Color", "Columns"];
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-const valueOf = (cell: Cell | undefined) => typeof cell === "string" ? cell : cell?.textContent ?? "";
+const valueOf = (cell: DataTableCell | undefined) => typeof cell === "string" ? cell : cell?.textContent ?? "";
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -28,30 +28,32 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", class
 }
 
 function button(label: string, action: () => void): HTMLButtonElement {
-  const node = element("button", label, "acc-admin-table-action");
+  const node = element("button", label, "acc-data-table-action");
   node.type = "button";
   node.addEventListener("click", action);
   return node;
 }
 
-export function createAdminTable(views: Map<string, AdminTableState>): AdminTableView {
+/** Creates a table renderer with independent settings for each caption. Call the renderer in the browser. */
+export function createDataTable({ hideCaption = false }: { hideCaption?: boolean } = {}): DataTableView {
+  const views = new Map<string, TableViewState>();
   return (caption, columns, rows) => {
     const signature = JSON.stringify(columns);
     const saved = views.get(caption);
-    const state: AdminTableState = saved?.columns === signature ? saved : {
+    const state: TableViewState = saved?.columns === signature ? saved : {
       columns: signature, filters: [], matchAny: false, sorts: [], group: -1, color: -1, hidden: new Set(),
     };
     views.set(caption, state);
-    const frame = element("div", "", "acc-admin-table-frame");
-    const toolbar = element("div", "", "acc-admin-table-toolbar");
+    const frame = element("div", "", "acc-data-table");
+    const toolbar = element("div", "", "acc-data-table-toolbar");
     toolbar.setAttribute("role", "group");
     toolbar.setAttribute("aria-label", caption + " view settings");
-    const settings = element("div", "", "acc-admin-table-settings");
+    const settings = element("div", "", "acc-data-table-settings");
     const region = element("div", "", "acc-table-container");
     region.setAttribute("role", "region");
     region.setAttribute("aria-label", caption);
     region.tabIndex = 0;
-    const count = element("span", "", "acc-admin-table-count");
+    const count = element("span", "", "acc-data-table-count");
     count.setAttribute("role", "status");
     let open: Panel | undefined;
     const triggers = panels.map(panel => button(panel, () => {
@@ -92,7 +94,7 @@ export function createAdminTable(views: Map<string, AdminTableState>): AdminTabl
           }));
         }
         for (const [index, rule] of state.filters.entries()) {
-          const editor = element("div", "", "acc-admin-table-rule");
+          const editor = element("div", "", "acc-data-table-rule");
           const input = element("input", "", "acc-field-input");
           input.setAttribute("aria-label", "Filter value " + (index + 1));
           input.placeholder = "Contains…";
@@ -109,7 +111,7 @@ export function createAdminTable(views: Map<string, AdminTableState>): AdminTabl
       }
       if (open === "Sort") {
         for (const [index, sort] of state.sorts.entries()) {
-          const editor = element("div", "", "acc-admin-table-rule");
+          const editor = element("div", "", "acc-data-table-rule");
           const options = columnOptions.filter(([id]) => id === sort.column || !state.sorts.some(item => item.column === id));
           const reorder = (offset: -1 | 1) => {
             const label = offset === -1 ? "Move sort up" : "Move sort down";
@@ -143,7 +145,7 @@ export function createAdminTable(views: Map<string, AdminTableState>): AdminTabl
       if (open === "Color") settings.append(byColumn("Color rows by", state.color, column => { state.color = column; renderRows(); }, true));
       if (open === "Columns") {
         for (const [index, column] of columns.entries()) {
-          const label = element("label", "", "acc-admin-table-column");
+          const label = element("label", "", "acc-data-table-column");
           const checkbox = element("input");
           checkbox.type = "checkbox";
           checkbox.checked = !state.hidden.has(index);
@@ -176,7 +178,7 @@ export function createAdminTable(views: Map<string, AdminTableState>): AdminTabl
         + (rows.length === 1 ? " row" : " rows");
       region.replaceChildren();
       if (!filtered.length) {
-        region.append(element("p", active.length ? "No matching rows." : "No results.", "acc-admin-table-empty"));
+        region.append(element("p", active.length ? "No matching rows." : "No results.", "acc-data-table-empty"));
         return;
       }
       const groups = new Map<string, Row[]>();
@@ -186,7 +188,7 @@ export function createAdminTable(views: Map<string, AdminTableState>): AdminTabl
         group.push(row);
         groups.set(key, group);
       }
-      region.append(renderTable(caption, columns, groups, state));
+      region.append(renderTable(caption, columns, groups, state, hideCaption));
     }
 
     frame.addEventListener("keydown", event => {
@@ -203,12 +205,12 @@ export function createAdminTable(views: Map<string, AdminTableState>): AdminTabl
   };
 }
 
-function renderTable(caption: string, columns: string[], groups: Map<string, Row[]>, state: AdminTableState): HTMLTableElement {
+function renderTable(caption: string, columns: string[], groups: Map<string, Row[]>, state: TableViewState, hideCaption: boolean): HTMLTableElement {
   const visible = columns.map((label, index) => ({ label, index })).filter(column => !state.hidden.has(column.index));
   const table = element("table", "", "acc-table");
   table.setAttribute("role", "table");
   const title = table.createCaption();
-  title.className = "acc-table-caption-hidden";
+  if (hideCaption) title.className = "acc-table-caption-hidden";
   title.textContent = caption;
   const head = table.createTHead();
   head.setAttribute("role", "rowgroup");
@@ -226,7 +228,7 @@ function renderTable(caption: string, columns: string[], groups: Map<string, Row
     if (state.group !== -1) {
       const row = body.insertRow();
       row.setAttribute("role", "row");
-      const heading = element("th", (key || "Empty") + " · " + rows.length, "acc-admin-table-group");
+      const heading = element("th", (key || "Empty") + " · " + rows.length, "acc-data-table-group");
       heading.scope = "rowgroup";
       heading.colSpan = visible.length;
       row.append(heading);
@@ -243,9 +245,9 @@ function renderTable(caption: string, columns: string[], groups: Map<string, Row
         const cell = element(index === 0 ? "th" : "td");
         if (index === 0) cell.scope = "row";
         cell.setAttribute("role", index === 0 ? "rowheader" : "cell");
-        const inlineLabel = element("span", label, "acc-admin-cell-label");
+        const inlineLabel = element("span", label, "acc-data-table-cell-label");
         inlineLabel.setAttribute("aria-hidden", "true");
-        const value = element("div", "", "acc-admin-cell-value");
+        const value = element("div", "", "acc-data-table-cell-value");
         value.append(values[index] ?? "");
         cell.append(inlineLabel, value);
         row.append(cell);

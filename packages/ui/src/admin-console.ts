@@ -1,4 +1,4 @@
-import { createAdminTable, type AdminTableState, type AdminTableView } from "./admin-table.js";
+import { createDataTable, type DataTableView } from "./data-table.js";
 
 export type AdminSection = "access" | "audit" | "logs";
 
@@ -63,8 +63,7 @@ export function registerAdminConsole(): void {
 
   class AccelerateAdminConsole extends HTMLElement implements AdminConsoleElement {
     private currentClient: AdminConsoleClient | null = null;
-    private readonly views = new Map<string, AdminTableState>();
-    private readonly table = createAdminTable(this.views);
+    private table = createDataTable({ hideCaption: true });
     private section: AdminSection = "access";
     private lifetime?: AbortController;
 
@@ -75,7 +74,7 @@ export function registerAdminConsole(): void {
     set client(client: AdminConsoleClient | null) {
       if (client === this.currentClient) return;
       this.currentClient = client;
-      this.views.clear();
+      this.table = createDataTable({ hideCaption: true });
       this.section = sections.find(([id]) => client?.[id])?.[0] ?? "access";
       if (this.isConnected) this.render();
     }
@@ -192,7 +191,7 @@ function form(label: string, fields: HTMLElement[], submit: () => void): HTMLFor
   return node;
 }
 
-function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient["access"]>, signal: AbortSignal, table: AdminTableView): void {
+function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient["access"]>, signal: AbortSignal, table: DataTableView): void {
   const feedback = status();
   const content = element("div", "", "acc-admin-panel");
   let pending = false;
@@ -313,7 +312,7 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
   void load();
 }
 
-function renderAudit(panel: HTMLElement, query: NonNullable<AdminConsoleClient["audit"]>, signal: AbortSignal, table: AdminTableView): void {
+function renderAudit(panel: HTMLElement, query: NonNullable<AdminConsoleClient["audit"]>, signal: AbortSignal, table: DataTableView): void {
   const feedback = status();
   const results = element("div");
   let sequence = 0;
@@ -334,7 +333,7 @@ function renderAudit(panel: HTMLElement, query: NonNullable<AdminConsoleClient["
   void load();
 }
 
-function renderLogs(panel: HTMLElement, query: NonNullable<AdminConsoleClient["logs"]>, signal: AbortSignal, table: AdminTableView): void {
+function renderLogs(panel: HTMLElement, query: NonNullable<AdminConsoleClient["logs"]>, signal: AbortSignal, table: DataTableView): void {
   const levels = ["trace", "debug", "info", "warn", "error", "fatal"];
   const level = select([["", "All levels"], ...levels.map(value => [value, value] as const)]);
   const since = input("datetime-local");

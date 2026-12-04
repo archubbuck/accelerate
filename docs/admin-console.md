@@ -44,3 +44,19 @@ function AdminRoute({ client }: { client: AdminConsoleClient | null }) {
 ```
 
 The public Workbranch demo uses sample access and audit data and keeps logs from the current browser session in memory. See [Workbranch Administration](../apps/project-tree/README.md#administration).
+
+## Standard data table
+
+Use `createDataTable` from `@accelerate/ui/data-table` for a table with Filter, Group, Sort, Color, and Columns in any browser app. Load `@accelerate/ui/theme.css` and `@accelerate/ui/data-table.css` and mount the table under an `acc-theme` ancestor. The Administration stylesheet already includes the table stylesheet.
+
+```ts
+import { createDataTable } from "@accelerate/ui/data-table";
+
+const renderTable = createDataTable({ hideCaption: true });
+host.replaceChildren(renderTable("Team members", ["Name", "Role"], [
+  ["Sam", "Reviewer"],
+  ["Lee", "Owner"],
+]));
+```
+
+In React or Angular, create the renderer once per component instance and mount its output into a host element after the view is ready. Call the same renderer with the same caption and columns when rows change to retain the view settings. Cells accept text or an owned DOM element. The toolbar filters and sorts the rows you supply. For a paged or remote data source, apply server-side query criteria before supplying the resulting rows.
