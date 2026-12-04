@@ -1,3 +1,4 @@
+import { componentCatalog, formFieldAccessibility, type ButtonVariant } from "@accelerate/ui/components";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 export { AppShell, type AppShellLink, type AppShellLinkProps, type AppShellProps } from "./app-shell.js";
@@ -27,16 +28,16 @@ export function SectionCard({ className, ...props }: SectionCardProps) {
 }
 
 export type ButtonProps = ComponentPropsWithoutRef<"button"> & {
-  variant?: "primary" | "secondary";
+  variant?: ButtonVariant;
 };
 
-export function Button({ type = "button", variant = "primary", className, ...props }: ButtonProps) {
+export function Button({ type = componentCatalog.button.defaultType, variant = componentCatalog.button.defaultVariant, className, ...props }: ButtonProps) {
   return (
     <button
       {...props}
       type={type}
       data-variant={variant}
-      className={["acc-button", className].filter(Boolean).join(" ")}
+      className={[componentCatalog.button.className, className].filter(Boolean).join(" ")}
     />
   );
 }
@@ -49,19 +50,21 @@ export type FormFieldProps = Omit<ComponentPropsWithoutRef<"input">, "id" | "chi
 };
 
 export function FormField({ id, label, description, error, className, ...props }: FormFieldProps) {
-  const descriptionId = description != null ? id + "-description" : undefined;
-  const errorId = error ? id + "-error" : undefined;
-  const describedBy = [props["aria-describedby"], descriptionId, errorId].filter(Boolean).join(" ");
+  const { descriptionId, errorId, describedBy, invalid } = formFieldAccessibility(id, {
+    hasDescription: description != null,
+    hasError: Boolean(error),
+    describedBy: props["aria-describedby"],
+  });
   return (
-    <div className="acc-field">
+    <div className={componentCatalog.formField.className}>
       <label htmlFor={id}>{label}</label>
       {descriptionId && <div className="acc-description" id={descriptionId}>{description}</div>}
       <input
         {...props}
         id={id}
-        aria-describedby={describedBy || undefined}
-        aria-invalid={error ? true : props["aria-invalid"]}
-        className={["acc-field-input", className].filter(Boolean).join(" ")}
+        aria-describedby={describedBy}
+        aria-invalid={invalid ?? props["aria-invalid"]}
+        className={[componentCatalog.formField.controlClassName, className].filter(Boolean).join(" ")}
       />
       {errorId && <div className="acc-field-error" id={errorId}>{error}</div>}
     </div>
@@ -126,7 +129,7 @@ export type MetricCardProps = Omit<ComponentPropsWithoutRef<"dl">, "children"> &
 
 export function MetricCard({ label, value, description, className, ...props }: MetricCardProps) {
   return (
-    <dl {...props} className={["acc-card", "acc-metric", className].filter(Boolean).join(" ")}>
+    <dl {...props} className={[componentCatalog.metricCard.className, className].filter(Boolean).join(" ")}>
       <dt>{label}</dt>
       <dd>
         <div className="acc-metric-value">{value}</div>

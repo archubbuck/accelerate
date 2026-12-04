@@ -51,6 +51,8 @@ try {
   run("npm", ["ls", "@accelerate/angular", "@angular/core", "@angular/common", "@angular/compiler", "@angular/compiler-cli", "@angular/cli", "typescript"], app);
   writeFileSync(join(app, "src/main.ts"), `
 import { Component, inject } from '@angular/core';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AccButton, AccFieldControl, AccFormField, AccMetricCard } from '@accelerate/angular/components';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { AuthCanDirective, AuthorizationService, provideAuthorization } from '@accelerate/angular/authorization';
 import { injectLogger, provideLogging } from '@accelerate/angular/logging';
@@ -58,10 +60,24 @@ import { injectLogger, provideLogging } from '@accelerate/angular/logging';
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [AuthCanDirective],
-  template: \`<span *authCan="'documents.read'">Authorized</span>\`
+  imports: [AuthCanDirective, ReactiveFormsModule, AccButton, AccFieldControl, AccFormField, AccMetricCard],
+  template: \`
+    <main class="acc-theme">
+      <span *authCan="'documents.read'">Authorized</span>
+      <dl accMetricCard label="Work items" [value]="42" description="Open items"></dl>
+      <form>
+        <acc-form-field controlId="query" label="Search"
+          description="Enter a name" [error]="query.invalid ? 'Required' : undefined">
+          <input accFieldControl [formControl]="query" required>
+        </acc-form-field>
+        <button accButton variant="secondary">Cancel</button>
+        <button accButton type="submit">Search</button>
+      </form>
+    </main>
+  \`
 })
 class App {
+  readonly query = new FormControl('', { nonNullable: true, validators: Validators.required });
   readonly auth = inject(AuthorizationService);
   readonly logger = injectLogger('consumer');
 }
@@ -73,6 +89,7 @@ bootstrapApplication(App, {
   ]
 }).catch(console.error);
 `);
+  writeFileSync(join(app, "src/styles.css"), '@import "@accelerate/ui/theme.css";\n');
   run("npm", ["run", "build", "--", "--configuration", "production"], app);
   console.log(`Angular ${angularVersion} ${source} consumer production build succeeded`);
 } finally {
