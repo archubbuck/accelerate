@@ -66,3 +66,33 @@ export function PriceSummary() {
 ```
 
 Pass `state={{ kind: "empty", message: "No matching records." }}` in place of table children to present an empty state. Use `kind: "loading"` for pending data or `kind: "error"` for a failed request. Row formatting, sorting, and paging stay with the consumer. For an interactive data source, pair the renderer with `createTable` from `@accelerate/ui/tables` and `useTableSnapshot` from `@accelerate/react/tables`.
+
+## Angular components
+
+Import the theme in your global stylesheet with `@import "@accelerate/ui/theme.css";`
+and add `acc-theme` to the application root. Import the standalone components into
+the component that uses them. For the reactive form in this example, also import
+`ReactiveFormsModule` and define `query` as a `FormControl`.
+
+```ts
+import {
+  AccButton, AccFieldControl, AccFormField, AccMetricCard,
+} from "@accelerate/angular/components";
+```
+
+```html
+<dl accMetricCard label="Work items" [value]="42" description="Open items"></dl>
+<form>
+  <acc-form-field controlId="query" label="Search" description="Enter a name">
+    <input accFieldControl [formControl]="query" required>
+  </acc-form-field>
+  <button accButton variant="secondary">Cancel</button>
+  <button accButton type="submit">Search</button>
+</form>
+```
+
+Use `AccFieldControl` on a projected native input, select, or textarea. Native
+validation and Angular Forms directives attach directly to that control. Set
+`controlId` on the field to connect the label, description, and error, and pass
+`describedBy` to reference any additional help text. In an existing app, these
+imports can be introduced one component or page at a time.

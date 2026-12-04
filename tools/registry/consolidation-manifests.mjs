@@ -90,7 +90,7 @@ export function familyManifest(name, description, catalog, readManifest) {
       types: "./dist/features/" + source + ".d.ts",
       default: "./dist/features/" + source + ".js",
     };
-    manifest.scripts.test = "vitest run src";
+    if (!catalog.families[name].sourceCompiler) manifest.scripts.test = "vitest run src";
   }
   const sourcePeers = catalog.families[name].sourcePeers ?? {};
   const dependencies = {},
