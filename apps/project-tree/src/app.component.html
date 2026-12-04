@@ -5,7 +5,6 @@
         <span class="project-kicker">Website launch</span>
         <h1 #tableHeading tabindex="-1">Work items</h1>
       </div>
-      <span class="work-items-count">{{ items().length }} {{ items().length === 1 ? 'item' : 'items' }}</span>
     </div>
     <app-work-items-table [items]="items()" [types]="types()" (editItem)="edit($event)" />
   } @else {

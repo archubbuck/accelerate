@@ -20,6 +20,13 @@ Open [localhost:4300](http://localhost:4300).
 - Drag the canvas to pan or drag a node to reposition it. Scroll or use the zoom controls, then use **Fit all nodes** to see the whole tree.
 - Removing a parent promotes its direct children to the deleted node's parent. Root children become root nodes.
 
+## Configure the Work items view
+
+- Use **Filter** to add conditions on standard or custom fields. Use **Add group** to combine nested conditions with All (And) or Any (Or). Filters apply as you edit them. Complete a condition to include it in the results.
+- Use **Sort** to add fields in order of precedence and set a direction for each field. Use **Group** to split the results by a choice or date field.
+- Use **Color** to mark rows by type, status, or priority, and **Columns** to choose the visible fields. Select a work item type to show its custom columns.
+- View settings are saved in the current browser and restored when you return to the page.
+
 ## Configure work item types
 
 - Open **Types** to customize Milestone, Epic, Task, and Bug or create a type from scratch. Set its name, description, color, and icon.

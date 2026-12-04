@@ -43,7 +43,7 @@ export function builtInTypes(): WorkItemType[] {
   }));
 }
 
-export function fieldValueError(field: FieldDefinition, value: string): string {
+export function fieldValueError(field: Pick<FieldDefinition, 'name' | 'kind' | 'required' | 'options'>, value: string): string {
   if (!value.trim()) return field.required ? `Enter a value for ${field.name}.` : '';
   switch (field.kind) {
     case 'number':
