@@ -99,6 +99,10 @@ pnpm test
 
 The root scripts run across the pnpm workspace. Applications under `apps/` are independent npm consumers and are intentionally not part of the workspace.
 
+## Design-system authoring
+
+Use the [Accelerate Design MCP](docs/design-mcp.md) to retrieve component contracts and tokens, validate standalone HTML, and export offline prototypes from VS Code or Glean.
+
 ## Demo applications
 
 | Suite | Applications | Guide |

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review your request</title>
+</head>
+<body class="acc-theme" data-theme="light">
+  <main class="acc-shell-content">
+    <header class="acc-page-header">
+      <div>
+        <h1>Review your request</h1>
+        <p class="acc-description">Check the information before you continue.</p>
+      </div>
+    </header>
+    <section class="acc-card" aria-labelledby="details-heading">
+      <h2 id="details-heading">Request details</h2>
+      <div class="acc-field">
+        <label for="request-name">Request name</label>
+        <div class="acc-description" id="request-help">Use a short, descriptive name.</div>
+        <input class="acc-field-input" type="text" id="request-name" aria-describedby="request-help">
+      </div>
+      <p><button class="acc-button" type="button" aria-expanded="false" aria-controls="review-details" data-acc-toggle="review-details">Show review details</button></p>
+      <div id="review-details" hidden>
+        <div class="acc-notice" role="status" data-tone="success">Your request is ready to review.</div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

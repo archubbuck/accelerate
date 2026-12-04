@@ -43,6 +43,7 @@ Generated from registry/packages.json. Do not edit manually.
 | `@accelerate/data-prisma` | data | implemented | P1 | 5 |
 | `@accelerate/data-sqlserver` | data | implemented | P1 | 5 |
 | `@accelerate/decimal-core` | decimal | implemented | P0 | 7 |
+| `@accelerate/design-mcp` | testing-dx | implemented | P1 | 9 |
 | `@accelerate/diagnostics-core` | observability | implemented | P1 | 5 |
 | `@accelerate/errors-core` | api | implemented | P0 | 1 |
 | `@accelerate/eslint-config` | testing-dx | implemented | P0 | 1 |

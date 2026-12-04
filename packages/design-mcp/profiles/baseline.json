@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "baseline",
+  "version": "1.0.0",
+  "sdkVersions": ["0.2.2"],
+  "themes": { "light": {}, "dark": {} },
+  "assets": ["theme"],
+  "extensions": [],
+  "examples": [],
+  "rules": []
+}

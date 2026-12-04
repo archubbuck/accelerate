@@ -18,6 +18,19 @@ jobs:
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Verify Accelerate Design MCP distribution
+        run: |
+          pnpm --filter @accelerate/design-mcp lint
+          pnpm --filter @accelerate/design-mcp deploy --prod "${RUNNER_TEMP}/accelerate-design-mcp"
+          node "${RUNNER_TEMP}/accelerate-design-mcp/dist/cli.js" validate packages/design-mcp/fixtures/review.html '{"profileId":"meadow","profileVersion":"1.0.0"}'
+      - name: Verify offline Accelerate prototype in Chromium
+        run: |
+          pnpm --filter @accelerate/design-mcp exec playwright-core install --with-deps chromium
+          pnpm --filter @accelerate/design-mcp test:browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: accelerate-design-mcp-browser
+          path: packages/design-mcp/coverage/browser
       - name: Audit package artifacts
         run: pnpm registry:audit
       - name: Verify all npm package archives
