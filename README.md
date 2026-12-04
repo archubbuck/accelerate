@@ -2,7 +2,7 @@
 
 **Accelerate** is a TypeScript monorepo of reusable, independently published npm packages for application development. The `@accelerate` scope currently includes **authorization** and **structured logging** libraries, with framework-specific integrations for Angular, React, and Node.js.
 
-Packages are designed to be consumed independently. The repository also contains standalone demo applications that install the **published npm artifacts** rather than linking to workspace source.
+Packages are designed to be consumed independently. The repository also contains standalone demo applications that install **published npm artifacts**.
 
 ## Packages
 
@@ -107,13 +107,11 @@ Use the [Accelerate Design MCP](docs/design-mcp.md) to retrieve component contra
 
 | Suite | Applications | Guide |
 | --- | --- | --- |
-| **AccessLab (authorization)** | Fastify API, React frontend, Angular frontend | [Authorization demos](apps/README.md) |
-| **Logging** | Angular, React, Node.js, HTTP API, OpenTelemetry | [Logging demos](apps/logging-README.md) |
 | **AI Trading Lab** | Next.js trading practice and research sandbox | [AI Trading Lab demo](apps/ai-trading-lab/README.md) |
-| **Workbranch** | Angular project management canvas with a top-down work item tree | [Workbranch demo](apps/project-tree/README.md) |
+| **Workbranch** | Angular project management with a tree canvas, access administration, audit history, and searchable logs | [Workbranch demo](apps/project-tree/README.md) |
 | **UI Builder** | Angular page generation and editing through chat | [UI Builder demo](apps/agentic-ui-builder/README.md) |
 
-Demo apps verify compatibility with **published npm packages**, not only local source builds. Install dependencies within each app directory as described in its guide. The authorization API demo uses a dedicated PostgreSQL database; do not connect demo identity-switching or administrative features to production data.
+Install demo dependencies within each app directory as described in its guide. Workbranch uses a dedicated PostgreSQL database for administration.
 
 ## Publishing and verification
 
@@ -121,7 +119,7 @@ The repository provides manually triggered GitHub Actions workflows:
 
 - [Bootstrap npm packages (one-time token)](.github/workflows/bootstrap-npm.yml): initial publication of package names that are not yet on npm.
 - [Publish npm packages](.github/workflows/publish.yml): builds, typechecks, tests, and publishes unpublished versions using npm trusted publishing (OIDC).
-- [Authorization demo CI](.github/workflows/demo-ci.yml) and [Logging demo CI](.github/workflows/logging-demo-ci.yml): independently validate npm-installed consumer applications.
+- [Workbranch demo CI](.github/workflows/project-tree-demo-ci.yml) checks the application and its PostgreSQL-backed administration API. [SDK CI](.github/workflows/ci.yml) checks installed packages for React, Angular, HTTP log correlation, and OpenTelemetry.
 - [AI Trading Lab demo CI](.github/workflows/ai-trading-lab-demo-ci.yml) runs the architecture checks, unit and integration tests, and production build.
 
 Each package version is immutable on npm: bump the version before republishing changed code or README content. Configure npm trusted publishing **for each package** before using the normal publish workflow; new package names may require token-based bootstrap first. The publish workflow skips versions that already exist in the registry.
