@@ -90,7 +90,7 @@ export function familyManifest(name, description, catalog, readManifest) {
       types: "./dist/features/" + source + ".d.ts",
       default: "./dist/features/" + source + ".js",
     };
-    manifest.scripts.test = "vitest run src";
+    if (id !== "angular") manifest.scripts.test = "vitest run src";
   }
   const sourcePeers = catalog.families[name].sourcePeers ?? {};
   const dependencies = {},
@@ -149,6 +149,7 @@ export function familyManifest(name, description, catalog, readManifest) {
         operations: "./dist/operations/package-manifest.json",
       };
   }
+  if (id === "tooling") manifest.bin["accelerate-migrate"] = "./dist/migrate.mjs";
   if (id === "sdk") manifest.exports["./catalog.json"] = "./dist/catalog.json";
   if (Object.keys(dependencies).length) manifest.dependencies = dependencies;
   if (Object.keys(devDependencies).length)

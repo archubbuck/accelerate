@@ -69,11 +69,12 @@ export function loadConsolidation() {
 }
 
 const guidance = {
+  sdk: "Building or migrating an Angular application? See the [Angular adoption guide](https://github.com/archubbuck/accelerate/blob/main/docs/angular-adoption.md).",
   messaging: "See [durable notification delivery](https://github.com/archubbuck/accelerate/blob/main/docs/notification-delivery.md) for email, signed webhooks and PostgreSQL job state.",
   core: "See [typed state machines](https://github.com/archubbuck/accelerate/blob/main/docs/state-machine.md) for guarded transitions and optimistic revisions.",
   ai: "See [persistent AI usage and budget enforcement](https://github.com/archubbuck/accelerate/blob/main/docs/ai-budgets.md) for guarded gateway and agent calls. See [structured generation and recovery](https://github.com/archubbuck/accelerate/blob/main/docs/structured-output.md) for schema-constrained output. See [durable agent execution](https://github.com/archubbuck/accelerate/blob/main/docs/durable-agents.md) for checkpointed model and tool activities.",
   angular:
-    "Use Angular 19 through 22 with matching core and common versions, plus RxJS 7.4 or newer within version 7. Authorization and logging retain their compiled Angular entry points. Release checks build isolated CLI consumers with Angular 21.2.0 and 22.0.0 on Node 24, using their supported TypeScript versions.",
+    "The declared peer range accepts Angular 19 through 22 with matching core and common versions, plus RxJS 7.4 or newer within version 7. Release checks build isolated CLI consumers with Angular 21.2.0 and 22.0.0 on Node 24. Import the button, section card, and inline notice directives from \`@accelerate/angular/components\`, and load \`@accelerate/ui/theme.css\` once. See the [Angular adoption guide](https://github.com/archubbuck/accelerate/blob/main/docs/angular-adoption.md) for feature replacement, adapters, and rollback.",
   ui: "Import `@accelerate/ui/theme.css` once and apply `acc-theme` to the application root. The light theme is the default. Set `data-theme=\"dark\"` on the root for the dark theme. Components and tokens are scoped to that root.",
   react:
     "Use React 18 or newer and matching React declarations for TypeScript projects. See the [sample app UI guide](https://github.com/archubbuck/accelerate/blob/main/docs/sample-app-ui.md) for the styled components and theme.",
@@ -83,7 +84,7 @@ const guidance = {
   observability:
     "Install the OpenTelemetry API and API Logs peers for the corresponding adapters.",
   tooling:
-    "Run `npx --package @accelerate/tooling create-accelerate --help` to use the existing scaffolding CLI. The CLI still accepts existing catalog IDs.",
+    "Run `npx --package @accelerate/tooling create-accelerate --help` to use the existing scaffolding CLI. Use \`npx --package @accelerate/tooling accelerate-migrate --help\` to preview and apply legacy import changes. See the [Angular adoption guide](https://github.com/archubbuck/accelerate/blob/main/docs/angular-adoption.md).",
 };
 
 function renderReadme(catalog, name, description) {
@@ -268,9 +269,12 @@ function buildFamily(catalog, name, dist) {
       copyModule(catalog, manifest, legacy, operations);
   }
   if (Object.keys(catalog.families[name].sourceExports ?? {}).length) {
+    const familyDir = dirname(dist);
+    const compiler = name === "@accelerate/angular"
+      ? join(familyDir, "node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js")
+      : join(root, "node_modules/typescript/bin/tsc");
     execFileSync(process.execPath, [
-      join(root, "node_modules/typescript/bin/tsc"),
-      "-p", join(dirname(dist), "tsconfig.features.json"),
+      compiler, "-p", join(familyDir, "tsconfig.features.json"),
     ], { stdio: "inherit" });
   }
   for (const file of catalog.families[name].stylesheets ?? []) {
@@ -286,6 +290,13 @@ function buildFamily(catalog, name, dist) {
         operations,
       }),
     );
+  }
+  if (name === "@accelerate/tooling") {
+    write(join(dist, "migrate.mjs"), readFileSync(join(dirname(dist), "src/migrate.mjs")));
+    write(join(dist, "migration-catalog.json"), prettyJson({
+      imports: catalog.imports,
+      migrations: catalog.migrations,
+    }));
   }
   const entry =
     name === "@accelerate/http"

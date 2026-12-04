@@ -1,6 +1,6 @@
 {
   "name": "@accelerate/tooling",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Accelerate — Scaffolding, agent operations, AST tools and developer presets.",
   "keywords": [
     "accelerate",
@@ -67,7 +67,8 @@
     "tag": "latest"
   },
   "bin": {
-    "create-accelerate": "./dist/modules/create-accelerate/dist/cli.mjs"
+    "create-accelerate": "./dist/modules/create-accelerate/dist/cli.mjs",
+    "accelerate-migrate": "./dist/migrate.mjs"
   },
   "dependencies": {
     "typescript": "~5.8.3"

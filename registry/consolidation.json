@@ -3,7 +3,7 @@
     "@accelerate/sdk": {
       "description": "Find Accelerate packages, install examples and migration guides.",
       "status": "stable",
-      "version": "0.2.2"
+      "version": "0.2.3"
     },
     "@accelerate/core": {
       "description": "Time, decimal arithmetic, validation and shared errors.",
@@ -77,9 +77,17 @@
       }
     },
     "@accelerate/angular": {
-      "description": "Angular bindings for Accelerate.",
+      "description": "Angular bindings and styled UI primitives for Accelerate.",
       "status": "stable",
-      "version": "0.1.17"
+      "version": "0.1.18",
+      "sourceExports": {
+        "./components": "components"
+      },
+      "sourceDevDependencies": {
+        "@angular/core": "^19.2.0",
+        "@angular/compiler": "^19.2.0",
+        "@angular/compiler-cli": "^19.2.0"
+      }
     },
     "@accelerate/ai": {
       "description": "Model gateways, prompts, structured output, agents and evaluation.",
@@ -93,7 +101,8 @@
     },
     "@accelerate/tooling": {
       "description": "Scaffolding, agent operations, AST tools and developer presets.",
-      "status": "stable"
+      "status": "stable",
+      "version": "0.1.1"
     }
   },
   "migrations": {

@@ -70,6 +70,8 @@ Every new workspace package must have a registry entry. The dedicated registry G
 
 ## Quick start
 
+For a new Angular app or a migration of an existing one, see the [Angular adoption guide](docs/angular-adoption.md).
+
 Install only the libraries your application needs:
 
 ```sh
