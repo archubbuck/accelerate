@@ -56,7 +56,8 @@ export class AdminSession {
     if (body) headers['Content-Type'] = 'application/json';
     const response = await fetch('/api/workbranch-admin?' + query, {
       method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, signal,
-      cache: 'no-store', redirect: 'error', credentials: 'omit',
+      // Vercel's protected preview routes need the hosting session cookie.
+      cache: 'no-store', redirect: 'error', credentials: 'same-origin',
     });
     if (response.status === 401 && token === this.token && !signal.aborted) this.disconnect();
     if (response.status === 503) throw new Error('Administration is unavailable in this environment.');
