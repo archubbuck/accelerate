@@ -106,7 +106,8 @@ export function registerAdminConsole(): void {
         return;
       }
 
-      const navigation = element("nav", "", "acc-admin-controls");
+      const layout = element("div", "", "acc-admin-layout");
+      const navigation = element("nav", "", "acc-admin-nav");
       navigation.setAttribute("aria-label", "Administration views");
       for (const [id, label] of available) {
         const link = button(label, () => {
@@ -122,7 +123,8 @@ export function registerAdminConsole(): void {
       }
       const panel = element("section", "", "acc-admin-panel");
       panel.setAttribute("aria-label", available.find(([id]) => id === this.section)?.[1] ?? "Administration");
-      main.append(navigation, panel);
+      layout.append(navigation, panel);
+      main.append(layout);
 
       if (this.section === "access" && client.access) renderAccess(panel, client.access, signal);
       if (this.section === "audit" && client.audit) renderAudit(panel, client.audit, signal);
@@ -192,7 +194,9 @@ function table(caption: string, columns: string[], rows: readonly (readonly (str
   region.setAttribute("aria-label", caption);
   region.tabIndex = 0;
   const node = element("table", "", "acc-table");
-  node.createCaption().textContent = caption;
+  const tableCaption = node.createCaption();
+  tableCaption.className = "acc-table-caption-hidden";
+  tableCaption.textContent = caption;
   const header = node.createTHead().insertRow();
   for (const column of columns) {
     const heading = element("th", column);
