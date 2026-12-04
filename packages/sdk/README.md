@@ -14,7 +14,7 @@ Choose the package you need. For the HTTP family, run `npm install @accelerate/h
 | [@accelerate/messaging](https://www.npmjs.com/package/@accelerate/messaging) | 0.3.0 | Events, jobs, workflows, scheduling and transactional outbox. |
 | [@accelerate/observability](https://www.npmjs.com/package/@accelerate/observability) | 0.1.0 | Logging, metrics, tracing, diagnostics and health checks. |
 | [@accelerate/config](https://www.npmjs.com/package/@accelerate/config) | 0.1.0 | Configuration, secrets and feature flags. |
-| [@accelerate/ui](https://www.npmjs.com/package/@accelerate/ui) | 0.4.0 | Framework-neutral theme, state, forms, notifications and tables. |
+| [@accelerate/ui](https://www.npmjs.com/package/@accelerate/ui) | 0.4.0 | Framework-neutral theme, state, forms, notifications, tables and an embeddable administration console. |
 | [@accelerate/react](https://www.npmjs.com/package/@accelerate/react) | 0.4.0 | React bindings and styled UI components for Accelerate. |
 | [@accelerate/angular](https://www.npmjs.com/package/@accelerate/angular) | 0.2.0 | Angular bindings for Accelerate. |
 | [@accelerate/ai](https://www.npmjs.com/package/@accelerate/ai) | 0.4.9 | Model gateways, prompts, structured output, agents and evaluation. |
@@ -29,7 +29,7 @@ Choose the package you need. For the HTTP family, run `npm install @accelerate/h
 - `@accelerate/http` — `@accelerate/http/streaming`, `@accelerate/http/streaming/memory`, `@accelerate/http/streaming/websocket`
 - `@accelerate/data` — `@accelerate/data/document-ingestion`, `@accelerate/data/document-ingestion/postgres`, `@accelerate/data/experiments`, `@accelerate/data/experiments/postgres`, `@accelerate/data/ledger`, `@accelerate/data/ledger/memory`, `@accelerate/data/ledger/postgres`, `@accelerate/data/provenance`, `@accelerate/data/provenance/postgres`, `@accelerate/data/search`, `@accelerate/data/search/memory`, `@accelerate/data/search/postgres`, `@accelerate/data/storage`, `@accelerate/data/storage/memory`, `@accelerate/data/storage/s3`, `@accelerate/data/time-series`, `@accelerate/data/time-series/postgres`
 - `@accelerate/messaging` — `@accelerate/messaging/notifications`, `@accelerate/messaging/notifications/email`, `@accelerate/messaging/notifications/postgres`, `@accelerate/messaging/notifications/webhook`
-- `@accelerate/ui` — `@accelerate/ui/components`, `@accelerate/ui/theme.css`
+- `@accelerate/ui` — `@accelerate/ui/admin-console`, `@accelerate/ui/components`, `@accelerate/ui/theme.css`
 - `@accelerate/react` — `@accelerate/react/components`
 - `@accelerate/angular` — `@accelerate/angular/components`
 - `@accelerate/ai` — `@accelerate/ai/agents/durable`, `@accelerate/ai/usage/budgets`, `@accelerate/ai/usage/postgres`

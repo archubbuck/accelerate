@@ -36,6 +36,10 @@ Open [localhost:4300](http://localhost:4300).
 
 The board, type definitions, and custom values are saved together in the current browser. Existing boards automatically receive the four starter definitions and retain their work items and positions. The demo requires no accounts, secrets, or backend.
 
+## Structured logging
+
+Workbranch uses the Accelerate Angular logging provider to record work item and type changes and browser storage availability. Events go to the browser console and exclude item titles, descriptions, and field values.
+
 ## SDK usage
 
 This standalone demo installs published packages. `@accelerate/ui` supplies the theme, board store, and form controller. `@accelerate/angular` exposes those controllers as Angular signals through its state and forms adapters.

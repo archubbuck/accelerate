@@ -2707,7 +2707,7 @@
       "wave": 9,
       "version": "0.4.0",
       "dependencies": [],
-      "description": "Accelerate — Framework-neutral theme, state, forms, notifications and tables.",
+      "description": "Accelerate — Framework-neutral theme, state, forms, notifications, tables and an embeddable administration console.",
       "publication": {
         "status": "unpublished"
       },

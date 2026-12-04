@@ -1,4 +1,5 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { injectLogger } from '@accelerate/angular/logging';
 import { toStoreSignal } from '@accelerate/angular/state';
 import { createStore } from '@accelerate/ui/state';
 import { STORAGE_KEY, loadBoard, parentOptions, removeItem } from './board';
@@ -7,6 +8,7 @@ import { typeDefinitionError, type WorkItemType } from './work-item-types';
 
 @Injectable({ providedIn: 'root' })
 export class BoardStore {
+  private readonly logger = injectLogger('board');
   private readonly store = createStore(loadBoard({ getItem: key => window.localStorage.getItem(key) }));
   readonly board = toStoreSignal(this.store, inject(DestroyRef));
   readonly storageAvailable = signal(true);
@@ -15,8 +17,10 @@ export class BoardStore {
     const unsubscribe = this.store.subscribe(() => {
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.store.getSnapshot()));
+        if (!this.storageAvailable()) this.logger.info('Board storage recovered');
         this.storageAvailable.set(true);
       } catch {
+        if (this.storageAvailable()) this.logger.warn('Board storage unavailable');
         this.storageAvailable.set(false);
       }
     });
@@ -41,6 +45,7 @@ export class BoardStore {
         nextNumber: number + 1,
       };
     });
+    this.logger.info(item ? 'Work item updated' : 'Work item created');
   }
 
   saveType(type: WorkItemType): string {
@@ -53,6 +58,7 @@ export class BoardStore {
         ? current.types.map(other => other.id === type.id ? type : other)
         : [...current.types, type],
     }));
+    this.logger.info('Work item type saved');
     return '';
   }
 
@@ -65,5 +71,6 @@ export class BoardStore {
 
   remove(item: WorkItem): void {
     this.store.update(board => removeItem(board, item));
+    this.logger.info('Work item removed');
   }
 }
