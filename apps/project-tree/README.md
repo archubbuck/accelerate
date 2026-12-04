@@ -20,7 +20,14 @@ Open [localhost:4300](http://localhost:4300).
 - Drag the canvas to pan or drag a node to reposition it. Scroll or use the zoom controls, then use **Fit all nodes** to see the whole tree.
 - Removing a parent promotes its direct children to the deleted node's parent. Root children become root nodes.
 
-The demo includes four work item types: milestone, epic, task, and bug. The board is saved in the current browser. It starts with sample data and requires no accounts, secrets, or backend.
+## Configure work item types
+
+- Open **Types** to customize Milestone, Epic, Task, and Bug or create a type from scratch. Set its name, description, color, and icon.
+- Add text, long text, number, date, Yes / No, and picklist fields. Set help text, required values, and defaults. Reorder fields to control the editor and table column order.
+- Select a type in **Work items** to see its custom field columns. Select an item on the canvas or table to edit its values. Defaults apply when creating an item or assigning it to a new type. Newly required fields are validated the next time an item of that type is saved.
+- Hide a field to preserve existing values and remove it from the editor and table. Archive a type to keep existing items editable while preventing new assignments. Restore hidden fields and archived types in **Types**.
+
+The board, type definitions, and custom values are saved together in the current browser. Existing boards automatically receive the four starter definitions and retain their work items and positions. The demo requires no accounts, secrets, or backend.
 
 ## SDK usage
 

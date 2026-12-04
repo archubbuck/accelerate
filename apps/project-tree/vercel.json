@@ -1,3 +1,6 @@
 {
-  "rewrites": [{ "source": "/work-items", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/work-items", "destination": "/index.html" },
+    { "source": "/settings/work-item-types", "destination": "/index.html" }
+  ]
 }

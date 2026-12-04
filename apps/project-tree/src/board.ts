@@ -1,11 +1,13 @@
-export const ITEM_TYPES = ['Milestone', 'Epic', 'Task', 'Bug'] as const;
+import { builtInTypes } from './work-item-types.ts';
+import type { CustomValues, WorkItemType } from './work-item-types';
 export const STATUSES = ['To do', 'In progress', 'Done'] as const;
 export const PRIORITIES = ['Low', 'Medium', 'High'] as const;
 
 export interface ItemFields {
   title: string;
   description: string;
-  type: typeof ITEM_TYPES[number];
+  type: string;
+  customValues: CustomValues;
   status: typeof STATUSES[number];
   priority: typeof PRIORITIES[number];
   parentId: string;
@@ -20,6 +22,7 @@ export interface WorkItem extends ItemFields, Point {
 
 export interface Board {
   items: WorkItem[];
+  types: WorkItemType[];
   nextNumber: number;
 }
 
@@ -77,7 +80,7 @@ export function connector(parent: Point, child: Point): string {
   return `M ${start.x} ${start.y} C ${start.x} ${start.y + bend}, ${end.x} ${end.y - bend}, ${end.x} ${end.y}`;
 }
 
-const seed: WorkItem[] = [
+const seed: Omit<WorkItem, 'customValues'>[] = [
   { id: 'launch', number: 1, x: 426, y: 32, title: 'Website launch', type: 'Milestone', status: 'In progress', priority: 'High', parentId: '', description: 'Launch the new website with a clear story, an accessible experience, and a smooth path to publication.' },
   { id: 'design', number: 2, x: 116, y: 198, title: 'Design system', type: 'Epic', status: 'In progress', priority: 'High', parentId: 'launch', description: 'Define the tokens and components used throughout the new site.' },
   { id: 'build', number: 3, x: 426, y: 198, title: 'Platform build', type: 'Epic', status: 'In progress', priority: 'High', parentId: 'launch', description: 'Build the core site and verify the layouts on mobile.' },
@@ -93,9 +96,15 @@ export const STORAGE_KEY = 'accelerate.project-tree.v1';
 export function loadBoard(storage: Pick<Storage, 'getItem'>): Board {
   try {
     const saved: Board = JSON.parse(storage.getItem(STORAGE_KEY) ?? 'null');
-    if (saved && Array.isArray(saved.items) && Number.isSafeInteger(saved.nextNumber)) return saved;
+    if (saved && Array.isArray(saved.items) && Number.isSafeInteger(saved.nextNumber)) {
+      return {
+        ...saved,
+        types: Array.isArray(saved.types) && saved.types.length ? saved.types : builtInTypes(),
+        items: saved.items.map(item => ({ ...item, customValues: item.customValues ?? {} })),
+      };
+    }
   } catch {
     // A blocked storage API or unreadable snapshot can fall back to the demo board.
   }
-  return { items: seed.map(item => ({ ...item })), nextNumber: seed.length + 1 };
+  return { items: seed.map(item => ({ ...item, customValues: {} })), types: builtInTypes(), nextNumber: seed.length + 1 };
 }

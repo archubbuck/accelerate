@@ -30,6 +30,24 @@ test('branch creation places the child below its parent without covering existin
 });
 
 test('a saved empty tree stays empty and unreadable storage falls back to the demo', () => {
-  assert.deepEqual(loadBoard({ getItem: () => '{"items":[],"nextNumber":11}' }), { items: [], nextNumber: 11 });
+  const board = loadBoard({ getItem: () => '{"items":[],"nextNumber":11}' });
+  assert.deepEqual(board.items, []);
+  assert.equal(board.nextNumber, 11);
+  assert.deepEqual(board.types.map(type => type.name), ['Milestone', 'Epic', 'Task', 'Bug']);
   assert.equal(loadBoard({ getItem: () => '{' }).items.length, 8);
+});
+
+test('legacy snapshots keep their item IDs, types and positions and get an empty custom field map', () => {
+  const item = { id: 'old', number: 11, type: 'Task', x: -24, y: 100 };
+  const board = loadBoard({ getItem: () => JSON.stringify({ items: [item], nextNumber: 12 }) });
+  assert.deepEqual(board.items, [{ ...item, customValues: {} }]);
+  assert.equal(board.types.find(type => type.id === item.type).name, 'Task');
+  assert.equal(board.nextNumber, 12);
+});
+
+test('custom types and item values survive a reload', () => {
+  const board = fixture();
+  board.types.push({ ...board.types[0], id: 'story-id', name: 'Story' });
+  board.items[0] = { ...board.items[0], type: 'story-id', customValues: { estimate: '0' } };
+  assert.deepEqual(loadBoard({ getItem: () => JSON.stringify(board) }), board);
 });

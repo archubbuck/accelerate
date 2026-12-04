@@ -1,5 +1,14 @@
 <div class="work-items-panel">
-  @if (items().length) {
+  <div class="table-type-filter acc-field">
+    <label for="table-item-type">Work item type</label>
+    <select class="acc-field-input" id="table-item-type" (change)="filter.set($any($event.target).value)">
+      <option value="" [selected]="!filter()">All types</option>
+      @for (type of types(); track type.id) {
+        <option [value]="type.id">{{ type.name }}{{ type.archived ? ' (Archived)' : '' }}</option>
+      }
+    </select>
+  </div>
+  @if (visibleItems().length) {
     <div class="acc-table-container work-items-scroll" tabindex="0" role="region" aria-label="Project work items">
       <table class="acc-table work-items-table">
         <caption class="acc-table-caption-hidden">Website launch work items</caption>
@@ -10,10 +19,14 @@
             <th scope="col">Status</th>
             <th scope="col">Priority</th>
             <th scope="col">Parent</th>
+            @for (field of columns(); track field.id) {
+              <th scope="col">{{ field.name }}</th>
+            }
           </tr>
         </thead>
         <tbody>
-          @for (item of items(); track item.id) {
+          @for (item of visibleItems(); track item.id) {
+            @let type = typesById().get(item.type);
             <tr>
               <th scope="row">
                 <button type="button" class="work-item-title" (click)="editItem.emit(item)">
@@ -22,8 +35,8 @@
                 </button>
               </th>
               <td>
-                <span class="node-type" [attr.data-type]="item.type">
-                  <svg [lucideIcon]="typeIcons[item.type]" [size]="14" />{{ item.type }}
+                <span class="node-type" [attr.data-type]="type?.color ?? 'Task'">
+                  <svg [lucideIcon]="typeIcons[type?.icon ?? 'Task']" [size]="14" />{{ type?.name ?? item.type }}
                 </span>
               </td>
               <td><span class="node-status" [attr.data-status]="item.status"><span></span>{{ item.status }}</span></td>
@@ -36,10 +49,18 @@
                   <span class="work-item-no-parent">None</span>
                 }
               </td>
+              @for (field of columns(); track field.id) {
+                <td class="custom-table-value">{{ formatFieldValue(field, item.customValues[field.id]) }}</td>
+              }
             </tr>
           }
         </tbody>
       </table>
+    </div>
+  } @else if (filter()) {
+    <div class="work-items-empty">
+      <h2>No work items of this type</h2>
+      <button class="plain-button" type="button" (click)="filter.set('')">Show all types</button>
     </div>
   } @else {
     <div class="work-items-empty">

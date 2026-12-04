@@ -7,7 +7,7 @@
       </div>
       <span class="work-items-count">{{ items().length }} {{ items().length === 1 ? 'item' : 'items' }}</span>
     </div>
-    <app-work-items-table [items]="items()" (editItem)="edit($event)" />
+    <app-work-items-table [items]="items()" [types]="types()" (editItem)="edit($event)" />
   } @else {
     <div class="project-header">
       <div class="project-heading">
@@ -37,18 +37,22 @@
         <div class="world" [style.transform]="'translate(' + view().x + 'px,' + view().y + 'px) scale(' + view().scale + ')'">
           <svg class="connections" aria-hidden="true">
             @for (edge of edges(); track edge.id) {
-              <path class="connector" [attr.data-type]="edge.type" [attr.d]="edge.path" />
+              <path class="connector" [attr.data-type]="edge.color" [attr.d]="edge.path" />
             }
           </svg>
 
           @for (node of nodes(); track node.id) {
-            <div class="node" [attr.data-type]="node.type" [style.left.px]="node.x" [style.top.px]="node.y">
+            @let type = typesById().get(node.type);
+            <div class="node" [attr.data-type]="type?.color ?? 'Task'" [style.left.px]="node.x" [style.top.px]="node.y">
               <button type="button" class="node-card" [attr.data-node-id]="node.id"
-                [attr.aria-label]="node.title + ', ' + node.type + ', ' + node.status"
+                [attr.aria-label]="node.title + ', ' + (type?.name ?? node.type) + ', ' + node.status"
                 (focus)="revealFocusedNode($event, node)" (click)="edit(node)">
                 @if (node.parentId) { <span class="port input-port" aria-hidden="true"></span> }
                 <span class="node-meta">
-                  <span class="node-type"><svg [lucideIcon]="typeIcons[node.type]" [size]="14" />{{ node.type }}</span>
+                  <span class="node-type" [title]="type?.name ?? node.type">
+                    <svg [lucideIcon]="typeIcons[type?.icon ?? 'Task']" [size]="14" />
+                    <span>{{ type?.name ?? node.type }}</span>
+                  </span>
                   <span class="node-id">{{ displayId(node) }}</span>
                 </span>
                 <span class="node-title" [title]="node.title">{{ node.title }}</span>
@@ -114,7 +118,7 @@
                   <path class="map-line" [attr.d]="edge.path" vector-effect="non-scaling-stroke" />
                 }
                 @for (node of nodes(); track node.id) {
-                  <rect class="map-node" [attr.data-type]="node.type" [attr.x]="node.x" [attr.y]="node.y"
+                  <rect class="map-node" [attr.data-type]="typesById().get(node.type)?.color ?? 'Task'" [attr.x]="node.x" [attr.y]="node.y"
                     [attr.width]="cardWidth" [attr.height]="cardHeight" rx="12" />
                 }
               </svg>
@@ -132,6 +136,6 @@
 </main>
 
 @if (editor(); as session) {
-  <app-item-editor [session]="session" [parents]="parents()" [childCount]="childCount()"
+  <app-item-editor [session]="session" [types]="types()" [parents]="parents()" [childCount]="childCount()"
     (dismissed)="closeEditor()" (saved)="save($event)" (deleted)="deleteItem()" />
 }

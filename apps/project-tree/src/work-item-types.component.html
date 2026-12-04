@@ -1,0 +1,139 @@
+<main class="workspace types-workspace">
+  <header class="project-header">
+    <div class="project-heading"><h1>Work item types</h1></div>
+    <button class="acc-button" type="button" (click)="create()">New type</button>
+  </header>
+
+  <div class="types-layout">
+    <nav class="types-list" aria-label="Work item types">
+      @for (type of types(); track type.id) {
+        <button type="button" [attr.aria-current]="draft().id === type.id ? 'true' : null" (click)="select(type)">
+          <span class="node-type" [attr.data-type]="type.color">
+            <svg [lucideIcon]="typeIcons[type.icon]" [size]="16" />
+          </span>
+          <span>{{ type.name }}</span>
+          @if (type.archived) { <small>Archived</small> }
+        </button>
+      }
+      @if (!savedType()) { <span class="type-list-draft">New type</span> }
+    </nav>
+
+    <form class="type-settings" (submit)="save($event)" novalidate>
+      <header class="type-settings-heading">
+        <h2>{{ savedType()?.name ?? 'New work item type' }}</h2>
+        @if (savedType()) {
+          <button type="button" class="acc-button" data-variant="secondary" (click)="patch({ archived: !draft().archived })">
+            {{ draft().archived ? 'Restore type' : 'Archive type' }}
+          </button>
+        }
+      </header>
+      @if (draft().archived) {
+        <p class="settings-help">Archived types can still be edited on existing items. They’re unavailable for new assignments.</p>
+      }
+      <div class="acc-field">
+        <label for="type-name">Name</label>
+        <input class="acc-field-input" id="type-name" maxlength="40" required [value]="draft().name"
+          (input)="patch({ name: $any($event.target).value })">
+      </div>
+      <div class="acc-field">
+        <label for="type-description">Description</label>
+        <textarea class="acc-field-input" id="type-description" rows="2" maxlength="240" [value]="draft().description"
+          (input)="patch({ description: $any($event.target).value })"></textarea>
+      </div>
+      <fieldset class="appearance-field">
+        <legend>Color <span>{{ colors[draft().color] }}</span></legend>
+        <div class="appearance-options">
+          @for (color of colorIds; track color) {
+            <label class="appearance-option" [title]="colors[color]" [attr.data-type]="color">
+              <input type="radio" name="type-color" [value]="color" [checked]="draft().color === color"
+                [attr.aria-label]="colors[color]" (change)="patch({ color })">
+              <span class="color-swatch" aria-hidden="true"></span>
+            </label>
+          }
+        </div>
+      </fieldset>
+      <fieldset class="appearance-field">
+        <legend>Icon <span>{{ builtInIconLabels[draft().icon] ?? draft().icon }}</span></legend>
+        <div class="appearance-options">
+          @for (icon of iconIds; track icon) {
+            @let label = builtInIconLabels[icon] ?? icon;
+            <label class="appearance-option" [title]="label" [attr.data-type]="draft().color">
+              <input type="radio" name="type-icon" [value]="icon" [checked]="draft().icon === icon"
+                [attr.aria-label]="label" (change)="patch({ icon })">
+              <svg [lucideIcon]="typeIcons[icon]" [size]="19" aria-hidden="true" />
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <section class="field-settings" aria-labelledby="fields-heading">
+        <header class="type-settings-heading">
+          <h3 id="fields-heading">Custom fields</h3>
+          <button type="button" class="acc-button" data-variant="secondary" (click)="addField()">Add field</button>
+        </header>
+        @if (!draft().fields.length) {
+          <p class="settings-help">Add fields to capture details specific to this type.</p>
+        }
+        @for (field of draft().fields; track field.id; let index = $index) {
+          <fieldset class="field-definition">
+            <legend>{{ field.name || 'New field' }}{{ field.hidden ? ' (Hidden)' : '' }}</legend>
+            <div class="paired-fields">
+              <div class="acc-field">
+                <label [for]="field.id + '-name'">Field name</label>
+                <input class="acc-field-input" [id]="field.id + '-name'" maxlength="60" required [value]="field.name"
+                  (input)="updateField(field.id, { name: $any($event.target).value })">
+              </div>
+              <div class="acc-field">
+                <label [for]="field.id + '-kind'">Format</label>
+                <select class="acc-field-input" [id]="field.id + '-kind'"
+                  (change)="updateField(field.id, { kind: $any($event.target).value, defaultValue: '' })">
+                  @for (kind of kinds; track kind) {
+                    <option [value]="kind" [selected]="field.kind === kind">{{ kindLabels[kind] }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <div class="acc-field">
+              <label [for]="field.id + '-help'">Help text</label>
+              <input class="acc-field-input" [id]="field.id + '-help'" maxlength="240" [value]="field.help"
+                (input)="updateField(field.id, { help: $any($event.target).value })">
+            </div>
+            @if (field.kind === 'picklist') {
+              <div class="acc-field">
+                <label [for]="field.id + '-options'">Options (one per line)</label>
+                <textarea class="acc-field-input" [id]="field.id + '-options'" rows="3" maxlength="3000"
+                  [value]="field.options.join('\n')" (change)="setOptions(field, $any($event.target).value)"></textarea>
+              </div>
+            }
+            <div class="acc-field">
+              <label [for]="field.id + '-default'">Default value</label>
+              <app-custom-field-control [controlId]="field.id + '-default'" [field]="field" [value]="field.defaultValue"
+                (valueChange)="updateField(field.id, { defaultValue: $event })" />
+            </div>
+            <label class="field-required">
+              <input type="checkbox" [checked]="field.required" (change)="updateField(field.id, { required: $any($event.target).checked })">
+              Required
+            </label>
+            <div class="field-actions">
+              <button type="button" class="plain-button" [disabled]="index === 0" (click)="moveField(index, -1)">Move up</button>
+              <button type="button" class="plain-button" [disabled]="index === draft().fields.length - 1"
+                (click)="moveField(index, 1)">Move down</button>
+              <button type="button" class="plain-button" (click)="updateField(field.id, { hidden: !field.hidden })">
+                {{ field.hidden ? 'Show field' : 'Hide field' }}
+              </button>
+              @if (!savedFieldIds().has(field.id)) {
+                <button type="button" class="plain-button" (click)="removeDraftField(field.id)">Remove field</button>
+              }
+            </div>
+          </fieldset>
+        }
+      </section>
+
+      <footer class="type-settings-footer">
+        @if (error()) { <p class="acc-field-error" role="alert">{{ error() }}</p> }
+        <p class="settings-help" role="status">{{ notice() }}</p>
+        <button class="acc-button" type="submit" [disabled]="!dirty()">Save type</button>
+      </footer>
+    </form>
+  </div>
+</main>
