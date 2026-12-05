@@ -1,7 +1,7 @@
 {
   "name": "@accelerate/angular",
   "version": "0.2.0",
-  "description": "Accelerate — Angular bindings for Accelerate.",
+  "description": "Accelerate — Angular bindings and standalone styled components from the shared UI catalog.",
   "keywords": [
     "accelerate",
     "typescript",

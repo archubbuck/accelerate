@@ -52,7 +52,7 @@ try {
   writeFileSync(join(app, "src/main.ts"), `
 import { Component, inject } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AccButton, AccFieldControl, AccFormField, AccMetricCard } from '@accelerate/angular/components';
+import { AccButton, AccFieldControl, AccFormField, AccMetricCard, AccCalendar, AccCheckbox, AccDialog, AccDialogTrigger, AccDialogClose, AccChartPlot, AccDataTable } from '@accelerate/angular/components';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { AuthCanDirective, AuthorizationService, provideAuthorization } from '@accelerate/angular/authorization';
 import { injectLogger, provideLogging } from '@accelerate/angular/logging';
@@ -60,11 +60,19 @@ import { injectLogger, provideLogging } from '@accelerate/angular/logging';
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [AuthCanDirective, ReactiveFormsModule, AccButton, AccFieldControl, AccFormField, AccMetricCard],
+  imports: [AuthCanDirective, ReactiveFormsModule, AccButton, AccFieldControl, AccFormField, AccMetricCard, AccCalendar, AccCheckbox, AccDialog, AccDialogTrigger, AccDialogClose, AccChartPlot, AccDataTable],
   template: \`
     <main class="acc-theme">
       <span *authCan="'documents.read'">Authorized</span>
       <dl accMetricCard label="Work items" [value]="42" description="Open items"></dl>
+      <div accCalendar data-value="2026-12-04" (valueChange)="selected = $event"></div>
+      <button accDialogTrigger aria-controls="settings">Settings</button>
+      <dialog accDialog id="settings" aria-label="Settings">
+        <label><input accCheckbox checked> Enabled</label>
+        <button accDialogClose>Close</button>
+      </dialog>
+      <acc-data-table caption="Items" [columns]="['Name']" [rows]="[['A']]" />
+      <acc-chart-plot [options]="{ label: 'Counts', categories: ['A'], series: [{ label: 'Total', values: [1] }] }" />
       <form>
         <acc-form-field controlId="query" label="Search"
           description="Enter a name" [error]="query.invalid ? 'Required' : undefined">
@@ -77,6 +85,7 @@ import { injectLogger, provideLogging } from '@accelerate/angular/logging';
   \`
 })
 class App {
+  selected = "";
   readonly query = new FormControl('', { nonNullable: true, validators: Validators.required });
   readonly auth = inject(AuthorizationService);
   readonly logger = injectLogger('consumer');
