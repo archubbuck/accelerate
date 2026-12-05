@@ -14,9 +14,9 @@ Choose the package you need. For the HTTP family, run `npm install @accelerate/h
 | [@accelerate/messaging](https://www.npmjs.com/package/@accelerate/messaging) | 0.3.0 | Events, jobs, workflows, scheduling and transactional outbox. |
 | [@accelerate/observability](https://www.npmjs.com/package/@accelerate/observability) | 0.1.0 | Logging, metrics, tracing, diagnostics and health checks. |
 | [@accelerate/config](https://www.npmjs.com/package/@accelerate/config) | 0.1.0 | Configuration, secrets and feature flags. |
-| [@accelerate/ui](https://www.npmjs.com/package/@accelerate/ui) | 0.4.0 | Framework-neutral theme, state, forms, notifications, tables and an embeddable administration console. |
-| [@accelerate/react](https://www.npmjs.com/package/@accelerate/react) | 0.4.0 | React bindings and styled UI components for Accelerate. |
-| [@accelerate/angular](https://www.npmjs.com/package/@accelerate/angular) | 0.2.0 | Angular bindings for Accelerate. |
+| [@accelerate/ui](https://www.npmjs.com/package/@accelerate/ui) | 0.4.0 | Shared component catalog, theme, application state, forms, notifications, tables and administration UI. |
+| [@accelerate/react](https://www.npmjs.com/package/@accelerate/react) | 0.4.0 | React bindings and standalone styled components from the shared UI catalog. |
+| [@accelerate/angular](https://www.npmjs.com/package/@accelerate/angular) | 0.2.0 | Angular bindings and standalone styled components from the shared UI catalog. |
 | [@accelerate/ai](https://www.npmjs.com/package/@accelerate/ai) | 0.4.9 | Model gateways, prompts, structured output, agents and evaluation. |
 | [@accelerate/testing](https://www.npmjs.com/package/@accelerate/testing) | 0.1.10 | Fixtures, transport helpers, contract and architecture tests. |
 | [@accelerate/tooling](https://www.npmjs.com/package/@accelerate/tooling) | 0.1.0 | Scaffolding, agent operations, AST tools and developer presets. |

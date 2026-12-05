@@ -2707,7 +2707,7 @@
       "wave": 9,
       "version": "0.4.0",
       "dependencies": [],
-      "description": "Accelerate — Framework-neutral theme, state, forms, notifications, tables and an embeddable administration console.",
+      "description": "Accelerate — Shared component catalog, theme, application state, forms, notifications, tables and administration UI.",
       "publication": {
         "status": "unpublished"
       },
@@ -2733,7 +2733,7 @@
         "observability",
         "ui"
       ],
-      "description": "Accelerate — React bindings and styled UI components for Accelerate.",
+      "description": "Accelerate — React bindings and standalone styled components from the shared UI catalog.",
       "publication": {
         "status": "unpublished"
       },
@@ -2765,7 +2765,7 @@
         "observability",
         "ui"
       ],
-      "description": "Accelerate — Angular bindings for Accelerate.",
+      "description": "Accelerate — Angular bindings and standalone styled components from the shared UI catalog.",
       "publication": {
         "status": "unpublished"
       },

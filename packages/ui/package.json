@@ -1,7 +1,7 @@
 {
   "name": "@accelerate/ui",
   "version": "0.4.0",
-  "description": "Accelerate — Framework-neutral theme, state, forms, notifications, tables and an embeddable administration console.",
+  "description": "Accelerate — Shared component catalog, theme, application state, forms, notifications, tables and administration UI.",
   "keywords": [
     "accelerate",
     "typescript",

@@ -2,7 +2,8 @@
 export const componentCatalog = {
   button: {
     className: "acc-button",
-    variants: ["primary", "secondary"],
+    variants: ["primary", "secondary", "outline", "ghost", "destructive", "link"],
+    sizes: ["sm", "lg", "icon"],
     defaultVariant: "primary",
     defaultType: "button",
   },
@@ -11,6 +12,7 @@ export const componentCatalog = {
 } as const;
 
 export type ButtonVariant = (typeof componentCatalog.button.variants)[number];
+export type ButtonSize = (typeof componentCatalog.button.sizes)[number];
 export type ButtonType = "button" | "reset" | "submit";
 
 export function formFieldAccessibility(
@@ -27,3 +29,7 @@ export function formFieldAccessibility(
     invalid: options.hasError ? true : undefined,
   };
 }
+
+export { componentParts, type ComponentPart } from "./component-parts.js";
+export { attachComponentBehavior, type ComponentBehavior, type ComponentValueEvent } from "./component-behaviors.js";
+export { renderChartPlot, type ChartPlotOptions, type ChartSeries } from "./component-chart.js";

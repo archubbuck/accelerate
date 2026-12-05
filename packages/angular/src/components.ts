@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, Directive, computed, inject, input } from "@angular/core";
-import { componentCatalog, formFieldAccessibility, type ButtonType, type ButtonVariant } from "@accelerate/ui/components";
+import { componentCatalog, formFieldAccessibility, type ButtonSize, type ButtonType, type ButtonVariant } from "@accelerate/ui/components";
 
 @Directive({
   selector: "button[accButton]",
@@ -8,12 +8,14 @@ import { componentCatalog, formFieldAccessibility, type ButtonType, type ButtonV
     "[class]": "componentClass",
     "[attr.type]": "buttonType()",
     "[attr.data-variant]": "variant()",
+    "[attr.data-size]": "size()",
   },
 })
 export class AccButton {
   protected readonly componentClass = componentCatalog.button.className;
   readonly buttonType = input<ButtonType>(componentCatalog.button.defaultType, { alias: "type" });
   readonly variant = input<ButtonVariant>(componentCatalog.button.defaultVariant);
+  readonly size = input<ButtonSize>();
 }
 
 @Component({
@@ -82,3 +84,7 @@ export class AccFieldControl {
   protected readonly componentClass = componentCatalog.formField.controlClassName;
   protected readonly field = inject(AccFormField);
 }
+
+export * from "./catalog.js";
+export { AccDataTable } from "./managed-data-table.js";
+export { AccChartPlot } from "./chart-plot.js";

@@ -1,4 +1,4 @@
-import { componentCatalog, formFieldAccessibility, type ButtonVariant } from "@accelerate/ui/components";
+import { componentCatalog, formFieldAccessibility, type ButtonSize, type ButtonVariant } from "@accelerate/ui/components";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 export { AppShell, type AppShellLink, type AppShellLinkProps, type AppShellProps } from "./app-shell.js";
@@ -29,14 +29,16 @@ export function SectionCard({ className, ...props }: SectionCardProps) {
 
 export type ButtonProps = ComponentPropsWithoutRef<"button"> & {
   variant?: ButtonVariant;
+  size?: ButtonSize;
 };
 
-export function Button({ type = componentCatalog.button.defaultType, variant = componentCatalog.button.defaultVariant, className, ...props }: ButtonProps) {
+export function Button({ type = componentCatalog.button.defaultType, variant = componentCatalog.button.defaultVariant, size, className, ...props }: ButtonProps) {
   return (
     <button
       {...props}
       type={type}
       data-variant={variant}
+      data-size={size}
       className={[componentCatalog.button.className, className].filter(Boolean).join(" ")}
     />
   );
@@ -161,3 +163,7 @@ export function DetailList({ items, className, ...props }: DetailListProps) {
     </dl>
   );
 }
+
+export * from "./catalog.js";
+export { ManagedDataTable, type ManagedDataTableProps } from "./managed-data-table.js";
+export { ChartPlot } from "./chart-plot.js";

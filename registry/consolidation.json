@@ -58,7 +58,7 @@
       "status": "stable"
     },
     "@accelerate/ui": {
-      "description": "Framework-neutral theme, state, forms, notifications, tables and an embeddable administration console.",
+      "description": "Shared component catalog, theme, application state, forms, notifications, tables and administration UI.",
       "status": "stable",
       "version": "0.4.0",
       "stylesheets": [
@@ -76,7 +76,7 @@
       }
     },
     "@accelerate/react": {
-      "description": "React bindings and styled UI components for Accelerate.",
+      "description": "React bindings and standalone styled components from the shared UI catalog.",
       "status": "stable",
       "version": "0.4.0",
       "sourceExports": {
@@ -87,7 +87,7 @@
       }
     },
     "@accelerate/angular": {
-      "description": "Angular bindings for Accelerate.",
+      "description": "Angular bindings and standalone styled components from the shared UI catalog.",
       "status": "stable",
       "version": "0.2.0",
       "sourceExports": {

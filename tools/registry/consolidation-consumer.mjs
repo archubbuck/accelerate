@@ -109,7 +109,7 @@ try {
     write: false,
   });
   const bundledTheme = uiBundle.outputFiles.find(file => file.path.endsWith(".css"));
-  for (const cssClass of [".acc-theme", ".acc-table", ".acc-data-table-toolbar", ".acc-detail-list", ".acc-metric"]) {
+  for (const cssClass of [".acc-theme", ".acc-table", ".acc-data-table-toolbar", ".acc-calendar", ".acc-tab-list", ".acc-detail-list", ".acc-metric"]) {
     assert.ok(bundledTheme?.text.includes(cssClass), "Missing style for " + cssClass);
   }
   writeFileSync(
@@ -121,10 +121,13 @@ import { once } from "node:events";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  AppShell, Button, DataTable, DetailList, FormField, InlineNotice, MetricCard, PageHeader, SectionCard,
+  AppShell, Button, Calendar, Checkbox, DataTable, DetailList, Dialog, FormField, InlineNotice, MetricCard, PageHeader, SectionCard,
 } from "@accelerate/react/components";
 import { catalog } from "@accelerate/sdk";
 import "@angular/compiler";
+import * as angularComponents from "@accelerate/angular/components";
+import * as reactComponents from "@accelerate/react/components";
+import { componentParts } from "@accelerate/ui/components";
 import { createHttpClient, HttpStatusError, composeMiddleware } from "@accelerate/http";
 import * as client from "@accelerate/http/client";
 import { createNodeHttpHandler } from "@accelerate/http/node";
@@ -159,6 +162,22 @@ assert.match(sample, /aria-describedby="query-description query-error"/);
 assert.match(sample, /aria-invalid="true"/);
 assert.match(sample, /type="button"[^>]*>Clear/);
 assert.match(sample, /role="alert"[^>]*>Request failed/);
+for (const [name, part] of Object.entries(componentParts)) {
+  assert.ok(reactComponents[name], "Missing React component part " + name);
+  assert.ok(angularComponents["Acc" + name], "Missing Angular component part " + name);
+  const rendered = renderToStaticMarkup(h(reactComponents[name]));
+  assert.ok(rendered.startsWith("<" + part.tag), "Unexpected React element for " + name);
+  assert.ok(rendered.includes('class="' + part.className + '"'), "Missing theme class for " + name);
+}
+assert.ok(reactComponents.ManagedDataTable && angularComponents.AccDataTable);
+assert.ok(reactComponents.ChartPlot && angularComponents.AccChartPlot);
+const catalogMarkup = renderToStaticMarkup(h("main", null,
+  h(Calendar, { "data-value": "2026-12-04" }),
+  h(Checkbox, { id: "enabled", defaultChecked: true }),
+  h(Dialog, { "aria-label": "Settings" })));
+assert.match(catalogMarkup, /data-value="2026-12-04" class="acc-calendar"/);
+assert.match(catalogMarkup, /<input type="checkbox" id="enabled"/);
+assert.match(catalogMarkup, /<dialog aria-label="Settings" class="acc-dialog"/);
 const skipTarget = sample.match(/class="acc-skip-link" href="#([^"]+)"/)?.[1];
 assert.ok(skipTarget && sample.includes('id="' + skipTarget + '"'));
 
