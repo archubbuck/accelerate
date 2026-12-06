@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": { "api/mcp.mjs": { "includeFiles": "dist/**", "maxDuration": 30 } },
+  "rewrites": [{ "source": "/mcp", "destination": "/api/mcp" }]
+}
