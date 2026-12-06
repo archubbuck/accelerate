@@ -19,4 +19,12 @@ Migrate one control on the Work Item Types screen to the Accelerator Button cont
 
 ## Resume
 
-Record the workflow digest and link the branch or review diff here when the pilot runs. The initial workflow plan covers project and source discovery. Implementation and verification evidence are pending.
+The local discovery run `f45dc7a7-b36a-425a-a460-0a2564e850a8` confirmed `src/work-item-types.component.ts`. A separate CLI process resumed the run and reused all three completed steps. The checked-in workflow reproduces the discovery evidence in a new checkout. Retain the run directory with the source worktree to inspect that specific run.
+
+## Pilot outcome
+
+The template uses the secondary Button style exposed by Workbranch's installed SDK theme. The existing native button type, disabled expression, and `moveField` binding carry the application behavior directly.
+
+- Workbranch's 15 automated tests, TypeScript check, and production build passed.
+- Chromium verified the first field's disabled control, keyboard focus and Space activation, a one-position reorder, and the updated field order after save and reload. The control stayed within the viewport at 375px and 1280px.
+- The application diff is scoped to the Move up button in the Work Item Types template. App test and build results were gathered through the app's normal scripts.

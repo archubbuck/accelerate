@@ -93,6 +93,11 @@ test('workflow plans reject invalid graph edges, contracts, and YAML', async t =
     assert.equal(result.diagnostics?.[0].code, code);
   }
 
+  await writeFile(file, JSON.stringify({
+    schemaVersion: '1.0', id: 'test', version: '1.0.0', watch: ['../outside.txt'], steps: pilotSteps(),
+  }));
+  assert.equal((await planWorkflow(file, registry)).diagnostics?.[0].code, 'INVALID_WATCH');
+
   for (const source of [
     "schemaVersion: '1.0'\nschemaVersion: '1.0'\n",
     'id: &id workbranch\nversion: *id\n',

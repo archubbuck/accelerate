@@ -1,6 +1,10 @@
 schemaVersion: '1.0'
 id: workbranch-component
 version: '1.0.0'
+watch:
+  - package-lock.json
+  - src/work-item-types.component.ts
+  - src/work-item-types.component.html
 steps:
   - id: inspect-project
     operation: project.inspect

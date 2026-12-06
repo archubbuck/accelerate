@@ -115,7 +115,8 @@
               Required
             </label>
             <div class="field-actions">
-              <button type="button" class="plain-button" [disabled]="index === 0" (click)="moveField(index, -1)">Move up</button>
+              <button type="button" class="acc-button" data-variant="secondary" [disabled]="index === 0"
+                (click)="moveField(index, -1)">Move up</button>
               <button type="button" class="plain-button" [disabled]="index === draft().fields.length - 1"
                 (click)="moveField(index, 1)">Move down</button>
               <button type="button" class="plain-button" (click)="updateField(field.id, { hidden: !field.hidden })">

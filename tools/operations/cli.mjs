@@ -17,6 +17,22 @@ async function main(){
   const {planWorkflow}=await import('./workflow-plan.mjs');
   return planWorkflow(args[1],await createBuiltinRegistry(root));
  }
+ if(command==='workflow'){
+  const [action,first,second]=args;
+  const valid=(action==='run'&&[2,3].includes(args.length))
+    ||(action==='resume'&&args.length===3)
+    ||(action==='inspect'&&args.length===2)
+    ||(action==='evidence'&&[2,3].includes(args.length));
+  if(valid){
+   const {workflowRun}=await import('./workflow-run.mjs');
+   const execution=action==='run'||action==='resume';
+   return workflowRun({
+    command:action,root,registry:execution?await createBuiltinRegistry(root):undefined,
+    file:action==='run'?first:second,runId:action==='run'?second:first,
+    step:action==='evidence'?second:undefined,
+   });
+  }
+ }
  if(command==='execute'&&args.length===1){
   const request=JSON.parse(await readFile(args[0],'utf8'));
   return executeBuiltin(root,request);
@@ -30,7 +46,7 @@ async function main(){
   if(expected.status!=='success'||JSON.stringify(expected.changes)!==JSON.stringify(plan.changes))return {status:'conflict',diagnostics:[{code:'PLAN_MISMATCH'}]};
   return applyReplacements(root,expected.changes,{apply:true});
  }
- throw new Error('USAGE: list | describe ID | execute REQUEST.json | workflow plan WORKFLOW.yaml | apply-plan PLAN.json --apply [--root PATH]');
+ throw new Error('USAGE: list | describe ID | execute REQUEST.json | workflow plan|run|resume|inspect|evidence | apply-plan PLAN.json --apply [--root PATH]');
 }
 try{
  const result=await main();

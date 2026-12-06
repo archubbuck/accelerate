@@ -149,7 +149,7 @@ function validateInputs(step, steps) {
   }
 }
 
-export async function planWorkflow(file, registry) {
+export async function planWorkflow(file, registry, { includeInputs = false } = {}) {
   try {
     const handle = await open(file, constants.O_RDONLY | constants.O_NONBLOCK);
     let bytes;
@@ -173,11 +173,17 @@ export async function planWorkflow(file, registry) {
       await handle.close();
     }
     const workflow = parseWorkflow(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-    checkRecord(workflow, ['schemaVersion', 'id', 'version', 'steps'], '$');
+    checkRecord(workflow, ['schemaVersion', 'id', 'version', 'watch', 'steps'], '$');
     if (workflow.schemaVersion !== '1.0' || typeof workflow.id !== 'string' || !namePattern.test(workflow.id)
         || typeof workflow.version !== 'string' || !versionPattern.test(workflow.version)
         || !Array.isArray(workflow.steps) || workflow.steps.length < 1 || workflow.steps.length > 128) {
       fail('INVALID_WORKFLOW', '$', 'Expected schema version 1.0, a workflow ID, a version, and 1–128 steps.');
+    }
+    const watch = workflow.watch === undefined ? [] : workflow.watch;
+    if (!Array.isArray(watch) || watch.length > 64 || new Set(watch).size !== watch.length
+        || !watch.every(file => typeof file === 'string' && file.length <= 240
+          && file.split('/').every(part => /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part)))) {
+      fail('INVALID_WATCH', 'watch', 'Expected up to 64 unique project-relative file paths.');
     }
     const steps = new Map();
     for (const [index, definition] of workflow.steps.entries()) {
@@ -195,12 +201,14 @@ export async function planWorkflow(file, registry) {
         version: workflow.version,
         workflowSha256: createHash('sha256').update(bytes).digest('hex'),
         executionOrder,
+        watch,
         steps: executionOrder.map(id => {
           const { manifest, path, input, ...step } = steps.get(id);
           return {
             ...step,
             package: manifest.package,
             literalInputs: Object.keys(input),
+            ...(includeInputs ? { input } : {}),
             requiredInputs: manifest.inputSchema.required ?? [],
           };
         }),
