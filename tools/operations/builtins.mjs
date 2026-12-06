@@ -29,7 +29,33 @@ export async function createBuiltinRegistry(root){
   registry.register({...projectBase,id:'project.'+id,description,inputSchema:{type:'object',additionalProperties:false}},async()=>({status:'success',data:await handler(root)}));
  }
  registry.register({...projectBase,id:'project.config-inheritance',description:'Inspect bounded local JSON config inheritance',inputSchema:{type:'object',additionalProperties:false,properties:{configPath:{type:'string',minLength:1}}}},async request=>{const data=await inspectConfigInheritance(root,request.input.configPath);return {status:data.inheritanceResolved?'success':'partial',data};});
- registry.register({...projectBase,id:'project.source-files',description:'Discover candidate source files in explicit roots',inputSchema:{type:'object',additionalProperties:false,properties:{roots:{type:'array',items:{type:'string',minLength:1}}}}},async request=>{const data=await discoverSourceFiles(root,request.input);return {status:data.complete?'success':'partial',data};});
+ const sourcePath = { type: 'string', minLength: 1 };
+ const sourcePaths = { type: 'array', items: sourcePath };
+ registry.register({
+  ...projectBase,
+  id: 'project.source-files',
+  description: 'Discover candidate source files in explicit roots',
+  inputSchema: { type: 'object', additionalProperties: false, properties: { roots: sourcePaths } },
+  outputSchema: { type: 'object', required: ['files'], properties: { files: sourcePaths } },
+ }, async request => {
+  const data = await discoverSourceFiles(root, request.input);
+  return { status: data.complete ? 'success' : 'partial', data };
+ });
+ registry.register({
+  ...projectBase,
+  id: 'project.select-source-file',
+  description: 'Confirm the proposed source file is present in a discovered inventory',
+  inputSchema: {
+   type: 'object', additionalProperties: false, required: ['files', 'file'],
+   properties: { files: sourcePaths, file: sourcePath },
+  },
+  outputSchema: { type: 'object', additionalProperties: false, required: ['file'], properties: { file: sourcePath } },
+ }, ({ input: { files, file } }) => files.includes(file)
+  ? { status: 'success', data: { file } }
+  : { status: 'failed', diagnostics: [{
+   code: 'SOURCE_FILE_NOT_IN_INVENTORY', severity: 'error',
+   message: 'The selected source file is outside the discovered inventory.',
+  }] });
  const target={type:'string',minLength:1};
  const base={version:'1.0.0',package:'@accelerate/feature-flags-core',outputSchema:{type:'object'}};
  registry.register({...base,id:'feature-flags.list',description:'Inspect explicit JSON flag registry',mutatesProject:false,modes:['inspect','preview'],inputSchema:{type:'object',required:['target'],additionalProperties:false,properties:{target}}},request=>listFlags(root,request.input));

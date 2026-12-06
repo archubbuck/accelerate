@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'tools/operations/**'
+      - '.accelerator/**'
       - 'packages/tooling-*/**'
       - 'tools/registry/operation-*.test.mjs'
       - 'packages/feature-flags-core/**'
@@ -31,3 +32,4 @@ jobs:
         run: npm pack --dry-run --json --ignore-scripts
         working-directory: packages/feature-flags-core
       - run: node --test tools/registry/operation-*.test.mjs
+      - run: node tools/operations/cli.mjs workflow plan .accelerator/workflows/workbranch-component.yaml --root apps/project-tree

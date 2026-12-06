@@ -13,6 +13,10 @@ async function main(){
   const matches=(await createBuiltinRegistry(root)).list().filter(m=>m.id===args[0]);
   return {status:matches.length?'success':'unsupported',data:matches};
  }
+ if(command==='workflow'&&args.length===2&&args[0]==='plan'){
+  const {planWorkflow}=await import('./workflow-plan.mjs');
+  return planWorkflow(args[1],await createBuiltinRegistry(root));
+ }
  if(command==='execute'&&args.length===1){
   const request=JSON.parse(await readFile(args[0],'utf8'));
   return executeBuiltin(root,request);
@@ -26,7 +30,7 @@ async function main(){
   if(expected.status!=='success'||JSON.stringify(expected.changes)!==JSON.stringify(plan.changes))return {status:'conflict',diagnostics:[{code:'PLAN_MISMATCH'}]};
   return applyReplacements(root,expected.changes,{apply:true});
  }
- throw new Error('USAGE: list | describe ID | execute REQUEST.json | apply-plan PLAN.json --apply [--root PATH]');
+ throw new Error('USAGE: list | describe ID | execute REQUEST.json | workflow plan WORKFLOW.yaml | apply-plan PLAN.json --apply [--root PATH]');
 }
 try{
  const result=await main();

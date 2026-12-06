@@ -1,0 +1,23 @@
+schemaVersion: '1.0'
+id: workbranch-component
+version: '1.0.0'
+steps:
+  - id: inspect-project
+    operation: project.inspect
+    operationVersion: '1.0.0'
+    mode: inspect
+  - id: discover-source
+    operation: project.source-files
+    operationVersion: '1.0.0'
+    mode: inspect
+    input:
+      roots: [src]
+  - id: confirm-component
+    operation: project.select-source-file
+    operationVersion: '1.0.0'
+    mode: inspect
+    dependsOn: [discover-source]
+    input:
+      file: src/work-item-types.component.ts
+    bindings:
+      files: { step: discover-source, output: files }
