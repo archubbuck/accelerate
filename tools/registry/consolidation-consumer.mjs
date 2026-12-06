@@ -236,6 +236,7 @@ for (const [name, entry] of Object.entries(catalog.entrypoints)) {
   assert.deepEqual(entry.imports, Object.keys(manifest.exports).map(path => name + path.slice(1)).sort());
   for (const specifier of entry.imports) {
     assert.equal(catalog.imports[specifier.replace("@acceleratorsdk/", "@accelerate/")], specifier);
+    readFileSync(new URL(import.meta.resolve(specifier)));
   }
 }
 const discovery = await discoverPackageOperations(process.cwd(), Object.keys(catalog.families));
@@ -252,9 +253,10 @@ for (const name of Object.keys(catalog.families)) {
     assert.equal(typeof (await import(new URL(operation.handler, manifestUrl).href))[operation.exportName], "function");
   }
 }
-for (const target of new Set(Object.values(catalog.imports))) {
+for (const [source, target] of Object.entries(catalog.imports)) {
+  const sourcePackage = source.split("/").slice(0, 2).join("/");
+  if (!Object.hasOwn(catalog.migrations, sourcePackage)) continue;
   if (target.endsWith(".json")) await import(target, { with: { type: "json" } });
-  else if (target.endsWith(".css")) readFileSync(new URL(import.meta.resolve(target)));
   else await import(target);
 }
 assert.equal(typeof createPostgresQuotaStore, "function");
