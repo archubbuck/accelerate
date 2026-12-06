@@ -6,7 +6,7 @@ Choose the package you need. For the HTTP family, run `npm install @accelerators
 
 | Package | Version | Capability |
 | --- | --- | --- |
-| [@acceleratorsdk/sdk](https://www.npmjs.com/package/@acceleratorsdk/sdk) | 0.2.3 | Find Accelerate packages, install examples and migration guides. |
+| [@acceleratorsdk/sdk](https://www.npmjs.com/package/@acceleratorsdk/sdk) | 0.2.2 | Find Accelerate packages, install examples and migration guides. |
 | [@acceleratorsdk/core](https://www.npmjs.com/package/@acceleratorsdk/core) | 0.2.0 | Time, decimal arithmetic, validation and shared errors. |
 | [@acceleratorsdk/identity](https://www.npmjs.com/package/@acceleratorsdk/identity) | 0.5.8 | Authentication, authorization, API keys and auditing. |
 | [@acceleratorsdk/http](https://www.npmjs.com/package/@acceleratorsdk/http) | 0.3.8 | HTTP clients, Node adapters, resilience, rate limiting and OpenAPI. |

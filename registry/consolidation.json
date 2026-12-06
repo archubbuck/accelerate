@@ -3,7 +3,7 @@
     "@acceleratorsdk/sdk": {
       "description": "Find Accelerate packages, install examples and migration guides.",
       "status": "stable",
-      "version": "0.2.3"
+      "version": "0.2.2"
     },
     "@acceleratorsdk/core": {
       "description": "Time, decimal arithmetic, validation and shared errors.",
