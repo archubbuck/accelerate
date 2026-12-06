@@ -2535,7 +2535,7 @@
       "path": "packages/design-mcp",
       "version": "0.1.0",
       "dependencies": [],
-      "description": "Authoring-time design contracts, prototype validation and single-file bundling over MCP.",
+      "description": "Design contracts, prototype validation and single-file bundling over MCP, with anonymous access to the hosted public catalog.",
       "publication": {
         "status": "unknown"
       },

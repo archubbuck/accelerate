@@ -2,6 +2,23 @@
 
 The design MCP is built from the Accelerate workspace. The [package README](../packages/design-mcp/README.md) covers the catalog, profile schema, tool contracts and local commands. The [authoring instructions and smoke test](../packages/design-mcp/config/authoring.md) can be used in either client.
 
+## Hosted public endpoint
+
+Connect to `https://acceleratorsdk.com/api/mcp` using Streamable HTTP. The public catalog accepts anonymous requests. In VS Code, add this entry to `.vscode/mcp.json` under `servers`. In Glean, select **Streaming HTTP** and **None** for authentication.
+
+```json
+{
+  "servers": {
+    "accelerateDesign": {
+      "type": "http",
+      "url": "https://acceleratorsdk.com/api/mcp"
+    }
+  }
+}
+```
+
+The public Vercel project uses the [hosted wrapper](../packages/design-mcp/hosting/vercel). Copy that directory and the package’s compiled `dist/` into a standalone staging directory, then deploy that directory to the existing MCP project. Set `ACCELERATE_MCP_HOSTS` to the hostnames accepted by the wrapper. Optional `ACCELERATE_MCP_CREDENTIALS_JSON` contains credential digests and exact private profile grants for keyed clients. Anonymous clients receive only the shipped public profiles. Existing self-hosted CLI deployments continue to require credentials.
+
 ## VS Code
 
 The setup below follows the native Copilot MCP configuration documented for VS Code 1.149.0, released December 2, 2026. The local protocol tests use MCP TypeScript client 2.4.0. Live VS Code verification was skipped for this release. [VS Code release notes](https://code.visualstudio.com/updates/v1_149) · [Configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)

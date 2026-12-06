@@ -70,6 +70,35 @@ afterAll(async () => {
 });
 
 describe("Accelerate MCP over stdio and Streamable HTTP", () => {
+  it("allows anonymous clients to discover only public profiles when enabled", async () => {
+    const openServer = createHttpServer({
+      catalog: new Catalog([privateProfile]), path: "/design", allowAnonymous: true,
+      credentials: [credential("private", privateToken, ["private-test@1.0.0"])],
+      allowedHosts: ["127.0.0.1"], allowedOrigins: [],
+    }).listen(0, "127.0.0.1");
+    await once(openServer, "listening");
+    const url = new URL("http://127.0.0.1:" + openServer.address().port + "/design");
+    const anonymous = client();
+    try {
+      await anonymous.connect(new StreamableHTTPClientTransport(url));
+      expect((await anonymous.listTools()).tools).toHaveLength(8);
+      const profiles = await call(anonymous, "list_profiles", { sdkVersion: pins.sdkVersion });
+      expect(JSON.stringify(profiles)).toContain("baseline");
+      expect(JSON.stringify(profiles)).not.toContain("private-test");
+      const invalid = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: "Bearer invalid", "Content-Type": "application/json" },
+        body: "{}",
+      });
+      expect(invalid.status).toBe(401);
+    } finally {
+      await anonymous.close();
+      openServer.close();
+      openServer.closeAllConnections();
+      await once(openServer, "close");
+    }
+  });
+
   it("initializes, advertises the same schemas, reads versioned resources and retrieves the portable prompt", async () => {
     const [localTools, httpTools] = await Promise.all([stdio.listTools(), remote.listTools()]);
     expect(localTools).toEqual(httpTools);

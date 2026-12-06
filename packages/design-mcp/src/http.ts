@@ -9,6 +9,7 @@ import { buildServer } from "./server.js";
 type HttpOptions = {
   catalog: Catalog;
   credentials: Credentials;
+  allowAnonymous?: boolean;
   path: string;
   allowedHosts: string[];
   allowedOrigins: string[];
@@ -41,7 +42,9 @@ export function createHttpServer(options: HttpOptions) {
     const origin = request.headers.origin;
     if (origin !== undefined && !options.allowedOrigins.includes(origin)) return response.writeHead(403).end();
     const principal = authenticate(request.headers.authorization, options.credentials);
-    if (!principal) return response.writeHead(401, { "WWW-Authenticate": 'Bearer realm="Accelerate MCP"' }).end();
+    if (!principal && (!options.allowAnonymous || request.headers.authorization !== undefined)) {
+      return response.writeHead(401, { "WWW-Authenticate": 'Bearer realm="Accelerate MCP"' }).end();
+    }
     if (request.method !== "POST") return response.writeHead(405, { Allow: "POST" }).end();
     if (active >= (options.concurrentRequests ?? 16)) return response.writeHead(503, { "Retry-After": "1" }).end();
     active++;
@@ -49,7 +52,7 @@ export function createHttpServer(options: HttpOptions) {
     response.setTimeout(20_000, () => response.destroy());
     const authenticated: IncomingMessage & { auth?: AuthInfo } = request;
     // The SDK uses the validated client ID only. The bearer credential stays at the HTTP boundary.
-    authenticated.auth = { token: "", clientId: principal.id, scopes: [] };
+    if (principal) authenticated.auth = { token: "", clientId: principal.id, scopes: [] };
     delete request.headers.authorization;
     void adapter(authenticated, response);
   });
