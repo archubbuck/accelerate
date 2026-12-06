@@ -267,12 +267,35 @@ function copyModule(catalog, manifest, legacy, operations) {
   }
 }
 
+function scaffoldCatalog(catalog) {
+  const families = new Map(Object.entries(catalog.entrypoints).map(([name, { version }]) => [
+    name,
+    {
+      id: packageId(name),
+      name,
+      version,
+      lifecycle: "implemented",
+      dependencies: Object.keys(readManifest(name).dependencies ?? {})
+        .filter(dependency => Object.hasOwn(catalog.families, dependency))
+        .map(packageId),
+    },
+  ]));
+  const aliases = Object.entries(catalog.migrations).map(([legacy, { family }]) => ({
+    ...families.get(family),
+    id: packageId(legacy),
+  }));
+  return { packages: [...families.values(), ...aliases] };
+}
+
 function buildFamily(catalog, name, dist) {
   const manifest = readManifest(name);
   const operations = [];
   for (const [legacy, target] of Object.entries(catalog.migrations)) {
     if (target.family === name)
       copyModule(catalog, manifest, legacy, operations);
+  }
+  if (name === "@acceleratorsdk/tooling") {
+    write(join(dist, "modules/create-accelerate/dist/catalog.json"), prettyJson(scaffoldCatalog(catalog)));
   }
   if (Object.keys(catalog.families[name].sourceExports ?? {}).length) {
     const familyDir = dirname(dist);

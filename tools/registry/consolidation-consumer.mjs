@@ -289,6 +289,14 @@ try {
   );
   run(process.execPath, ["--test", "admin-capability-consumer.mjs"]);
   run(process.execPath, ["node_modules/.bin/create-accelerate", "--help"]);
+  const cli = "node_modules/.bin/create-accelerate";
+  const scaffold = JSON.parse(execFileSync(process.execPath, [
+    cli, "scope-migration", "--packages", "config,config-react", "--dry-run",
+  ], { cwd: directory, encoding: "utf8" }));
+  const scaffoldDependencies = JSON.parse(scaffold.files["package.json"]).dependencies;
+  assert.ok(scaffoldDependencies["@acceleratorsdk/config"]);
+  assert.ok(scaffoldDependencies["@acceleratorsdk/react"]);
+  assert.ok(Object.keys(scaffoldDependencies).every(name => !name.startsWith("@accelerate/")));
   writeFileSync(
     join(directory, "types.mts"),
     `

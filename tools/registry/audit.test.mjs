@@ -43,7 +43,7 @@ test('audit checks internal dependency ranges using npm version semantics', () =
     const workspace = ['core', 'adapter'].map(id => {
       const dir = join(root, 'packages', id);
       mkdirSync(join(dir, 'dist'), { recursive: true });
-      const pkg = { name: '@accelerate/' + id, version: '1.0.0', publishConfig: { access: 'public' },
+      const pkg = { name: (id === 'core' ? '@acceleratorsdk/' : '@accelerate/') + id, version: '1.0.0', publishConfig: { access: 'public' },
         main: './dist/index.js', types: './dist/index.d.ts',
         ...(id === 'adapter' ? { dependencies: { '@acceleratorsdk/core': '0.9.0' } } : {}) };
       writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
@@ -86,7 +86,7 @@ test('audit accepts workspace protocols and tsc-built Angular adapters', () => {
     const workspace = ['core', 'sample-angular'].map(id => {
       const dir = join(root, 'packages', id);
       mkdirSync(join(dir, 'dist'), { recursive: true });
-      const pkg = { name: '@accelerate/' + id, version: '1.0.0', publishConfig: { access: 'public' },
+      const pkg = { name: (id === 'core' ? '@acceleratorsdk/' : '@accelerate/') + id, version: '1.0.0', publishConfig: { access: 'public' },
         main: './dist/index.js', types: './dist/index.d.ts',
         ...(id === 'sample-angular' ? { dependencies: { '@acceleratorsdk/core': 'workspace:*' } } : {}) };
       writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
