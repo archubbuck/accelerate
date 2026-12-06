@@ -16,6 +16,7 @@ const observations = new Map([
   ['project.inspect', root => inspectProject(root)],
   ['project.source-files', (root, input) => discoverSourceFiles(root, input)],
   ['project.select-source-file', () => null],
+  ['project.check', root => inspectProject(root)],
 ]);
 const successful = status => status === 'success' || status === 'no-op';
 const metaFile = 'run.json';
@@ -85,10 +86,11 @@ function boundInput(step, completed) {
   return Object.fromEntries(input);
 }
 
-async function performStep({ step, previous, completed, plan, run, root, directory, registry }) {
+async function performStep({ step, previous, completed, plan, run, root, directory, registry, extensions }) {
   const input = boundInput(step, completed);
   const manifest = registry.resolve(step.operation, step.operationVersion).manifest;
-  const observe = observations.get(step.operation);
+  const extension = extensions.get(step.operation);
+  const observe = observations.get(step.operation) ?? (() => extension);
   const snapshot = async () => ({
     revision: await sourceRevision(root),
     watch: await watchFiles(root, plan.watch),
@@ -100,14 +102,15 @@ async function performStep({ step, previous, completed, plan, run, root, directo
     workflow: plan.workflowSha256, mode: step.mode, manifest, input, observed: before,
     dependencies,
   });
-  if (previous && successful(previous.status) && previous.inputSha256 === inputSha256) {
+  if (!extension && step.operation !== 'project.check' && previous
+      && successful(previous.status) && previous.inputSha256 === inputSha256) {
     return { entry: previous, reused: true };
   }
 
   const startedAt = new Date().toISOString();
   const result = await executeOperation(registry, {
     schemaVersion: '1.0', operation: step.operation, operationVersion: step.operationVersion,
-    options: { mode: step.mode }, input,
+    options: { mode: step.mode }, input, context: { projectRoot: root },
   }, { validateSchema });
   const changed = digest(before) !== digest(await snapshot());
   const status = changed ? 'conflict' : result.status;
@@ -117,6 +120,7 @@ async function performStep({ step, previous, completed, plan, run, root, directo
     operation: step.operation, operationVersion: step.operationVersion,
     startedAt, finishedAt: new Date().toISOString(), revision: before.revision,
     status, dependencies, inputSha256, outputSha256: digest(output), output,
+    ...(extension ? { extension } : {}),
     diagnosticCodes: changed ? ['WORKFLOW_INPUT_CHANGED_DURING_STEP'] : result.diagnostics.map(issue => issue.code),
   };
   const entry = { ...record, recordSha256: digest(record) };
@@ -124,7 +128,7 @@ async function performStep({ step, previous, completed, plan, run, root, directo
   return { entry, reused: false };
 }
 
-async function executeGraph(root, directory, run, plan, registry) {
+async function executeGraph(root, directory, run, plan, registry, extensions) {
   const previous = new Map((await readAttempts(directory, run)).map(attempt => [attempt.step, attempt]));
   const pending = new Map(plan.steps.map(step => [step.id, step]));
   const completed = new Map();
@@ -136,7 +140,7 @@ async function executeGraph(root, directory, run, plan, registry) {
       const batch = ready.slice(offset, offset + concurrency);
       // Wait for every writer in the batch before releasing the run lock on error.
       const results = await Promise.allSettled(batch.map(step => performStep({
-        step, previous: previous.get(step.id), completed, plan, run, root, directory, registry,
+        step, previous: previous.get(step.id), completed, plan, run, root, directory, registry, extensions,
       })));
       const failure = results.find(result => result.status === 'rejected');
       if (failure) throw failure.reason;
@@ -151,7 +155,7 @@ async function executeGraph(root, directory, run, plan, registry) {
   return { status: data.state === 'complete' ? 'success' : 'failed', data: { ...data, reused } };
 }
 
-export async function workflowRun({ command, root, registry, file, runId, step }) {
+export async function workflowRun({ command, root, registry, file, runId, step, allowChecks = false, extensions = new Map() }) {
   try {
     root = await realpath(root);
     if (command === 'inspect' || command === 'evidence') {
@@ -170,7 +174,11 @@ export async function workflowRun({ command, root, registry, file, runId, step }
     if (planned.status !== 'success') return planned;
     const plan = planned.data;
     for (const step of plan.steps) {
-      if (step.operationVersion !== '1.0.0' || !observations.has(step.operation)) {
+      if (step.operation === 'project.check' && !allowChecks) {
+        throw new EvidenceError('CHECKS_NOT_AUTHORIZED', 'Use --allow-checks to run the selected project’s npm scripts.');
+      }
+      const builtin = step.operationVersion === '1.0.0' && observations.has(step.operation);
+      if (!builtin && extensions.get(step.operation)?.version !== step.operationVersion) {
         throw new EvidenceError('OPERATION_NOT_RUNNABLE', `${step.operation}@${step.operationVersion} is available for planning only.`);
       }
     }
@@ -193,7 +201,7 @@ export async function workflowRun({ command, root, registry, file, runId, step }
 
     const lock = await lockRun(directory);
     try {
-      return await executeGraph(root, directory, run, plan, registry);
+      return await executeGraph(root, directory, run, plan, registry, extensions);
     } finally {
       await lock.release();
     }

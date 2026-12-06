@@ -13,26 +13,6 @@ async function main(){
   const matches=(await createBuiltinRegistry(root)).list().filter(m=>m.id===args[0]);
   return {status:matches.length?'success':'unsupported',data:matches};
  }
- if(command==='workflow'&&args.length===2&&args[0]==='plan'){
-  const {planWorkflow}=await import('./workflow-plan.mjs');
-  return planWorkflow(args[1],await createBuiltinRegistry(root));
- }
- if(command==='workflow'){
-  const [action,first,second]=args;
-  const valid=(action==='run'&&[2,3].includes(args.length))
-    ||(action==='resume'&&args.length===3)
-    ||(action==='inspect'&&args.length===2)
-    ||(action==='evidence'&&[2,3].includes(args.length));
-  if(valid){
-   const {workflowRun}=await import('./workflow-run.mjs');
-   const execution=action==='run'||action==='resume';
-   return workflowRun({
-    command:action,root,registry:execution?await createBuiltinRegistry(root):undefined,
-    file:action==='run'?first:second,runId:action==='run'?second:first,
-    step:action==='evidence'?second:undefined,
-   });
-  }
- }
  if(command==='execute'&&args.length===1){
   const request=JSON.parse(await readFile(args[0],'utf8'));
   return executeBuiltin(root,request);
@@ -49,9 +29,14 @@ async function main(){
  throw new Error('USAGE: list | describe ID | execute REQUEST.json | workflow plan|run|resume|inspect|evidence | apply-plan PLAN.json --apply [--root PATH]');
 }
 try{
+ if(args[0]==='workflow'){
+  const {workflowCommand,printWorkflowResult}=await import('./workflow-command.mjs');
+  process.exitCode=printWorkflowResult(await workflowCommand(args.slice(1),{createRegistry:createBuiltinRegistry,defaultJson:true}));
+ }else{
  const result=await main();
  console.log(JSON.stringify(result,null,2));
  process.exitCode=['success','no-op'].includes(result.status)?0:1;
+ }
 }catch{
  console.log(JSON.stringify({status:'failed',diagnostics:[{code:'CLI_FAILED',message:'Invalid arguments, unreadable input or execution failure. See operation documentation.'}]}));
  process.exitCode=1;

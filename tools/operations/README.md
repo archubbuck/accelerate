@@ -19,6 +19,8 @@ Run `pnpm registry:test` for operation tests. Current limitations: repository-lo
 
 ## Development workflow plans
 
+For the installed CLI, publishing smoke tests, and extension approval, see the [AI-assisted development workflow guide](../../docs/ai-development-workflows.md).
+
 Start with the [brief template](../../.accelerator/briefs/template.md). The first pilot plans discovery for [one Workbranch component](../../.accelerator/briefs/workbranch-component.md).
 
 ```sh
@@ -45,8 +47,8 @@ node tools/operations/cli.mjs workflow evidence "$run_id" confirm-component --ro
 node tools/operations/cli.mjs workflow resume "$run_id" "$workflow" --root "$root"
 ```
 
-The runner executes the first-party project inspection, source discovery, and source selection operations. It passes typed outputs to downstream steps, runs up to four ready steps in parallel, and stops dependent work when a step fails. Use `watch` for additional project-relative UTF-8 files whose content should invalidate saved evidence. The pilot watches the Angular component, its template, and the dependency lockfile. Resume reruns affected steps when watched inputs, the source revision, operation observations, or upstream evidence change. A changed YAML digest requires a new run.
+The runner executes project inspection, source discovery, source selection, and explicitly authorized [project checks](../../.accelerator/workflows/workbranch-verify.yaml). It passes typed outputs to downstream steps, runs up to four ready steps in parallel, and stops dependent work when a step fails. Use `watch` for additional project-relative UTF-8 files whose content should invalidate saved evidence. The pilot watches the Angular component, its template, and the dependency lockfile. Resume reruns affected steps when watched inputs, the source revision, operation observations, or upstream evidence change. A changed YAML digest requires a new run.
 
 Evidence is stored under the target project's ignored `.accelerator/runs/` directory. Each completed attempt records its operation and workflow provenance, status, diagnostics codes, input and output digests, and validated output. The run saves operation data and omits raw command logs and literal inputs. The CLI reports a busy run while its writer is active and recovers a stale same-host lock on resume. Retain the run directory and worktree when handing off to another session. Remove old run directories when their evidence is no longer needed.
 
-The Workbranch discovery workflow stops at a confirmed source scope. The brief records the separate component edit and app verification, including the keyboard and narrow viewport checks.
+The Workbranch discovery workflow confirms the source scope and the verification workflow runs the app checks. The brief records the component edit and the keyboard and narrow viewport checks.

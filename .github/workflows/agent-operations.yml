@@ -5,6 +5,12 @@ on:
       - 'tools/operations/**'
       - '.accelerator/**'
       - 'packages/tooling-*/**'
+      - 'packages/tooling/**'
+      - 'packages/create-accelerate/**'
+      - 'docs/examples/workflow-extension/**'
+      - 'tools/registry/workflow-consumer.mjs'
+      - 'tools/registry/consolidation*.mjs'
+      - 'registry/consolidation.json'
       - 'tools/registry/operation-*.test.mjs'
       - 'packages/feature-flags-core/**'
       - 'package.json'
@@ -33,3 +39,6 @@ jobs:
         working-directory: packages/feature-flags-core
       - run: node --test tools/registry/operation-*.test.mjs
       - run: node tools/operations/cli.mjs workflow plan .accelerator/workflows/workbranch-component.yaml --root apps/project-tree
+      - run: pnpm --filter @accelerate/create-accelerate run build
+      - run: pnpm --filter @acceleratorsdk/tooling run build
+      - run: node tools/registry/workflow-consumer.mjs

@@ -1,10 +1,10 @@
 # Accelerate Tooling
 
-Scaffolding, agent operations, AST tools and developer presets.
+Scaffolding, AI development workflows, agent operations and developer presets.
 
 Install with `npm install @acceleratorsdk/tooling`. See the [Accelerate SDK catalog](https://www.npmjs.com/package/@acceleratorsdk/sdk) for the other packages.
 
-Run `npx --package @acceleratorsdk/tooling create-accelerate --help` to use the existing scaffolding CLI. The CLI still accepts existing catalog IDs.
+Run `npx --package @acceleratorsdk/tooling create-accelerate --help` to use the existing scaffolding CLI. Use `accelerator-workflow --help` for local AI-assisted development workflows. See the [workflow guide](https://github.com/archubbuck/accelerate/blob/main/docs/ai-development-workflows.md).
 
 ## Import migration
 

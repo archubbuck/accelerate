@@ -103,6 +103,10 @@ pnpm test
 
 The root scripts run across the pnpm workspace. Applications under `apps/` are independent npm consumers and are intentionally not part of the workspace.
 
+## AI-assisted development
+
+Use the [development workflow guide](docs/ai-development-workflows.md) to start with a scoped brief, run versioned operations, and resume from saved evidence.
+
 ## Design-system authoring
 
 Use the [Accelerate Design MCP](docs/design-mcp.md) to retrieve component contracts and tokens, validate standalone HTML, and export offline prototypes from VS Code or Glean.

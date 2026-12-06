@@ -93,7 +93,7 @@ export function familyManifest(name, description, catalog, readManifest) {
     if (!catalog.families[name].sourceCompiler) manifest.scripts.test = "vitest run src";
   }
   const sourcePeers = catalog.families[name].sourcePeers ?? {};
-  const dependencies = {},
+  const dependencies = { ...catalog.families[name].dependencies },
     devDependencies = { ...sourcePeers, ...catalog.families[name].sourceDevDependencies },
     peerDependencies = { ...sourcePeers };
   function addRange(set, dependency, range) {
@@ -149,6 +149,7 @@ export function familyManifest(name, description, catalog, readManifest) {
         operations: "./dist/operations/package-manifest.json",
       };
   }
+  if (catalog.families[name].bin) Object.assign(manifest.bin ??= {}, catalog.families[name].bin);
   if (id === "sdk") manifest.exports["./catalog.json"] = "./dist/catalog.json";
   if (Object.keys(dependencies).length) manifest.dependencies = dependencies;
   if (Object.keys(devDependencies).length)

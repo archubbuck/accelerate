@@ -13,49 +13,12 @@ import {planRetirement} from '../../packages/feature-flags-core/operations/retir
 import {planIntegration,planCreation} from '../../packages/feature-flags-core/operations/integrate.mjs';
 import {generateFlagTests} from '../../packages/feature-flags-core/operations/generate-tests.mjs';
 import {planFlagMigration} from '../../packages/feature-flags-core/operations/migrate.mjs';
-import {inspectProject,inspectWorkspace,classifyPackage,inspectSourceLayout,inspectInstalledCapabilities,inspectConfigInheritance,discoverSourceFiles} from './project.mjs';
+import {registerProjectOperations} from './workflow-operations.mjs';
 export async function createBuiltinRegistry(root){
  const registry=new OperationRegistry();
  const manifest=JSON.parse(await readFile(new URL('../../packages/feature-flags-core/operations/manifest.json',import.meta.url),'utf8'));
  registry.register({...manifest,modes:[...manifest.modes,'apply']},request=>planFlagRegistration(root,request.input));
- registry.register({id:'project.inspect',version:'1.0.0',package:'@accelerate/tooling-project',description:'Inspect root project metadata',mutatesProject:false,modes:['inspect','preview'],inputSchema:{type:'object',additionalProperties:false},outputSchema:{type:'object'}},async()=>({status:'success',data:await inspectProject(root)}));
- const projectBase={version:'1.0.0',package:'@accelerate/tooling-project',mutatesProject:false,modes:['inspect','preview'],outputSchema:{type:'object'}};
- for(const [id,description,handler] of [
-  ['workspace','Inspect supported workspace membership',inspectWorkspace],
-  ['classify','Classify project package roles',classifyPackage],
-  ['source-layout','Inspect conventional source layout',inspectSourceLayout],
-  ['capabilities','Inspect installed operation declarations',inspectInstalledCapabilities]
- ]){
-  registry.register({...projectBase,id:'project.'+id,description,inputSchema:{type:'object',additionalProperties:false}},async()=>({status:'success',data:await handler(root)}));
- }
- registry.register({...projectBase,id:'project.config-inheritance',description:'Inspect bounded local JSON config inheritance',inputSchema:{type:'object',additionalProperties:false,properties:{configPath:{type:'string',minLength:1}}}},async request=>{const data=await inspectConfigInheritance(root,request.input.configPath);return {status:data.inheritanceResolved?'success':'partial',data};});
- const sourcePath = { type: 'string', minLength: 1 };
- const sourcePaths = { type: 'array', items: sourcePath };
- registry.register({
-  ...projectBase,
-  id: 'project.source-files',
-  description: 'Discover candidate source files in explicit roots',
-  inputSchema: { type: 'object', additionalProperties: false, properties: { roots: sourcePaths } },
-  outputSchema: { type: 'object', required: ['files'], properties: { files: sourcePaths } },
- }, async request => {
-  const data = await discoverSourceFiles(root, request.input);
-  return { status: data.complete ? 'success' : 'partial', data };
- });
- registry.register({
-  ...projectBase,
-  id: 'project.select-source-file',
-  description: 'Confirm the proposed source file is present in a discovered inventory',
-  inputSchema: {
-   type: 'object', additionalProperties: false, required: ['files', 'file'],
-   properties: { files: sourcePaths, file: sourcePath },
-  },
-  outputSchema: { type: 'object', additionalProperties: false, required: ['file'], properties: { file: sourcePath } },
- }, ({ input: { files, file } }) => files.includes(file)
-  ? { status: 'success', data: { file } }
-  : { status: 'failed', diagnostics: [{
-   code: 'SOURCE_FILE_NOT_IN_INVENTORY', severity: 'error',
-   message: 'The selected source file is outside the discovered inventory.',
-  }] });
+ registerProjectOperations(registry,root);
  const target={type:'string',minLength:1};
  const base={version:'1.0.0',package:'@accelerate/feature-flags-core',outputSchema:{type:'object'}};
  registry.register({...base,id:'feature-flags.list',description:'Inspect explicit JSON flag registry',mutatesProject:false,modes:['inspect','preview'],inputSchema:{type:'object',required:['target'],additionalProperties:false,properties:{target}}},request=>listFlags(root,request.input));
@@ -80,5 +43,6 @@ export async function createBuiltinRegistry(root){
  return registry;
 }
 export async function executeBuiltin(root,request){
+ if(request?.operation==='project.check')return {status:'blocked',diagnostics:[{code:'CHECKS_NOT_AUTHORIZED'}]};
  return executeOperation(await createBuiltinRegistry(root),request,{validateSchema,applyChanges:changes=>applyMixedPlan(root,changes,{apply:true})});
 }

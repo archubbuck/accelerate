@@ -6,7 +6,7 @@ import { isScalar, parseDocument, visit } from 'yaml';
 import { normalizeRequest } from './contracts.mjs';
 import { validateSchema } from './schema.mjs';
 
-const namePattern = /^[a-z][a-z0-9-]*$/;
+const namePattern = /^[a-z][a-z0-9-]{0,63}$/;
 const versionPattern = /^\d+\.\d+\.\d+$/;
 const maxWorkflowBytes = 256 * 1024;
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);

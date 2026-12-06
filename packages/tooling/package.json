@@ -1,7 +1,7 @@
 {
   "name": "@acceleratorsdk/tooling",
-  "version": "0.1.0",
-  "description": "Accelerate — Scaffolding, agent operations, AST tools and developer presets.",
+  "version": "0.2.0",
+  "description": "Accelerate — Scaffolding, AI development workflows, agent operations and developer presets.",
   "keywords": [
     "accelerate",
     "typescript",
@@ -67,9 +67,11 @@
     "tag": "latest"
   },
   "bin": {
-    "create-accelerate": "./dist/modules/create-accelerate/dist/cli.mjs"
+    "create-accelerate": "./dist/modules/create-accelerate/dist/cli.mjs",
+    "accelerator-workflow": "./dist/workflow-cli.mjs"
   },
   "dependencies": {
+    "yaml": "^2.8.2",
     "typescript": "~5.8.3"
   },
   "devDependencies": {
