@@ -3,19 +3,19 @@
 Accelerate implements the 66 entries in the [shadcn/ui Components index](https://ui.shadcn.com/docs/components) with its own theme, public APIs, and shared interaction code. Install Accelerate and the framework adapter you use. Components use native HTML where possible and support the same markup and interaction contracts across React and Angular.
 
 ```sh
-npm install @accelerate/ui @accelerate/react
+npm install @acceleratorsdk/ui @acceleratorsdk/react
 # For Angular
-npm install @accelerate/ui @accelerate/angular
+npm install @acceleratorsdk/ui @acceleratorsdk/angular
 ```
 
-Import `@accelerate/ui/theme.css` once, and wrap the UI with `class="acc-theme"` (React `className`). Set `data-theme="dark"` for the dark theme. Import `@accelerate/ui/data-table.css` when using the managed table. This guide covers the public Components index. The separate AI Elements collection has its own catalog.
+Import `@acceleratorsdk/ui/theme.css` once, and wrap the UI with `class="acc-theme"` (React `className`). Set `data-theme="dark"` for the dark theme. Import `@acceleratorsdk/ui/data-table.css` when using the managed table. This guide covers the public Components index. The separate AI Elements collection has its own catalog.
 
 ## React
 
-Import from `@accelerate/react/components`. Catalog components accept the props of their native elements, pass through ARIA and data attributes, and forward their DOM refs.
+Import from `@acceleratorsdk/react/components`. Catalog components accept the props of their native elements, pass through ARIA and data attributes, and forward their DOM refs.
 
 ```tsx
-import { Tab, TabList, TabPanel, Tabs } from "@accelerate/react/components";
+import { Tab, TabList, TabPanel, Tabs } from "@acceleratorsdk/react/components";
 
 export function AccountTabs() {
   return (
@@ -33,7 +33,7 @@ export function AccountTabs() {
 
 ## Angular
 
-Import the relevant standalone directives from `@accelerate/angular/components`, add them to your component's `imports`, and apply them to their native elements. For example, import `AccTabs`, `AccTabList`, `AccTab`, and `AccTabPanel` for the following template.
+Import the relevant standalone directives from `@acceleratorsdk/angular/components`, add them to your component's `imports`, and apply them to their native elements. For example, import `AccTabs`, `AccTabList`, `AccTab`, and `AccTabPanel` for the following template.
 
 ```html
 <div accTabs>
@@ -46,7 +46,7 @@ Import the relevant standalone directives from `@accelerate/angular/components`,
 </div>
 ```
 
-The examples use fixed IDs for readability. Supply page-unique IDs for each instance. In plain HTML, use the tags, classes and default attributes exported as `componentParts` from `@accelerate/ui/components`. Call `attachComponentBehavior` for entries with a behavior after adding them to the DOM. Keep and call its cleanup function when removing an instance. React and Angular handle this lifecycle automatically.
+The examples use fixed IDs for readability. Supply page-unique IDs for each instance. In plain HTML, use the tags, classes and default attributes exported as `componentParts` from `@acceleratorsdk/ui/components`. Call `attachComponentBehavior` for entries with a behavior after adding them to the DOM. Keep and call its cleanup function when removing an instance. React and Angular handle this lifecycle automatically.
 
 ## Component mapping
 

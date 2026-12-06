@@ -4,13 +4,13 @@ import { familyManifest } from "./consolidation-manifests.mjs";
 
 test("the Angular family preserves the supported floor and accepts Angular 21 and 22", () => {
   const catalog = {
-    families: { "@accelerate/angular": {} },
+    families: { "@acceleratorsdk/angular": {} },
     migrations: {
-      "@accelerate/authorization-angular": { family: "@accelerate/angular", entry: "./authorization" },
-      "@accelerate/logging-angular": { family: "@accelerate/angular", entry: "./logging" },
+      "@accelerate/authorization-angular": { family: "@acceleratorsdk/angular", entry: "./authorization" },
+      "@accelerate/logging-angular": { family: "@acceleratorsdk/angular", entry: "./logging" },
     },
   };
-  const manifest = familyManifest("@accelerate/angular", "Angular bindings.", catalog, () => ({
+  const manifest = familyManifest("@acceleratorsdk/angular", "Angular bindings.", catalog, () => ({
     version: "0.1.0",
     peerDependencies: { "@angular/core": ">=19 <21", "@angular/common": ">=19 <21" },
   }));

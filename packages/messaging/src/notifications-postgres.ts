@@ -1,5 +1,5 @@
-import type { Database } from "@accelerate/data/core";
-import { createPostgresJobQueue } from "@accelerate/messaging/jobs/postgres";
+import type { Database } from "@acceleratorsdk/data/core";
+import { createPostgresJobQueue } from "@acceleratorsdk/messaging/jobs/postgres";
 import { validateNotification, type DeliveryRecord, type DeliveryStatus, type NotificationDelivery, type NotificationStore } from "./notifications.js";
 
 export const notificationJobName = "accelerate.notification.delivery";

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, Directive, computed, inject, input } from "@angular/core";
-import { componentCatalog, formFieldAccessibility, type ButtonSize, type ButtonType, type ButtonVariant } from "@accelerate/ui/components";
+import { componentCatalog, formFieldAccessibility, type ButtonSize, type ButtonType, type ButtonVariant } from "@acceleratorsdk/ui/components";
 
 @Directive({
   selector: "button[accButton]",

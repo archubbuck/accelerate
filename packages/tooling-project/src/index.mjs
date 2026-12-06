@@ -5,6 +5,7 @@ async function readManifest(base){
  if(!stat.isFile()||stat.size>1024*1024)throw new Error('INVALID_MANIFEST');
  return JSON.parse(await readFile(file,'utf8'));
 }
+const sdkPackage = /^@(?:accelerate|acceleratorsdk)\/[a-z0-9-]+$/;
 const markers=['pnpm-lock.yaml','package-lock.json','yarn.lock','bun.lock','pnpm-workspace.yaml','nx.json','angular.json','tsconfig.json','next.config.js','next.config.mjs','next.config.ts'];
 export async function inspectProject(root){
  const base=await realpath(root);
@@ -21,7 +22,7 @@ export async function inspectProject(root){
  const declared=new Set(dependencies.map(d=>d.name));
  const frameworks=[['angular','@angular/core'],['react','react'],['next','next'],['express','express'],['nestjs','@nestjs/core']].filter(([,pkg])=>declared.has(pkg)).map(([name])=>name);
  const installed=[];
- for(const name of [...declared].filter(n=>/^@accelerate\/[a-z0-9-]+$/.test(n)).sort()){
+ for(const name of [...declared].filter(n=>sdkPackage.test(n)).sort()){
    try{
      const file=path.join(base,'node_modules',name,'package.json');
      const stat=await lstat(file);
@@ -30,7 +31,7 @@ export async function inspectProject(root){
      if(pkg.name===name&&typeof pkg.version==='string') installed.push({name,version:pkg.version});
    }catch{/* absence is not evidence of noninstallation */}
  }
- return {name:typeof manifest.name==='string'?manifest.name:null,packageManager:typeof manifest.packageManager==='string'?manifest.packageManager:null,markers:markers.filter(n=>names.has(n)),frameworks,frameworkEvidence:'declared-dependencies',accelerateDependencies:dependencies.filter(d=>d.name.startsWith('@accelerate/')).sort((a,b)=>a.name.localeCompare(b.name,'en')||a.section.localeCompare(b.section,'en')),installed,limitations:['Root manifest only; workspace members and lockfile resolutions are not inspected','Installed versions are local package metadata, not verified runtime compatibility']};
+ return {name:typeof manifest.name==='string'?manifest.name:null,packageManager:typeof manifest.packageManager==='string'?manifest.packageManager:null,markers:markers.filter(n=>names.has(n)),frameworks,frameworkEvidence:'declared-dependencies',accelerateDependencies:dependencies.filter(d=>sdkPackage.test(d.name)).sort((a,b)=>a.name.localeCompare(b.name,'en')||a.section.localeCompare(b.section,'en')),installed,limitations:['Root manifest only; workspace members and lockfile resolutions are not inspected','Installed versions are local package metadata, not verified runtime compatibility']};
 }
 
 /** Discover candidate package boundaries without following symlinks or scanning dependencies. */

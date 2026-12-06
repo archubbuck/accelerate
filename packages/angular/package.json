@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/angular",
+  "name": "@acceleratorsdk/angular",
   "version": "0.2.0",
   "description": "Accelerate — Angular bindings and standalone styled components from the shared UI catalog.",
   "keywords": [
@@ -73,12 +73,12 @@
     "tag": "latest"
   },
   "dependencies": {
-    "@accelerate/identity": "0.5.8",
+    "@acceleratorsdk/identity": "0.5.8",
     "tslib": "^2.6.2",
-    "@accelerate/config": "0.1.0",
-    "@accelerate/ui": "0.4.0",
-    "@accelerate/http": "0.3.8",
-    "@accelerate/observability": "0.1.0"
+    "@acceleratorsdk/config": "0.1.0",
+    "@acceleratorsdk/ui": "0.4.0",
+    "@acceleratorsdk/http": "0.3.8",
+    "@acceleratorsdk/observability": "0.1.0"
   },
   "devDependencies": {
     "@angular/compiler-cli": "^19.2.0",

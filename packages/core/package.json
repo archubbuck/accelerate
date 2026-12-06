@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/core",
+  "name": "@acceleratorsdk/core",
   "version": "0.2.0",
   "description": "Accelerate — Time, decimal arithmetic, validation and shared errors.",
   "keywords": [

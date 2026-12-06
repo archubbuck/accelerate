@@ -1,6 +1,6 @@
 # Accelerate
 
-**Accelerate** is a TypeScript monorepo of reusable, independently published npm packages for application development. The `@accelerate` scope currently includes **authorization** and **structured logging** libraries, with framework-specific integrations for Angular, React, and Node.js.
+**Accelerate** is a TypeScript monorepo of reusable, independently published npm packages for application development. The public SDK uses the `@acceleratorsdk` scope, with framework-specific integrations for Angular, React, and Node.js.
 
 Packages are designed to be consumed independently. The repository also contains standalone demo applications that install **published npm artifacts**.
 
@@ -10,7 +10,7 @@ See the [Accelerate SDK catalog](packages/sdk/README.md) for the consolidated pa
 
 ### Application foundations
 
-The following packages are implemented in source and awaiting independent publication verification:
+These workspace modules provide the implementations behind the consolidated families. See the catalog for current npm install names and import paths.
 
 | Package | Purpose | Documentation |
 | --- | --- | --- |
@@ -25,6 +25,8 @@ The following packages are implemented in source and awaiting independent public
 
 ### Authorization
 
+The [identity, Angular and React packages](packages/sdk/README.md#import-migration) expose these implementations.
+
 Define permissions in code and manage roles, grants, and user assignments dynamically. Enforce authorization on the server; frontend integrations are for presentation.
 
 | Package | Purpose | Documentation |
@@ -35,6 +37,8 @@ Define permissions in code and manage roles, grants, and user assignments dynami
 | [`@accelerate/authorization-angular`](https://www.npmjs.com/package/@accelerate/authorization-angular) | Angular dependency injection, signals, and authorization directives | [README](packages/authorization-angular/README.md) |
 
 ### Logging
+
+The [observability, Angular and React packages](packages/sdk/README.md#import-migration) expose these implementations.
 
 Emit structured logs through a framework-neutral logger and optional platform adapters. Configure log levels, context, sensitive-field redaction, and transports without a global logger.
 
@@ -73,17 +77,17 @@ Every new workspace package must have a registry entry. The dedicated registry G
 Install only the libraries your application needs:
 
 ```sh
-npm install @accelerate/logging-core
+npm install @acceleratorsdk/observability
 ```
 
 ```ts
-import { createLogger } from "@accelerate/logging-core";
+import { createLogger } from "@acceleratorsdk/observability/logging";
 
 const logger = createLogger({ service: "my-service", level: "info" });
 logger.info("Application started", { component: "bootstrap" });
 ```
 
-For authorization examples and setup, start with [authorization-core](packages/authorization-core/README.md). For logging integrations, see the package-specific READMEs above.
+For authorization and logging imports, see the [identity](packages/identity/README.md) and [observability](packages/observability/README.md) migration tables.
 
 ## Repository development
 

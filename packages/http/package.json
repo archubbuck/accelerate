@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/http",
+  "name": "@acceleratorsdk/http",
   "version": "0.3.8",
   "description": "Accelerate — HTTP clients, Node adapters, resilience, rate limiting and OpenAPI.",
   "keywords": [
@@ -92,8 +92,8 @@
     "operations": "./dist/operations/package-manifest.json"
   },
   "dependencies": {
-    "@accelerate/core": "0.2.0",
-    "@accelerate/data": "0.8.0"
+    "@acceleratorsdk/core": "0.2.0",
+    "@acceleratorsdk/data": "0.8.0"
   },
   "devDependencies": {
     "@accelerate/contracts-openapi": "0.1.0",

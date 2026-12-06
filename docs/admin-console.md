@@ -1,6 +1,6 @@
 # Administration console
 
-Mount `<acc-admin-console>` on an Angular or React administration route to reuse the access management, audit history, and log search screens. Import `@accelerate/ui/theme.css` and `@accelerate/ui/admin-console.css` at the app root and apply `acc-theme` to a parent of the console. Register the element in the browser with `registerAdminConsole()` from `@accelerate/ui/admin-console`. The module can be imported by a server-rendered app.
+Mount `<acc-admin-console>` on an Angular or React administration route to reuse the access management, audit history, and log search screens. Import `@acceleratorsdk/ui/theme.css` and `@acceleratorsdk/ui/admin-console.css` at the app root and apply `acc-theme` to a parent of the console. Register the element in the browser with `registerAdminConsole()` from `@acceleratorsdk/ui/admin-console`. The module can be imported by a server-rendered app.
 
 The console uses a vertical sidebar for its available views. On narrow screens, the sidebar stacks above the active view. Its tables use the standard Accelerate table classes, with labeled rows on narrow screens. Each table has independent controls for filtering, grouping, multiple sort fields, row colors, and column visibility. Filters and table controls wrap on narrow screens.
 
@@ -26,7 +26,7 @@ import {
   registerAdminConsole,
   type AdminConsoleClient,
   type AdminConsoleElement,
-} from "@accelerate/ui/admin-console";
+} from "@acceleratorsdk/ui/admin-console";
 
 function AdminRoute({ client }: { client: AdminConsoleClient | null }) {
   const host = useRef<HTMLDivElement>(null);
@@ -47,10 +47,10 @@ The public Workbranch demo uses sample access and audit data and keeps logs from
 
 ## Standard data table
 
-Use `createDataTable` from `@accelerate/ui/data-table` for a table with Filter, Group, Sort, Color, and Columns in any browser app. Load `@accelerate/ui/theme.css` and `@accelerate/ui/data-table.css` and mount the table under an `acc-theme` ancestor. The Administration stylesheet already includes the table stylesheet.
+Use `createDataTable` from `@acceleratorsdk/ui/data-table` for a table with Filter, Group, Sort, Color, and Columns in any browser app. Load `@acceleratorsdk/ui/theme.css` and `@acceleratorsdk/ui/data-table.css` and mount the table under an `acc-theme` ancestor. The Administration stylesheet already includes the table stylesheet.
 
 ```ts
-import { createDataTable } from "@accelerate/ui/data-table";
+import { createDataTable } from "@acceleratorsdk/ui/data-table";
 
 const renderTable = createDataTable({ hideCaption: true });
 host.replaceChildren(renderTable("Team members", ["Name", "Role"], [

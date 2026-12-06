@@ -9,7 +9,7 @@ test('audit verifies built entrypoints and internal dependency versions', () => 
   try {
     const dir = join(root, 'packages/core');
     mkdirSync(join(dir, 'dist'), { recursive: true });
-    const pkg = { name: '@accelerate/core', version: '1.0.0', publishConfig: { access: 'public' },
+    const pkg = { name: '@acceleratorsdk/core', version: '1.0.0', publishConfig: { access: 'public' },
       main: './dist/index.js', types: './dist/index.d.ts' };
     writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
     writeFileSync(join(dir, 'dist/index.js'), 'export {};');
@@ -45,7 +45,7 @@ test('audit checks internal dependency ranges using npm version semantics', () =
       mkdirSync(join(dir, 'dist'), { recursive: true });
       const pkg = { name: '@accelerate/' + id, version: '1.0.0', publishConfig: { access: 'public' },
         main: './dist/index.js', types: './dist/index.d.ts',
-        ...(id === 'adapter' ? { dependencies: { '@accelerate/core': '0.9.0' } } : {}) };
+        ...(id === 'adapter' ? { dependencies: { '@acceleratorsdk/core': '0.9.0' } } : {}) };
       writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
       writeFileSync(join(dir, 'dist/index.js'), 'export {};');
       writeFileSync(join(dir, 'dist/index.d.ts'), 'export {};');
@@ -54,9 +54,9 @@ test('audit checks internal dependency ranges using npm version semantics', () =
     assert.ok(auditWorkspace(root, workspace).some(x => x.includes('internal dependency range')));
     workspace[0].pkg.version = '0.1.2';
     writeFileSync(join(root, workspace[0].path, 'package.json'), JSON.stringify(workspace[0].pkg));
-    workspace[1].pkg.dependencies['@accelerate/core'] = '^0.1.1';
+    workspace[1].pkg.dependencies['@acceleratorsdk/core'] = '^0.1.1';
     assert.deepEqual(auditWorkspace(root, workspace), []);
-    workspace[1].pkg.dependencies['@accelerate/core'] = '^0.2.0';
+    workspace[1].pkg.dependencies['@acceleratorsdk/core'] = '^0.2.0';
     assert.ok(auditWorkspace(root, workspace).some(x => x.includes('internal dependency range')));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
@@ -88,7 +88,7 @@ test('audit accepts workspace protocols and tsc-built Angular adapters', () => {
       mkdirSync(join(dir, 'dist'), { recursive: true });
       const pkg = { name: '@accelerate/' + id, version: '1.0.0', publishConfig: { access: 'public' },
         main: './dist/index.js', types: './dist/index.d.ts',
-        ...(id === 'sample-angular' ? { dependencies: { '@accelerate/core': 'workspace:*' } } : {}) };
+        ...(id === 'sample-angular' ? { dependencies: { '@acceleratorsdk/core': 'workspace:*' } } : {}) };
       writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
       writeFileSync(join(dir, 'dist/index.js'), 'export {};');
       writeFileSync(join(dir, 'dist/index.d.ts'), 'export {};');

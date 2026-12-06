@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/config",
+  "name": "@acceleratorsdk/config",
   "version": "0.1.0",
   "description": "Accelerate — Configuration, secrets and feature flags.",
   "keywords": [

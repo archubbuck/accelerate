@@ -1,6 +1,6 @@
 # Time-series observations
 
-Use `@accelerate/data/time-series` for observation contracts, resampling, aggregation and rolling means. Apply `timeSeriesSchema` and use `createPostgresTimeSeriesStore` from `@accelerate/data/time-series/postgres` for persistence.
+Use `@acceleratorsdk/data/time-series` for observation contracts, resampling, aggregation and rolling means. Apply `timeSeriesSchema` and use `createPostgresTimeSeriesStore` from `@acceleratorsdk/data/time-series/postgres` for persistence.
 
 Observations are keyed by series and integer epoch millisecond. A null value marks a missing measurement. Metadata should be JSON-compatible. For ingestion, choose a duplicate policy of reject, ignore, or replace. You can also reject timestamps older than the series high-water mark. The adapter commits or rolls back each batch atomically.
 

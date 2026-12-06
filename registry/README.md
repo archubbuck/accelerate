@@ -45,7 +45,7 @@ Use npm CLI 11.15.0 or later and interactive npm authentication with package adm
 
 1. Bootstrap missing packages with the existing token workflow.
 2. Prepare unpublished release versions before trust provisioning; npm versions cannot be overwritten.
-3. Run `pnpm registry:trust:plan` to inspect current relationships. Optional package IDs restrict a run.
+3. Run `pnpm registry:trust:plan` to inspect current relationships. Optional package IDs restrict a run within the canonical scope.
 4. Run `pnpm registry:trust:configure --confirm` to create relationships only where npm explicitly returns an empty list. Existing relationships and unfamiliar response shapes require review; nothing is deleted or replaced. Results are JSON, and creation attempts are spaced apart. Interactive npm authentication may be required.
 5. Inspect `pnpm registry:trust:audit` output for repository archubbuck/accelerate, workflow publish.yml and publish permission. Run the OIDC release promptly after configuration.
 6. Run `pnpm registry:trust:verify` to retrieve release attestation metadata and inspect it alongside npm trusted publisher verification status. Presence of attestations alone does not prove the expected publisher was verified.
@@ -59,4 +59,4 @@ The trust commands intentionally report existing records for operator review ins
 
 CI installs the 14 canonical archives in a clean project. Routine release workflows publish only canonical packages to npm's `latest` tag. For a single legacy patch, use `node tools/registry/release.mjs publish-legacy @accelerate/<package>` in an authorized release environment.
 
-Bootstrap can deprecate legacy packages immediately after stable publication. It first verifies all 14 stable tags, then generates messages from the import map. Existing versions remain installable. Run `node tools/registry/deprecate-legacy.mjs` to review the messages.
+After bootstrapping the new scope, use the separate [npm deprecation procedure](../docs/publishing.md#deprecate-old-packages). It verifies all 14 replacement releases and uses the import map for migration messages.

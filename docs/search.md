@@ -1,6 +1,6 @@
 # Tenant-scoped search and retrieval
 
-Use `@accelerate/data/search` for the index contract, `@accelerate/data/search/memory` for tests, and `@accelerate/data/search/postgres` for PostgreSQL. Apply `searchSchema` through the application's migration runner.
+Use `@acceleratorsdk/data/search` for the index contract, `@acceleratorsdk/data/search/memory` for tests, and `@acceleratorsdk/data/search/postgres` for PostgreSQL. Apply `searchSchema` through the application's migration runner.
 
 Index passages with a tenant ID, title, normalized text, tags and an artifact version and passage range from document ingestion. Mark each passage tenant-readable or restricted to an explicit list of user or role IDs. Derive the search access context from authenticated tenant membership and current authorization claims. Only call index mutations from authorized indexing jobs.
 

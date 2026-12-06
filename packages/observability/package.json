@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/observability",
+  "name": "@acceleratorsdk/observability",
   "version": "0.1.0",
   "description": "Accelerate — Logging, metrics, tracing, diagnostics and health checks.",
   "keywords": [

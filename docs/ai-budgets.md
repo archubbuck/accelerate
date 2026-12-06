@@ -1,6 +1,6 @@
 # Persistent AI usage and budget enforcement
 
-Use `createBudgetedModelProvider` from `@accelerate/ai/usage/budgets` and `createPostgresUsageBudgetStore` from `@accelerate/ai/usage/postgres`. Apply `usageBudgetSchema` through your migration runner.
+Use `createBudgetedModelProvider` from `@acceleratorsdk/ai/usage/budgets` and `createPostgresUsageBudgetStore` from `@acceleratorsdk/ai/usage/postgres`. Apply `usageBudgetSchema` through your migration runner.
 
 Define a budget for each applicable scope and period. Periods use inclusive start and exclusive end timestamps. Amounts are integer microdollars. Supply a versioned price per one million input and output tokens. Persist or change versions through the application pricing configuration.
 
@@ -24,4 +24,4 @@ The store locks all applicable budget rows and commits the reservation and holds
 
 A failed invocation may still incur a charge. An invocation with no reported usage retains its hold for reconciliation. Call `listExpired` to identify abandoned or uncertain entries. Reconcile them with provider records before using `settle`. Idempotent settlement protects against repeated accounting. Build metrics and dashboards around `report`, which returns held, spent and available balances for the period.
 
-For schema-constrained requests, wrap each route with the budget guard and use `generateStructured` from `@accelerate/ai/structured`. Every corrective generation is a separate attempt and needs its own reservation ID.
+For schema-constrained requests, wrap each route with the budget guard and use `generateStructured` from `@acceleratorsdk/ai/structured`. Every corrective generation is a separate attempt and needs its own reservation ID.

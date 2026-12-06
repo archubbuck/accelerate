@@ -1,6 +1,6 @@
 "use client";
 
-import { renderChartPlot, type ChartPlotOptions } from "@accelerate/ui/components";
+import { renderChartPlot, type ChartPlotOptions } from "@acceleratorsdk/ui/components";
 import { useEffect, useRef } from "react";
 
 export function ChartPlot({ options }: { options: ChartPlotOptions }) {

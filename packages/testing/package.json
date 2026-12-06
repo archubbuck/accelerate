@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/testing",
+  "name": "@acceleratorsdk/testing",
   "version": "0.1.10",
   "description": "Accelerate — Fixtures, transport helpers, contract and architecture tests.",
   "keywords": [
@@ -61,7 +61,7 @@
     "tag": "latest"
   },
   "dependencies": {
-    "@accelerate/http": "0.3.8"
+    "@acceleratorsdk/http": "0.3.8"
   },
   "devDependencies": {
     "@accelerate/testing-architecture": "0.1.0",

@@ -94,7 +94,7 @@ function checkContrast(tokens: Record<string, string>) {
 }
 
 export const approvedAssets = {
-  [themeAsset]: { kind: "css", source: "@accelerate/ui/theme.css" },
+  [themeAsset]: { kind: "css", source: "@acceleratorsdk/ui/theme.css" },
   [disclosureAsset]: { kind: "script", source: "Accelerate standalone disclosure", sha256: digest(disclosureScript) },
 } as const;
 
@@ -184,7 +184,7 @@ export class Catalog {
     if (!pattern) throw new DesignError("UNSUPPORTED_COMPONENT", "Use list_components to discover supported IDs.");
     const { exportName, states, guidance, marker, tag } = pattern;
     const api = this.metadata.api[exportName];
-    const mapping = { package: "@accelerate/react/components", exportName, version: this.metadata.reactVersion };
+    const mapping = { package: "@acceleratorsdk/react/components", exportName, version: this.metadata.reactVersion };
     return { id, states: [...states], guidance, htmlPattern: { marker, tag }, production: mapping, api,
       sha256: digest(JSON.stringify({ pattern, api, mapping, theme: this.themeDigest })) };
   }

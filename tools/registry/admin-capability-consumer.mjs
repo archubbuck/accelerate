@@ -7,12 +7,12 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import "@angular/compiler";
 import { createEnvironmentInjector, runInInjectionContext } from "@angular/core";
-import { injectLogger, provideLogging } from "@accelerate/angular/logging";
-import { AuthorizationProvider, Can } from "@accelerate/react/authorization";
-import { LoggingProvider, useLogger } from "@accelerate/react/logging";
-import { createLogger, createMemoryTransport } from "@accelerate/observability/logging";
-import { createNodeLogger, runWithLogContext } from "@accelerate/observability/logging/node";
-import { createOtelTransport } from "@accelerate/observability/logging/otel";
+import { injectLogger, provideLogging } from "@acceleratorsdk/angular/logging";
+import { AuthorizationProvider, Can } from "@acceleratorsdk/react/authorization";
+import { LoggingProvider, useLogger } from "@acceleratorsdk/react/logging";
+import { createLogger, createMemoryTransport } from "@acceleratorsdk/observability/logging";
+import { createNodeLogger, runWithLogContext } from "@acceleratorsdk/observability/logging/node";
+import { createOtelTransport } from "@acceleratorsdk/observability/logging/otel";
 
 test("packed React bindings use the host logger and default to denied before permissions load", () => {
   const transport = createMemoryTransport();

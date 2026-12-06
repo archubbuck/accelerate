@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/react",
+  "name": "@acceleratorsdk/react",
   "version": "0.4.0",
   "description": "Accelerate — React bindings and standalone styled components from the shared UI catalog.",
   "keywords": [
@@ -74,11 +74,11 @@
     "tag": "latest"
   },
   "dependencies": {
-    "@accelerate/identity": "0.5.8",
-    "@accelerate/config": "0.1.0",
-    "@accelerate/ui": "0.4.0",
-    "@accelerate/http": "0.3.8",
-    "@accelerate/observability": "0.1.0"
+    "@acceleratorsdk/identity": "0.5.8",
+    "@acceleratorsdk/config": "0.1.0",
+    "@acceleratorsdk/ui": "0.4.0",
+    "@acceleratorsdk/http": "0.3.8",
+    "@acceleratorsdk/observability": "0.1.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",

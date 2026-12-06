@@ -2,12 +2,8 @@ name: Bootstrap npm packages (one-time token)
 on:
   workflow_dispatch:
     inputs:
-      deprecate_legacy:
-        description: 'Deprecate superseded packages after the stable releases are visible'
-        type: boolean
-        default: false
       confirm:
-        description: 'Type BOOTSTRAP to publish missing @accelerate packages with NPM_TOKEN'
+        description: 'Type BOOTSTRAP to publish missing @acceleratorsdk packages with NPM_TOKEN'
         required: true
         type: string
 concurrency:
@@ -39,7 +35,7 @@ jobs:
           node-version: '24'
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      - run: npm install --global npm@^11.5.1
+      - run: npm install --global npm@^11.15.0
       - run: pnpm install --no-frozen-lockfile
       - name: Validate package registry
         run: |
@@ -63,8 +59,3 @@ jobs:
         run: |
           test -n "$NODE_AUTH_TOKEN" || { echo "NPM_TOKEN missing"; exit 1; }
           node tools/registry/release.mjs publish
-      - name: Deprecate superseded packages
-        if: inputs.deprecate_legacy
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: node tools/registry/deprecate-legacy.mjs --apply

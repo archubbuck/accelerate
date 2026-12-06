@@ -46,13 +46,13 @@ try {
       ...packages,
     ]);
   install(
-    archives.get("@accelerate/sdk"),
-    ...Array.from(packageClosure("@accelerate/http"), (name) => archives.get(name)),
+    archives.get("@acceleratorsdk/sdk"),
+    ...Array.from(packageClosure("@acceleratorsdk/http"), (name) => archives.get(name)),
   );
   await build({
     absWorkingDir: directory,
     stdin: {
-      contents: 'export { createHttpClient } from "@accelerate/http/client";',
+      contents: 'export { createHttpClient } from "@acceleratorsdk/http/client";',
       resolveDir: directory,
     },
     bundle: true,
@@ -99,7 +99,7 @@ try {
   const uiBundle = await build({
     absWorkingDir: directory,
     stdin: {
-      contents: 'import "@accelerate/ui/theme.css"; import "@accelerate/ui/data-table.css"; export { createDataTable } from "@accelerate/ui/data-table"; export { AppShell, DataTable, DetailList, MetricCard, PageHeader } from "@accelerate/react/components";',
+      contents: 'import "@acceleratorsdk/ui/theme.css"; import "@acceleratorsdk/ui/data-table.css"; export { createDataTable } from "@acceleratorsdk/ui/data-table"; export { AppShell, DataTable, DetailList, MetricCard, PageHeader } from "@acceleratorsdk/react/components";',
       resolveDir: directory,
     },
     bundle: true,
@@ -122,27 +122,27 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   AppShell, Button, Calendar, Checkbox, DataTable, DetailList, Dialog, FormField, InlineNotice, MetricCard, PageHeader, SectionCard,
-} from "@accelerate/react/components";
-import { catalog } from "@accelerate/sdk";
+} from "@acceleratorsdk/react/components";
+import { catalog } from "@acceleratorsdk/sdk";
 import "@angular/compiler";
-import * as angularComponents from "@accelerate/angular/components";
-import * as reactComponents from "@accelerate/react/components";
-import { componentParts } from "@accelerate/ui/components";
-import { createHttpClient, HttpStatusError, composeMiddleware } from "@accelerate/http";
-import * as client from "@accelerate/http/client";
-import { createNodeHttpHandler } from "@accelerate/http/node";
-import { executeResilient } from "@accelerate/http/resilience";
-import { createRateLimiter } from "@accelerate/http/rate-limit";
-import { createMemoryQuotaStore } from "@accelerate/http/rate-limit/memory";
-import { createPostgresQuotaStore } from "@accelerate/http/rate-limit/postgres";
-import { createRedisQuotaStore } from "@accelerate/http/rate-limit/redis";
-import { OpenApiBuilder } from "@accelerate/http/openapi";
-import { createStreamingConnection } from "@accelerate/http/streaming";
-import { createMemoryStreamingPair } from "@accelerate/http/streaming/memory";
-import { createWebSocketStreamingTransport } from "@accelerate/http/streaming/websocket";
-import { createStateMachine, createMemoryStateMachineStore } from "@accelerate/core/state-machine";
-import { preview } from "./node_modules/@accelerate/http/dist/operations/rate-limit-core/preview.mjs";
-import { discoverPackageOperations, validatePackageOperations } from "@accelerate/tooling/registry";
+import * as angularComponents from "@acceleratorsdk/angular/components";
+import * as reactComponents from "@acceleratorsdk/react/components";
+import { componentParts } from "@acceleratorsdk/ui/components";
+import { createHttpClient, HttpStatusError, composeMiddleware } from "@acceleratorsdk/http";
+import * as client from "@acceleratorsdk/http/client";
+import { createNodeHttpHandler } from "@acceleratorsdk/http/node";
+import { executeResilient } from "@acceleratorsdk/http/resilience";
+import { createRateLimiter } from "@acceleratorsdk/http/rate-limit";
+import { createMemoryQuotaStore } from "@acceleratorsdk/http/rate-limit/memory";
+import { createPostgresQuotaStore } from "@acceleratorsdk/http/rate-limit/postgres";
+import { createRedisQuotaStore } from "@acceleratorsdk/http/rate-limit/redis";
+import { OpenApiBuilder } from "@acceleratorsdk/http/openapi";
+import { createStreamingConnection } from "@acceleratorsdk/http/streaming";
+import { createMemoryStreamingPair } from "@acceleratorsdk/http/streaming/memory";
+import { createWebSocketStreamingTransport } from "@acceleratorsdk/http/streaming/websocket";
+import { createStateMachine, createMemoryStateMachineStore } from "@acceleratorsdk/core/state-machine";
+import { preview } from "./node_modules/@acceleratorsdk/http/dist/operations/rate-limit-core/preview.mjs";
+import { discoverPackageOperations, validatePackageOperations } from "@acceleratorsdk/tooling/registry";
 import { readFileSync } from "node:fs";
 
 const sample = renderToStaticMarkup(h("div", { className: "acc-theme" },
@@ -234,6 +234,9 @@ for (const [name, entry] of Object.entries(catalog.entrypoints)) {
   const manifest = JSON.parse(readFileSync(new URL("./node_modules/" + name + "/package.json", import.meta.url), "utf8"));
   assert.equal(entry.version, manifest.version);
   assert.deepEqual(entry.imports, Object.keys(manifest.exports).map(path => name + path.slice(1)).sort());
+  for (const specifier of entry.imports) {
+    assert.equal(catalog.imports[specifier.replace("@acceleratorsdk/", "@accelerate/")], specifier);
+  }
 }
 const discovery = await discoverPackageOperations(process.cwd(), Object.keys(catalog.families));
 assert.deepEqual(discovery.diagnostics, []);
@@ -249,8 +252,9 @@ for (const name of Object.keys(catalog.families)) {
     assert.equal(typeof (await import(new URL(operation.handler, manifestUrl).href))[operation.exportName], "function");
   }
 }
-for (const target of Object.values(catalog.imports)) {
+for (const target of new Set(Object.values(catalog.imports))) {
   if (target.endsWith(".json")) await import(target, { with: { type: "json" } });
+  else if (target.endsWith(".css")) readFileSync(new URL(import.meta.resolve(target)));
   else await import(target);
 }
 assert.equal(typeof createPostgresQuotaStore, "function");
@@ -288,28 +292,28 @@ try {
   writeFileSync(
     join(directory, "types.mts"),
     `
-import { catalog } from "@accelerate/sdk";
-import { createHttpClient, type HttpTransport } from "@accelerate/http";
-import { executeResilient } from "@accelerate/http/resilience";
-import { createRateLimiter } from "@accelerate/http/rate-limit";
-import { createMemoryQuotaStore } from "@accelerate/http/rate-limit/memory";
+import { catalog } from "@acceleratorsdk/sdk";
+import { createHttpClient, type HttpTransport } from "@acceleratorsdk/http";
+import { executeResilient } from "@acceleratorsdk/http/resilience";
+import { createRateLimiter } from "@acceleratorsdk/http/rate-limit";
+import { createMemoryQuotaStore } from "@acceleratorsdk/http/rate-limit/memory";
 const client: HttpTransport = createHttpClient();
 const preview: Promise<number> = executeResilient(async () => 1);
 const limiter = createRateLimiter(createMemoryQuotaStore());
-import { createPostgresDatabase } from "@accelerate/data/postgres";
-import { createMemoryEventBus } from "@accelerate/messaging/events/memory";
-import { createLogger } from "@accelerate/observability/logging";
-import { definePermissions } from "@accelerate/identity/authorization";
-import { durationMs } from "@accelerate/core/time";
-import { defineConfig } from "@accelerate/config/config";
-import { createStore } from "@accelerate/ui/state";
-import * as react from "@accelerate/react/authorization";
-import { AppShell, type AppShellProps } from "@accelerate/react/components";
+import { createPostgresDatabase } from "@acceleratorsdk/data/postgres";
+import { createMemoryEventBus } from "@acceleratorsdk/messaging/events/memory";
+import { createLogger } from "@acceleratorsdk/observability/logging";
+import { definePermissions } from "@acceleratorsdk/identity/authorization";
+import { durationMs } from "@acceleratorsdk/core/time";
+import { defineConfig } from "@acceleratorsdk/config/config";
+import { createStore } from "@acceleratorsdk/ui/state";
+import * as react from "@acceleratorsdk/react/authorization";
+import { AppShell, type AppShellProps } from "@acceleratorsdk/react/components";
 const shellProps: AppShellProps = { brand: "AccessLab", links: [], children: null };
-import * as angular from "@accelerate/angular/authorization";
-import { renderPrompt } from "@accelerate/ai/prompts";
-import { assertDefined } from "@accelerate/testing/core";
-import { parseSource } from "@accelerate/tooling/ast";
+import * as angular from "@acceleratorsdk/angular/authorization";
+import { renderPrompt } from "@acceleratorsdk/ai/prompts";
+import { assertDefined } from "@acceleratorsdk/testing/core";
+import { parseSource } from "@acceleratorsdk/tooling/ast";
 void [catalog, client, preview, limiter, createPostgresDatabase, createMemoryEventBus,
   createLogger, definePermissions, durationMs, defineConfig, createStore,
   react, angular, renderPrompt, assertDefined, parseSource, AppShell, shellProps];

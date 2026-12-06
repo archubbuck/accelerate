@@ -1,6 +1,6 @@
 # Provider-neutral object storage
 
-Use `@accelerate/data/storage` for the contracts and `@accelerate/data/storage/memory` for bounded storage in tests. Use `@accelerate/data/storage/s3` in Node with the AWS SDK S3 client and presigner peers. Configure the S3 client and credentials outside the adapter.
+Use `@acceleratorsdk/data/storage` for the contracts and `@acceleratorsdk/data/storage/memory` for bounded storage in tests. Use `@acceleratorsdk/data/storage/s3` in Node with the AWS SDK S3 client and presigner peers. Configure the S3 client and credentials outside the adapter.
 
 ```ts
 const store = createS3ObjectStore({

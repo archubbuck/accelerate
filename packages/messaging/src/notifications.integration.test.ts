@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { expect, it } from "vitest";
-import { createPostgresDatabase } from "@accelerate/data/postgres";
-import { JOBS_SCHEMA } from "@accelerate/messaging/jobs/postgres";
+import { createPostgresDatabase } from "@acceleratorsdk/data/postgres";
+import { JOBS_SCHEMA } from "@acceleratorsdk/messaging/jobs/postgres";
 import { createPostgresNotificationStore, notificationSchema } from "./notifications-postgres.js";
 
 const connectionString = process.env.WAVE7_TEST_DATABASE_URL;

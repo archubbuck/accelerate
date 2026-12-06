@@ -55,7 +55,7 @@ export function buildServer(catalog: Catalog, access: Access, outputLimit = maxO
   });
   const tokens = (context: Resolved) => ({
     resolved: context.provenance, tokens: context.tokens,
-    guidance: "Theme values come from @accelerate/ui/theme.css with the selected profile overrides. Apply acc-theme to the root and choose data-theme explicitly.",
+    guidance: "Theme values come from @acceleratorsdk/ui/theme.css with the selected profile overrides. Apply acc-theme to the root and choose data-theme explicitly.",
   });
   const spec = (id: string, context: Resolved) => ({
     resolved: context.provenance, component: catalog.component(id),

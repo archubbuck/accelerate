@@ -3,22 +3,22 @@
 Install the consolidated identity package with the optional OpenID Connect client dependency.
 
 ```sh
-npm install @accelerate/identity openid-client@^6.9.1
+npm install @acceleratorsdk/identity openid-client@^6.9.1
 ```
 
-Use `createOAuthClient` from `@accelerate/identity/authentication/oauth` for delegated API access. Use `createOidcClient` from `@accelerate/identity/authentication/oidc` for sign-in. Keep access tokens, ID tokens, authorization codes, and the client secret on the server.
+Use `createOAuthClient` from `@acceleratorsdk/identity/authentication/oauth` for delegated API access. Use `createOidcClient` from `@acceleratorsdk/identity/authentication/oidc` for sign-in. Keep access tokens, ID tokens, authorization codes, and the client secret on the server.
 
 ## Google and Microsoft sign-in
 
 Register one exact HTTPS callback per provider. Use the Google issuer `https://accounts.google.com`. For Microsoft Entra ID use the configured tenant-specific issuer `https://login.microsoftonline.com/<tenant-id>/v2.0` and register a Web callback. Enable authorization code flow and configure confidential client credentials through your secret manager.
 
 ```ts
-import { createOidcClient } from '@accelerate/identity/authentication/oidc';
-import { createSession, digestSessionToken } from '@accelerate/identity/authentication/node';
+import { createOidcClient } from '@acceleratorsdk/identity/authentication/oidc';
+import { createSession, digestSessionToken } from '@acceleratorsdk/identity/authentication/node';
 import {
   createPostgresAuthorizationTransactionStore,
   createPostgresExternalIdentityLinks,
-} from '@accelerate/identity/authentication/postgres/external';
+} from '@acceleratorsdk/identity/authentication/postgres/external';
 
 const transactions = createPostgresAuthorizationTransactionStore(db);
 const links = createPostgresExternalIdentityLinks(db);
