@@ -3,10 +3,10 @@
 Load the shared stylesheet once in the app entry point. In Next.js App Router, import it from the root layout. In Angular, include it in the global stylesheet.
 
 ```tsx
-import "@accelerate/ui/theme.css";
+import "@acceleratorsdk/ui/theme.css";
 import {
   AppShell, Button, FormField, InlineNotice, PageHeader, SectionCard,
-} from "@accelerate/react/components";
+} from "@acceleratorsdk/react/components";
 
 export function SampleApp() {
   return (
@@ -44,7 +44,7 @@ Use a unique `id` for each `FormField`. Its description and error are associated
 Use the native table elements inside `DataTable` to keep captions, row headers, and column headers meaningful. The table scrolls within its own keyboard-focusable region. Set `data-align="end"` on numeric headers and cells for consistent alignment and tabular numbers. Use `hideCaption` when a nearby heading already names the table so the caption remains available to assistive technology.
 
 ```tsx
-import { DataTable, DetailList, MetricCard, SectionCard } from "@accelerate/react/components";
+import { DataTable, DetailList, MetricCard, SectionCard } from "@acceleratorsdk/react/components";
 
 export function PriceSummary() {
   return (
@@ -65,11 +65,11 @@ export function PriceSummary() {
 }
 ```
 
-Pass `state={{ kind: "empty", message: "No matching records." }}` in place of table children to present an empty state. Use `kind: "loading"` for pending data or `kind: "error"` for a failed request. Row formatting, sorting, and paging stay with the consumer. For an interactive data source, pair the renderer with `createTable` from `@accelerate/ui/tables` and `useTableSnapshot` from `@accelerate/react/tables`.
+Pass `state={{ kind: "empty", message: "No matching records." }}` in place of table children to present an empty state. Use `kind: "loading"` for pending data or `kind: "error"` for a failed request. Row formatting, sorting, and paging stay with the consumer. For an interactive data source, pair the renderer with `createTable` from `@acceleratorsdk/ui/tables` and `useTableSnapshot` from `@acceleratorsdk/react/tables`.
 
 ## Angular components
 
-Import the theme in your global stylesheet with `@import "@accelerate/ui/theme.css";`
+Import the theme in your global stylesheet with `@import "@acceleratorsdk/ui/theme.css";`
 and add `acc-theme` to the application root. Import the standalone components into
 the component that uses them. For the reactive form in this example, also import
 `ReactiveFormsModule` and define `query` as a `FormControl`.
@@ -77,7 +77,7 @@ the component that uses them. For the reactive form in this example, also import
 ```ts
 import {
   AccButton, AccFieldControl, AccFormField, AccMetricCard,
-} from "@accelerate/angular/components";
+} from "@acceleratorsdk/angular/components";
 ```
 
 ```html

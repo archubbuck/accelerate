@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/identity",
+  "name": "@acceleratorsdk/identity",
   "version": "0.5.8",
   "description": "Accelerate — Authentication, authorization, API keys and auditing.",
   "keywords": [
@@ -116,7 +116,7 @@
     "tag": "latest"
   },
   "dependencies": {
-    "@accelerate/data": "0.8.0"
+    "@acceleratorsdk/data": "0.8.0"
   },
   "devDependencies": {
     "@accelerate/api-keys": "0.1.0",

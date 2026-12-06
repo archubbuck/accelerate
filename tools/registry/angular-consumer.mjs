@@ -36,7 +36,7 @@ try {
   const angularPackage = join(root, "packages/angular");
   const version = JSON.parse(readFileSync(join(angularPackage, "package.json"), "utf8")).version;
   if (source === "packed") {
-    for (const name of packageClosure("@accelerate/angular")) {
+    for (const name of packageClosure("@acceleratorsdk/angular")) {
       const packagePath = join(root, "packages", name.split("/")[1]);
       const [archive] = JSON.parse(execFileSync("npm", [
         "pack", "--json", "--ignore-scripts", "--pack-destination", directory,
@@ -44,18 +44,18 @@ try {
       manifest.dependencies[name] = `file:${join(directory, archive.filename)}`;
     }
   } else {
-    manifest.dependencies["@accelerate/angular"] = version;
+    manifest.dependencies["@acceleratorsdk/angular"] = version;
   }
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   run("npm", ["install", "--no-audit", "--no-fund", "--strict-peer-deps"], app);
-  run("npm", ["ls", "@accelerate/angular", "@angular/core", "@angular/common", "@angular/compiler", "@angular/compiler-cli", "@angular/cli", "typescript"], app);
+  run("npm", ["ls", "@acceleratorsdk/angular", "@angular/core", "@angular/common", "@angular/compiler", "@angular/compiler-cli", "@angular/cli", "typescript"], app);
   writeFileSync(join(app, "src/main.ts"), `
 import { Component, inject } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AccButton, AccFieldControl, AccFormField, AccMetricCard, AccCalendar, AccCheckbox, AccDialog, AccDialogTrigger, AccDialogClose, AccChartPlot, AccDataTable } from '@accelerate/angular/components';
+import { AccButton, AccFieldControl, AccFormField, AccMetricCard, AccCalendar, AccCheckbox, AccDialog, AccDialogTrigger, AccDialogClose, AccChartPlot, AccDataTable } from '@acceleratorsdk/angular/components';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { AuthCanDirective, AuthorizationService, provideAuthorization } from '@accelerate/angular/authorization';
-import { injectLogger, provideLogging } from '@accelerate/angular/logging';
+import { AuthCanDirective, AuthorizationService, provideAuthorization } from '@acceleratorsdk/angular/authorization';
+import { injectLogger, provideLogging } from '@acceleratorsdk/angular/logging';
 
 @Component({
   selector: 'app-root',
@@ -98,7 +98,7 @@ bootstrapApplication(App, {
   ]
 }).catch(console.error);
 `);
-  writeFileSync(join(app, "src/styles.css"), '@import "@accelerate/ui/theme.css";\n');
+  writeFileSync(join(app, "src/styles.css"), '@import "@acceleratorsdk/ui/theme.css";\n');
   run("npm", ["run", "build", "--", "--configuration", "production"], app);
   console.log(`Angular ${angularVersion} ${source} consumer production build succeeded`);
 } finally {

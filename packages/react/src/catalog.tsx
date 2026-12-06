@@ -1,6 +1,6 @@
 "use client";
 
-import { attachComponentBehavior, componentParts, type ComponentPart, type ComponentValueEvent } from "@accelerate/ui/components";
+import { attachComponentBehavior, componentParts, type ComponentPart, type ComponentValueEvent } from "@acceleratorsdk/ui/components";
 import { createElement, forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import type { ComponentPropsWithoutRef, ElementRef } from "react";
 

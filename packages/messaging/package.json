@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/messaging",
+  "name": "@acceleratorsdk/messaging",
   "version": "0.3.0",
   "description": "Accelerate — Events, jobs, workflows, scheduling and transactional outbox.",
   "keywords": [
@@ -113,7 +113,7 @@
     "tag": "latest"
   },
   "dependencies": {
-    "@accelerate/data": "0.8.0",
+    "@acceleratorsdk/data": "0.8.0",
     "cronosjs": "1.7.1",
     "@js-temporal/polyfill": "^0.5.1"
   },

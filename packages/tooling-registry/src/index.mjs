@@ -5,7 +5,7 @@ import {validateManifest,OperationRegistry,executeOperation,validateSchema,norma
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const version=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const npmVersion=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/;
-const owner=/^@accelerate\/[a-z0-9-]+$/;
+const owner=/^@(?:accelerate|acceleratorsdk)\/[a-z0-9-]+$/;
 export function validatePackageOperations(document,identity){
  const errors=[];
  if(!record(document)||!record(identity))return ['Invalid document or identity'];

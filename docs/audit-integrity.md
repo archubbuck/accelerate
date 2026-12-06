@@ -1,9 +1,9 @@
 # Audit integrity verification
 
-Use `@accelerate/identity/audit/postgres/integrity` for a PostgreSQL audit chain. Apply `auditIntegritySchema` through the application migration runner. Existing audit stores remain usable for events that do not use a hash chain.
+Use `@acceleratorsdk/identity/audit/postgres/integrity` for a PostgreSQL audit chain. Apply `auditIntegritySchema` through the application migration runner. Existing audit stores remain usable for events that do not use a hash chain.
 
 ```ts
-import { createPostgresIntegrityAuditStore } from '@accelerate/identity/audit/postgres/integrity';
+import { createPostgresIntegrityAuditStore } from '@acceleratorsdk/identity/audit/postgres/integrity';
 
 const audit = createPostgresIntegrityAuditStore(db);
 await db.transaction(async tx => {

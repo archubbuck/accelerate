@@ -1,6 +1,6 @@
 "use client";
 
-import { createDataTable, type DataTableCell } from "@accelerate/ui/data-table";
+import { createDataTable, type DataTableCell } from "@acceleratorsdk/ui/data-table";
 import { useEffect, useMemo, useRef } from "react";
 
 export interface ManagedDataTableProps {

@@ -1,6 +1,6 @@
 # Durable agent execution
 
-Use `createDurableAgent` from `@accelerate/ai/agents/durable` with the workflow store from `@accelerate/messaging/workflows/postgres` or `@accelerate/messaging/workflows/memory`. PostgreSQL workers share the existing workflow migration, claims and history. Memory storage is for tests and a single process.
+Use `createDurableAgent` from `@acceleratorsdk/ai/agents/durable` with the workflow store from `@acceleratorsdk/messaging/workflows/postgres` or `@acceleratorsdk/messaging/workflows/memory`. PostgreSQL workers share the existing workflow migration, claims and history. Memory storage is for tests and a single process.
 
 Configure a trusted worker with the workflow definition version and explicit model, prompt and tool versions. Use a budgeted model provider for each activity and pass that activity's stable idempotency key when the provider supports idempotent invocation. Keep the pinned worker version available while runs still reference it.
 

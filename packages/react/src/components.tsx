@@ -1,4 +1,4 @@
-import { componentCatalog, formFieldAccessibility, type ButtonSize, type ButtonVariant } from "@accelerate/ui/components";
+import { componentCatalog, formFieldAccessibility, type ButtonSize, type ButtonVariant } from "@acceleratorsdk/ui/components";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 export { AppShell, type AppShellLink, type AppShellLinkProps, type AppShellProps } from "./app-shell.js";

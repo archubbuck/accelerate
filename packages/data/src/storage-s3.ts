@@ -9,7 +9,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
   assertObjectChecksum, assertObjectKey, assertObjectSize, boundedObjectStream, objectListLimit, objectMetadata, ObjectIntegrityError,
   type ObjectStore, type StoredObject,
-} from "@accelerate/data/storage";
+} from "@acceleratorsdk/data/storage";
 
 function missing(error: unknown) {
   return typeof error === "object" && error !== null && "$metadata" in error

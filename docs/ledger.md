@@ -1,6 +1,6 @@
 # Double-entry ledger
 
-Use `@accelerate/data/ledger` for journal contracts, `@accelerate/data/ledger/postgres` for a persistent ledger, and `@accelerate/data/ledger/memory` for deterministic tests. Apply `ledgerSchema` through the application's migration runner.
+Use `@acceleratorsdk/data/ledger` for journal contracts, `@acceleratorsdk/data/ledger/postgres` for a persistent ledger, and `@acceleratorsdk/data/ledger/memory` for deterministic tests. Apply `ledgerSchema` through the application's migration runner.
 
 Create accounts with an explicit denomination and scale. Pass positive amounts as decimal strings at the account's exact scale and identify each line as a debit or credit. Entries must balance independently for every denomination. The implementation checks balance in integer minor units and PostgreSQL stores those units exactly. A returned balance uses debit-positive and credit-negative convention.
 

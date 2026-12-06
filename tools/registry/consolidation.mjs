@@ -65,6 +65,11 @@ export function loadConsolidation() {
       imports: Object.keys(manifest.exports).map(path => name + path.slice(1)).sort(),
     }];
   }));
+  for (const { imports: familyImports } of Object.values(entrypoints)) {
+    for (const target of familyImports) {
+      imports[target.replace("@acceleratorsdk/", "@accelerate/")] = target;
+    }
+  }
   return { ...catalog, imports, entrypoints };
 }
 
@@ -73,8 +78,8 @@ const guidance = {
   core: "See [typed state machines](https://github.com/archubbuck/accelerate/blob/main/docs/state-machine.md) for guarded transitions and optimistic revisions.",
   ai: "See [persistent AI usage and budget enforcement](https://github.com/archubbuck/accelerate/blob/main/docs/ai-budgets.md) for guarded gateway and agent calls. See [structured generation and recovery](https://github.com/archubbuck/accelerate/blob/main/docs/structured-output.md) for schema-constrained output. See [durable agent execution](https://github.com/archubbuck/accelerate/blob/main/docs/durable-agents.md) for checkpointed model and tool activities.",
   angular:
-    "Use Angular 19 through 22 with matching core and common versions, plus RxJS 7.4 or newer within version 7. Import standalone styled components from `@accelerate/angular/components`. See the [component catalog](../../docs/ui-components.md) for templates and interaction contracts. Authorization and logging retain their compiled Angular entry points. Release checks build isolated CLI consumers with Angular 21.2.0 and 22.0.0 on Node 24, using their supported TypeScript versions.",
-  ui: "Import `@accelerate/ui/theme.css` once and apply `acc-theme` to the application root. The light theme is the default. Set `data-theme=\"dark\"` on the root for the dark theme. Components and tokens are scoped to that root. See the [component catalog](../../docs/ui-components.md) for React, Angular, and plain HTML usage. See the [administration console guide](../../docs/admin-console.md) for access management, audit history, and log search.",
+    "Use Angular 19 through 22 with matching core and common versions, plus RxJS 7.4 or newer within version 7. Import standalone styled components from `@acceleratorsdk/angular/components`. See the [component catalog](../../docs/ui-components.md) for templates and interaction contracts. Authorization and logging retain their compiled Angular entry points. Release checks build isolated CLI consumers with Angular 21.2.0 and 22.0.0 on Node 24, using their supported TypeScript versions.",
+  ui: "Import `@acceleratorsdk/ui/theme.css` once and apply `acc-theme` to the application root. The light theme is the default. Set `data-theme=\"dark\"` on the root for the dark theme. Components and tokens are scoped to that root. See the [component catalog](../../docs/ui-components.md) for React, Angular, and plain HTML usage. See the [administration console guide](../../docs/admin-console.md) for access management, audit history, and log search.",
   react:
     "Use React 18 or newer and matching React declarations for TypeScript projects. See the [component catalog](../../docs/ui-components.md) and [sample app UI guide](https://github.com/archubbuck/accelerate/blob/main/docs/sample-app-ui.md) for the styled components and theme.",
   data: "The database adapters accept caller-supplied drivers. Install pg and its types if you use the PostgreSQL adapter. See [data and AI output provenance](https://github.com/archubbuck/accelerate/blob/main/docs/provenance.md) for versioned artifact lineage. See the [double-entry ledger](https://github.com/archubbuck/accelerate/blob/main/docs/ledger.md) for transaction-bound posting and reconciliation. See [time-series observations](https://github.com/archubbuck/accelerate/blob/main/docs/time-series.md) for batches, resampling and retention. See [reproducible experiments](https://github.com/archubbuck/accelerate/blob/main/docs/experiments.md) for pinned datasets, treatment assignments and metrics. See [object storage](https://github.com/archubbuck/accelerate/blob/main/docs/object-storage.md) for streaming S3 and memory adapters. See [document ingestion](https://github.com/archubbuck/accelerate/blob/main/docs/document-ingestion.md) for bounded extraction and provenance. See [tenant-scoped search](https://github.com/archubbuck/accelerate/blob/main/docs/search.md) for lexical and hybrid retrieval.",
@@ -83,13 +88,15 @@ const guidance = {
   observability:
     "Install the OpenTelemetry API and API Logs peers for the corresponding adapters.",
   tooling:
-    "Run `npx --package @accelerate/tooling create-accelerate --help` to use the existing scaffolding CLI. The CLI still accepts existing catalog IDs.",
+    "Run `npx --package @acceleratorsdk/tooling create-accelerate --help` to use the existing scaffolding CLI. The CLI still accepts existing catalog IDs.",
 };
 
 function renderReadme(catalog, name, description) {
-  const sdk = name === "@accelerate/sdk";
+  const sdk = name === "@acceleratorsdk/sdk";
   const id = packageId(name);
-  const migrationTargets = new Set(Object.values(catalog.imports));
+  const migrationTargets = new Set(Object.entries(catalog.imports)
+    .filter(([from]) => Object.hasOwn(catalog.migrations, from.split("/").slice(0, 2).join("/")))
+    .map(([, to]) => to));
   return [
     "# Accelerate " +
       (sdk ? "SDK" : id === "ui" ? "UI" : id[0].toUpperCase() + id.slice(1)),
@@ -97,8 +104,8 @@ function renderReadme(catalog, name, description) {
     description,
     "",
     sdk
-      ? "Choose the package you need. For the HTTP family, run `npm install @accelerate/http`."
-      : `Install with \`npm install ${name}\`. See the [Accelerate SDK catalog](https://www.npmjs.com/package/@accelerate/sdk) for the other packages.`,
+      ? "Choose the package you need. For the HTTP family, run `npm install @acceleratorsdk/http`."
+      : `Install with \`npm install ${name}\`. See the [Accelerate SDK catalog](https://www.npmjs.com/package/@acceleratorsdk/sdk) for the other packages.`,
     "",
     ...(guidance[id] ? [guidance[id], ""] : []),
     ...(sdk
@@ -117,7 +124,7 @@ function renderReadme(catalog, name, description) {
             return added.length ? [`- \`${family}\` — ` + added.map(path => `\`${path}\``).join(", ")] : [];
           }),
           "",
-          "Import `catalog` from `@accelerate/sdk` for versioned package and entry-point metadata. Optional provider entry points may require their corresponding peer dependencies.",
+          "Import `catalog` from `@acceleratorsdk/sdk` for versioned package and entry-point metadata. Optional provider entry points may require their corresponding peer dependencies.",
           "",
         ]
       : []),
@@ -128,7 +135,7 @@ function renderReadme(catalog, name, description) {
     "| Existing import | Replacement import |",
     "| --- | --- |",
     ...Object.entries(catalog.imports)
-      .filter(([, to]) => sdk || to.startsWith(name + "/"))
+      .filter(([, to]) => sdk || to === name || to.startsWith(name + "/"))
       .map(([from, to]) => `| \`${from}\` | \`${to}\` |`),
     "",
   ].join("\n");
@@ -260,12 +267,35 @@ function copyModule(catalog, manifest, legacy, operations) {
   }
 }
 
+function scaffoldCatalog(catalog) {
+  const families = new Map(Object.entries(catalog.entrypoints).map(([name, { version }]) => [
+    name,
+    {
+      id: packageId(name),
+      name,
+      version,
+      lifecycle: "implemented",
+      dependencies: Object.keys(readManifest(name).dependencies ?? {})
+        .filter(dependency => Object.hasOwn(catalog.families, dependency))
+        .map(packageId),
+    },
+  ]));
+  const aliases = Object.entries(catalog.migrations).map(([legacy, { family }]) => ({
+    ...families.get(family),
+    id: packageId(legacy),
+  }));
+  return { packages: [...families.values(), ...aliases] };
+}
+
 function buildFamily(catalog, name, dist) {
   const manifest = readManifest(name);
   const operations = [];
   for (const [legacy, target] of Object.entries(catalog.migrations)) {
     if (target.family === name)
       copyModule(catalog, manifest, legacy, operations);
+  }
+  if (name === "@acceleratorsdk/tooling") {
+    write(join(dist, "modules/create-accelerate/dist/catalog.json"), prettyJson(scaffoldCatalog(catalog)));
   }
   if (Object.keys(catalog.families[name].sourceExports ?? {}).length) {
     const familyDir = dirname(dist);
@@ -294,7 +324,7 @@ function buildFamily(catalog, name, dist) {
     );
   }
   const entry =
-    name === "@accelerate/http"
+    name === "@acceleratorsdk/http"
       ? 'export * from "./modules/http-core/dist/index.js";\nexport * from "./modules/http-client/dist/index.js";\n'
       : "export {};\n";
   write(join(dist, "index.js"), entry);
@@ -325,7 +355,7 @@ function main(mode, id) {
         prettyJson(familyManifest(name, description, catalog, readManifest)),
         "manifests",
       );
-      if (name !== "@accelerate/http")
+      if (name !== "@acceleratorsdk/http")
         apply(
           dir + "/README.md",
           renderReadme(catalog, name, description),
@@ -334,7 +364,7 @@ function main(mode, id) {
     }
     return;
   }
-  const name = "@accelerate/" + id;
+  const name = "@acceleratorsdk/" + id;
   assert.ok(
     mode === "build" && Object.hasOwn(catalog.families, name),
     "Expected docs, check, manifests or build <family>",

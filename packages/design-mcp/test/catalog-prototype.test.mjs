@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import * as native from "@accelerate/react/components";
+import * as native from "@acceleratorsdk/react/components";
 import { parseFragment, serialize } from "parse5";
 import { describe, expect, it } from "vitest";
 import { Catalog, profileSchema } from "../dist/catalog.js";
@@ -18,7 +18,7 @@ const context = catalog.resolve(pins, "local");
 
 describe("Accelerate design catalog fidelity", () => {
   it("ships the built SDK theme and consumes every declared semantic token", () => {
-    const css = readFileSync(createRequire(import.meta.url).resolve("@accelerate/ui/theme.css"), "utf8");
+    const css = readFileSync(createRequire(import.meta.url).resolve("@acceleratorsdk/ui/theme.css"), "utf8");
     expect(catalog.stylesheet).toBe(css);
     const names = [...new Set(Array.from(css.matchAll(/(--acc-[a-z-0-9]+):/g), (match) => match[1]))].sort();
     const light = catalog.resolve({}, "local");

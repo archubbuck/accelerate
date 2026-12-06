@@ -20,7 +20,9 @@ export async function main(mode,args,root=resolve(import.meta.dirname,'../..')){
  if(!['plan','configure','audit','report','verify'].includes(mode))throw Error('Unknown trust command');
  if(mode==='configure'&&!args.includes('--confirm'))throw Error('Use --confirm to authorize creating missing trusted publishers');
  const names=args.filter(a=>!a.startsWith('--'));
- const entries=candidates(root,JSON.parse(readFileSync(join(root,'registry/packages.json'),'utf8'))).filter(p=>!names.length||names.includes(p.id)||names.includes(p.name));
+ const {families}=JSON.parse(readFileSync(join(root,'registry/consolidation.json'),'utf8'));
+ const entries=candidates(root,JSON.parse(readFileSync(join(root,'registry/packages.json'),'utf8')))
+  .filter(p=>Object.hasOwn(families,p.name)&&(!names.length||names.includes(p.id)||names.includes(p.name)));
  if(!entries.length)throw Error('No matching packages');
  const results=[];
  for(const p of entries){

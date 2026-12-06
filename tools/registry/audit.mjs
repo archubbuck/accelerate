@@ -6,10 +6,11 @@ import { readWorkspace } from './sync.mjs';
 /** Validate workspace metadata and compiled entrypoints before npm pack/publish. */
 export function auditWorkspace(root, workspace = readWorkspace(root)) {
   const errors = [];
+  const internalName = /^@(?:accelerate|acceleratorsdk)\//;
   const byName = new Map(workspace.map(({ pkg }) => [pkg.name, pkg]));
   for (const { id, path, pkg } of workspace) {
     if (pkg.private === true) continue;
-    if (!pkg.name?.startsWith('@accelerate/')) errors.push(id + ': invalid package name');
+    if (!internalName.test(pkg.name ?? '')) errors.push(id + ': invalid package name');
     if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version || '')) errors.push(id + ': invalid version');
     if (pkg.publishConfig?.access !== 'public') errors.push(id + ': public npm access not configured');
     // Only ng-packagr packages publish a generated manifest from dist.
@@ -38,7 +39,7 @@ export function auditWorkspace(root, workspace = readWorkspace(root)) {
       if (typeof entry === 'string' && !existsSync(resolve(packageDir, entry))) errors.push(id + ': missing compiled entrypoint ' + entry);
     }
     for (const [name, range] of Object.entries({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies })) {
-      if (!name.startsWith('@accelerate/')) continue;
+      if (!internalName.test(name)) continue;
       const dependency = byName.get(name);
       if (!dependency) errors.push(id + ': internal dependency missing from workspace: ' + name);
       else {

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, input, signal } from "@angular/core";
-import { renderChartPlot, type ChartPlotOptions } from "@accelerate/ui/components";
+import { renderChartPlot, type ChartPlotOptions } from "@acceleratorsdk/ui/components";
 
 @Component({
   selector: "acc-chart-plot",

@@ -1,10 +1,10 @@
 # Service principals and API keys
 
-Use `@accelerate/identity/api-keys/service` for machine identities. Apply `serviceCredentialSchema` from `@accelerate/identity/api-keys/postgres` after the audit schema. The service exposes principal creation, issue, rotation, revocation and deactivation. Set an administrative policy that checks both the action and the target tenant.
+Use `@acceleratorsdk/identity/api-keys/service` for machine identities. Apply `serviceCredentialSchema` from `@acceleratorsdk/identity/api-keys/postgres` after the audit schema. The service exposes principal creation, issue, rotation, revocation and deactivation. Set an administrative policy that checks both the action and the target tenant.
 
 ```ts
-import { createServiceCredentials } from '@accelerate/identity/api-keys/service';
-import { createPostgresServiceCredentialStore } from '@accelerate/identity/api-keys/postgres';
+import { createServiceCredentials } from '@acceleratorsdk/identity/api-keys/service';
+import { createPostgresServiceCredentialStore } from '@acceleratorsdk/identity/api-keys/postgres';
 
 const services = createServiceCredentials({
   store: createPostgresServiceCredentialStore(db),

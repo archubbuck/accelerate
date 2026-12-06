@@ -1,11 +1,11 @@
 {
   "families": {
-    "@accelerate/sdk": {
+    "@acceleratorsdk/sdk": {
       "description": "Find Accelerate packages, install examples and migration guides.",
       "status": "stable",
       "version": "0.2.2"
     },
-    "@accelerate/core": {
+    "@acceleratorsdk/core": {
       "description": "Time, decimal arithmetic, validation and shared errors.",
       "status": "stable",
       "version": "0.2.0",
@@ -13,17 +13,17 @@
         "./state-machine": "state-machine"
       }
     },
-    "@accelerate/identity": {
+    "@acceleratorsdk/identity": {
       "description": "Authentication, authorization, API keys and auditing.",
       "status": "stable",
       "version": "0.5.8"
     },
-    "@accelerate/http": {
+    "@acceleratorsdk/http": {
       "description": "HTTP clients, Node adapters, resilience, rate limiting and OpenAPI.",
       "status": "stable",
       "version": "0.3.8"
     },
-    "@accelerate/data": {
+    "@acceleratorsdk/data": {
       "description": "Database adapters, transactions, caches, migrations and coordination.",
       "status": "stable",
       "version": "0.8.0",
@@ -38,7 +38,7 @@
         "@types/node": "^22.0.0"
       }
     },
-    "@accelerate/messaging": {
+    "@acceleratorsdk/messaging": {
       "description": "Events, jobs, workflows, scheduling and transactional outbox.",
       "status": "stable",
       "version": "0.3.0",
@@ -49,15 +49,15 @@
         "./notifications/postgres": "notifications-postgres"
       }
     },
-    "@accelerate/observability": {
+    "@acceleratorsdk/observability": {
       "description": "Logging, metrics, tracing, diagnostics and health checks.",
       "status": "stable"
     },
-    "@accelerate/config": {
+    "@acceleratorsdk/config": {
       "description": "Configuration, secrets and feature flags.",
       "status": "stable"
     },
-    "@accelerate/ui": {
+    "@acceleratorsdk/ui": {
       "description": "Shared component catalog, theme, application state, forms, notifications, tables and administration UI.",
       "status": "stable",
       "version": "0.4.0",
@@ -75,7 +75,7 @@
         "jsdom": "^26.1.0"
       }
     },
-    "@accelerate/react": {
+    "@acceleratorsdk/react": {
       "description": "React bindings and standalone styled components from the shared UI catalog.",
       "status": "stable",
       "version": "0.4.0",
@@ -86,7 +86,7 @@
         "@types/react": "^18.3.18"
       }
     },
-    "@accelerate/angular": {
+    "@acceleratorsdk/angular": {
       "description": "Angular bindings and standalone styled components from the shared UI catalog.",
       "status": "stable",
       "version": "0.2.0",
@@ -100,55 +100,55 @@
         "@angular/core": "^19.2.0"
       }
     },
-    "@accelerate/ai": {
+    "@acceleratorsdk/ai": {
       "description": "Model gateways, prompts, structured output, agents and evaluation.",
       "status": "stable",
       "version": "0.4.9"
     },
-    "@accelerate/testing": {
+    "@acceleratorsdk/testing": {
       "description": "Fixtures, transport helpers, contract and architecture tests.",
       "status": "stable",
       "version": "0.1.10"
     },
-    "@accelerate/tooling": {
+    "@acceleratorsdk/tooling": {
       "description": "Scaffolding, agent operations, AST tools and developer presets.",
       "status": "stable"
     }
   },
   "migrations": {
     "@accelerate/agents-core": {
-      "family": "@accelerate/ai",
+      "family": "@acceleratorsdk/ai",
       "entry": "./agents",
       "exports": {
         "./durable": "./agents/durable"
       }
     },
     "@accelerate/ai-core": {
-      "family": "@accelerate/ai",
+      "family": "@acceleratorsdk/ai",
       "entry": "./core"
     },
     "@accelerate/ai-evaluation": {
-      "family": "@accelerate/ai",
+      "family": "@acceleratorsdk/ai",
       "entry": "./evaluation"
     },
     "@accelerate/ai-gateway": {
-      "family": "@accelerate/ai",
+      "family": "@acceleratorsdk/ai",
       "entry": "./gateway"
     },
     "@accelerate/ai-prompts": {
-      "family": "@accelerate/ai",
+      "family": "@acceleratorsdk/ai",
       "entry": "./prompts"
     },
     "@accelerate/ai-structured": {
-      "family": "@accelerate/ai",
+      "family": "@acceleratorsdk/ai",
       "entry": "./structured"
     },
     "@accelerate/ai-tools": {
-      "family": "@accelerate/ai",
+      "family": "@acceleratorsdk/ai",
       "entry": "./tools"
     },
     "@accelerate/ai-usage": {
-      "family": "@accelerate/ai",
+      "family": "@acceleratorsdk/ai",
       "entry": "./usage",
       "exports": {
         "./budgets": "./usage/budgets",
@@ -156,7 +156,7 @@
       }
     },
     "@accelerate/api-keys": {
-      "family": "@accelerate/identity",
+      "family": "@acceleratorsdk/identity",
       "entry": "./api-keys",
       "exports": {
         "./service": "./api-keys/service",
@@ -164,25 +164,25 @@
       }
     },
     "@accelerate/audit-core": {
-      "family": "@accelerate/identity",
+      "family": "@acceleratorsdk/identity",
       "entry": "./audit",
       "exports": {
         "./integrity": "./audit/integrity"
       }
     },
     "@accelerate/audit-postgres": {
-      "family": "@accelerate/identity",
+      "family": "@acceleratorsdk/identity",
       "entry": "./audit/postgres",
       "exports": {
         "./integrity": "./audit/postgres/integrity"
       }
     },
     "@accelerate/authentication-angular": {
-      "family": "@accelerate/angular",
+      "family": "@acceleratorsdk/angular",
       "entry": "./authentication"
     },
     "@accelerate/authentication-core": {
-      "family": "@accelerate/identity",
+      "family": "@acceleratorsdk/identity",
       "entry": "./authentication",
       "exports": {
         "./external/oauth": "./authentication/oauth",
@@ -190,80 +190,80 @@
       }
     },
     "@accelerate/authentication-node": {
-      "family": "@accelerate/identity",
+      "family": "@acceleratorsdk/identity",
       "entry": "./authentication/node"
     },
     "@accelerate/authentication-postgres": {
-      "family": "@accelerate/identity",
+      "family": "@acceleratorsdk/identity",
       "entry": "./authentication/postgres",
       "exports": {
         "./external": "./authentication/postgres/external"
       }
     },
     "@accelerate/authentication-react": {
-      "family": "@accelerate/react",
+      "family": "@acceleratorsdk/react",
       "entry": "./authentication"
     },
     "@accelerate/authorization-angular": {
-      "family": "@accelerate/angular",
+      "family": "@acceleratorsdk/angular",
       "entry": "./authorization"
     },
     "@accelerate/authorization-core": {
-      "family": "@accelerate/identity",
+      "family": "@acceleratorsdk/identity",
       "entry": "./authorization",
       "exports": {
         "./scoped": "./authorization/scoped"
       }
     },
     "@accelerate/authorization-postgres": {
-      "family": "@accelerate/identity",
+      "family": "@acceleratorsdk/identity",
       "entry": "./authorization/postgres",
       "exports": {
         "./scoped": "./authorization/postgres/scoped"
       }
     },
     "@accelerate/authorization-react": {
-      "family": "@accelerate/react",
+      "family": "@acceleratorsdk/react",
       "entry": "./authorization"
     },
     "@accelerate/cache-core": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./cache"
     },
     "@accelerate/cache-memory": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./cache/memory"
     },
     "@accelerate/cache-redis": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./cache/redis"
     },
     "@accelerate/config-angular": {
-      "family": "@accelerate/angular",
+      "family": "@acceleratorsdk/angular",
       "entry": "./config"
     },
     "@accelerate/config-core": {
-      "family": "@accelerate/config",
+      "family": "@acceleratorsdk/config",
       "entry": "./config"
     },
     "@accelerate/config-node": {
-      "family": "@accelerate/config",
+      "family": "@acceleratorsdk/config",
       "entry": "./config/node"
     },
     "@accelerate/config-react": {
-      "family": "@accelerate/react",
+      "family": "@acceleratorsdk/react",
       "entry": "./config"
     },
     "@accelerate/contracts-openapi": {
-      "family": "@accelerate/http",
+      "family": "@acceleratorsdk/http",
       "entry": "./openapi"
     },
     "@accelerate/create-accelerate": {
-      "family": "@accelerate/tooling",
+      "family": "@acceleratorsdk/tooling",
       "entry": "./create"
     },
     "@accelerate/data-core": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./core",
       "exports": {
         "./provenance": "./provenance",
@@ -279,7 +279,7 @@
       }
     },
     "@accelerate/data-postgres": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./postgres",
       "exports": {
         "./provenance": "./provenance/postgres",
@@ -291,87 +291,87 @@
       }
     },
     "@accelerate/data-prisma": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./prisma"
     },
     "@accelerate/data-sqlserver": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./sqlserver"
     },
     "@accelerate/decimal-core": {
-      "family": "@accelerate/core",
+      "family": "@acceleratorsdk/core",
       "entry": "./decimal"
     },
     "@accelerate/diagnostics-core": {
-      "family": "@accelerate/observability",
+      "family": "@acceleratorsdk/observability",
       "entry": "./diagnostics"
     },
     "@accelerate/errors-core": {
-      "family": "@accelerate/core",
+      "family": "@acceleratorsdk/core",
       "entry": "./errors"
     },
     "@accelerate/eslint-config": {
-      "family": "@accelerate/tooling",
+      "family": "@acceleratorsdk/tooling",
       "entry": "./eslint"
     },
     "@accelerate/events-core": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./events"
     },
     "@accelerate/events-memory": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./events/memory"
     },
     "@accelerate/events-postgres": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./events/postgres"
     },
     "@accelerate/events-redis": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./events/redis"
     },
     "@accelerate/feature-flags-core": {
-      "family": "@accelerate/config",
+      "family": "@acceleratorsdk/config",
       "entry": "./flags"
     },
     "@accelerate/feature-flags-memory": {
-      "family": "@accelerate/config",
+      "family": "@acceleratorsdk/config",
       "entry": "./flags/memory"
     },
     "@accelerate/feature-flags-postgres": {
-      "family": "@accelerate/config",
+      "family": "@acceleratorsdk/config",
       "entry": "./flags/postgres"
     },
     "@accelerate/forms-angular": {
-      "family": "@accelerate/angular",
+      "family": "@acceleratorsdk/angular",
       "entry": "./forms"
     },
     "@accelerate/forms-core": {
-      "family": "@accelerate/ui",
+      "family": "@acceleratorsdk/ui",
       "entry": "./forms"
     },
     "@accelerate/forms-react": {
-      "family": "@accelerate/react",
+      "family": "@acceleratorsdk/react",
       "entry": "./forms"
     },
     "@accelerate/health-core": {
-      "family": "@accelerate/observability",
+      "family": "@acceleratorsdk/observability",
       "entry": "./health"
     },
     "@accelerate/health-node": {
-      "family": "@accelerate/observability",
+      "family": "@acceleratorsdk/observability",
       "entry": "./health/node"
     },
     "@accelerate/http-angular": {
-      "family": "@accelerate/angular",
+      "family": "@acceleratorsdk/angular",
       "entry": "./http"
     },
     "@accelerate/http-client": {
-      "family": "@accelerate/http",
+      "family": "@acceleratorsdk/http",
       "entry": "./client"
     },
     "@accelerate/http-core": {
-      "family": "@accelerate/http",
+      "family": "@acceleratorsdk/http",
       "entry": "./core",
       "exports": {
         "./streaming": "./streaming",
@@ -380,231 +380,231 @@
       }
     },
     "@accelerate/http-node": {
-      "family": "@accelerate/http",
+      "family": "@acceleratorsdk/http",
       "entry": "./node"
     },
     "@accelerate/http-react": {
-      "family": "@accelerate/react",
+      "family": "@acceleratorsdk/react",
       "entry": "./http"
     },
     "@accelerate/idempotency-core": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./idempotency"
     },
     "@accelerate/idempotency-memory": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./idempotency/memory"
     },
     "@accelerate/idempotency-postgres": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./idempotency/postgres"
     },
     "@accelerate/jobs-core": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./jobs"
     },
     "@accelerate/jobs-postgres": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./jobs/postgres"
     },
     "@accelerate/locking-core": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./locking"
     },
     "@accelerate/locking-memory": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./locking/memory"
     },
     "@accelerate/locking-postgres": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./locking/postgres"
     },
     "@accelerate/logging-angular": {
-      "family": "@accelerate/angular",
+      "family": "@acceleratorsdk/angular",
       "entry": "./logging"
     },
     "@accelerate/logging-core": {
-      "family": "@accelerate/observability",
+      "family": "@acceleratorsdk/observability",
       "entry": "./logging"
     },
     "@accelerate/logging-node": {
-      "family": "@accelerate/observability",
+      "family": "@acceleratorsdk/observability",
       "entry": "./logging/node"
     },
     "@accelerate/logging-otel": {
-      "family": "@accelerate/observability",
+      "family": "@acceleratorsdk/observability",
       "entry": "./logging/otel"
     },
     "@accelerate/logging-react": {
-      "family": "@accelerate/react",
+      "family": "@acceleratorsdk/react",
       "entry": "./logging"
     },
     "@accelerate/metrics-core": {
-      "family": "@accelerate/observability",
+      "family": "@acceleratorsdk/observability",
       "entry": "./metrics"
     },
     "@accelerate/metrics-otel": {
-      "family": "@accelerate/observability",
+      "family": "@acceleratorsdk/observability",
       "entry": "./metrics/otel"
     },
     "@accelerate/migrations-core": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./migrations"
     },
     "@accelerate/migrations-postgres": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./migrations/postgres"
     },
     "@accelerate/notifications-core": {
-      "family": "@accelerate/ui",
+      "family": "@acceleratorsdk/ui",
       "entry": "./notifications"
     },
     "@accelerate/outbox-core": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./outbox"
     },
     "@accelerate/outbox-postgres": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./outbox/postgres"
     },
     "@accelerate/rate-limit-core": {
-      "family": "@accelerate/http",
+      "family": "@acceleratorsdk/http",
       "entry": "./rate-limit"
     },
     "@accelerate/rate-limit-memory": {
-      "family": "@accelerate/http",
+      "family": "@acceleratorsdk/http",
       "entry": "./rate-limit/memory"
     },
     "@accelerate/rate-limit-postgres": {
-      "family": "@accelerate/http",
+      "family": "@acceleratorsdk/http",
       "entry": "./rate-limit/postgres"
     },
     "@accelerate/rate-limit-redis": {
-      "family": "@accelerate/http",
+      "family": "@acceleratorsdk/http",
       "entry": "./rate-limit/redis"
     },
     "@accelerate/resilience-core": {
-      "family": "@accelerate/http",
+      "family": "@acceleratorsdk/http",
       "entry": "./resilience"
     },
     "@accelerate/scheduler-core": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./scheduler"
     },
     "@accelerate/scheduler-postgres": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./scheduler/postgres"
     },
     "@accelerate/secrets-core": {
-      "family": "@accelerate/config",
+      "family": "@acceleratorsdk/config",
       "entry": "./secrets"
     },
     "@accelerate/security-core": {
-      "family": "@accelerate/identity",
+      "family": "@acceleratorsdk/identity",
       "entry": "./security"
     },
     "@accelerate/state-angular": {
-      "family": "@accelerate/angular",
+      "family": "@acceleratorsdk/angular",
       "entry": "./state"
     },
     "@accelerate/state-core": {
-      "family": "@accelerate/ui",
+      "family": "@acceleratorsdk/ui",
       "entry": "./state"
     },
     "@accelerate/state-react": {
-      "family": "@accelerate/react",
+      "family": "@acceleratorsdk/react",
       "entry": "./state"
     },
     "@accelerate/tables-angular": {
-      "family": "@accelerate/angular",
+      "family": "@acceleratorsdk/angular",
       "entry": "./tables"
     },
     "@accelerate/tables-core": {
-      "family": "@accelerate/ui",
+      "family": "@acceleratorsdk/ui",
       "entry": "./tables"
     },
     "@accelerate/tables-react": {
-      "family": "@accelerate/react",
+      "family": "@acceleratorsdk/react",
       "entry": "./tables"
     },
     "@accelerate/testing-architecture": {
-      "family": "@accelerate/testing",
+      "family": "@acceleratorsdk/testing",
       "entry": "./architecture"
     },
     "@accelerate/testing-contracts": {
-      "family": "@accelerate/testing",
+      "family": "@acceleratorsdk/testing",
       "entry": "./contracts"
     },
     "@accelerate/testing-core": {
-      "family": "@accelerate/testing",
+      "family": "@acceleratorsdk/testing",
       "entry": "./core"
     },
     "@accelerate/testing-fixtures": {
-      "family": "@accelerate/testing",
+      "family": "@acceleratorsdk/testing",
       "entry": "./fixtures"
     },
     "@accelerate/testing-http": {
-      "family": "@accelerate/testing",
+      "family": "@acceleratorsdk/testing",
       "entry": "./http"
     },
     "@accelerate/testing-postgres": {
-      "family": "@accelerate/testing",
+      "family": "@acceleratorsdk/testing",
       "entry": "./postgres"
     },
     "@accelerate/time-core": {
-      "family": "@accelerate/core",
+      "family": "@acceleratorsdk/core",
       "entry": "./time"
     },
     "@accelerate/tooling-ast": {
-      "family": "@accelerate/tooling",
+      "family": "@acceleratorsdk/tooling",
       "entry": "./ast"
     },
     "@accelerate/tooling-core": {
-      "family": "@accelerate/tooling",
+      "family": "@acceleratorsdk/tooling",
       "entry": "./core"
     },
     "@accelerate/tooling-patches": {
-      "family": "@accelerate/tooling",
+      "family": "@acceleratorsdk/tooling",
       "entry": "./patches"
     },
     "@accelerate/tooling-project": {
-      "family": "@accelerate/tooling",
+      "family": "@acceleratorsdk/tooling",
       "entry": "./project"
     },
     "@accelerate/tooling-registry": {
-      "family": "@accelerate/tooling",
+      "family": "@acceleratorsdk/tooling",
       "entry": "./registry"
     },
     "@accelerate/tracing-core": {
-      "family": "@accelerate/observability",
+      "family": "@acceleratorsdk/observability",
       "entry": "./tracing"
     },
     "@accelerate/tracing-otel": {
-      "family": "@accelerate/observability",
+      "family": "@acceleratorsdk/observability",
       "entry": "./tracing/otel"
     },
     "@accelerate/transactions": {
-      "family": "@accelerate/data",
+      "family": "@acceleratorsdk/data",
       "entry": "./transactions"
     },
     "@accelerate/typescript-config": {
-      "family": "@accelerate/tooling",
+      "family": "@acceleratorsdk/tooling",
       "entry": "./tsconfig"
     },
     "@accelerate/validation-core": {
-      "family": "@accelerate/core",
+      "family": "@acceleratorsdk/core",
       "entry": "./validation"
     },
     "@accelerate/workflows-core": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./workflows"
     },
     "@accelerate/workflows-memory": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./workflows/memory"
     },
     "@accelerate/workflows-postgres": {
-      "family": "@accelerate/messaging",
+      "family": "@acceleratorsdk/messaging",
       "entry": "./workflows/postgres"
     }
   }

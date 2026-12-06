@@ -1,6 +1,6 @@
 # Data and AI output provenance
 
-Compute a SHA-256 digest over the original bytes with `artifactSha256` from `@accelerate/data/provenance`. Apply `provenanceSchema` and construct a scoped store with `createPostgresProvenanceStore` from `@accelerate/data/provenance/postgres`.
+Compute a SHA-256 digest over the original bytes with `artifactSha256` from `@acceleratorsdk/data/provenance`. Apply `provenanceSchema` and construct a scoped store with `createPostgresProvenanceStore` from `@acceleratorsdk/data/provenance/postgres`.
 
 Record retrieved sources by artifact ID and immutable version. Store their retrieval time as a UTC ISO timestamp, and keep the actual content in storage with access controls appropriate to the application. Use a distinct new version when bytes or independently tracked source metadata change.
 

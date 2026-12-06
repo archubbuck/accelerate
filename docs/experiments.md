@@ -1,6 +1,6 @@
 # Reproducible experiments
 
-Use `@accelerate/data/experiments` for deterministic weighted assignment and `@accelerate/data/experiments/postgres` for persistence. Apply `experimentSchema` after `provenanceSchema`.
+Use `@acceleratorsdk/data/experiments` for deterministic weighted assignment and `@acceleratorsdk/data/experiments/postgres` for persistence. Apply `experimentSchema` after `provenanceSchema`.
 
 Define an immutable experiment version with a seed, ordered control and treatment arms, explicit code and configuration versions, and references to registered dataset artifacts. Each arm carries an independent parameter set. Each run pins one specification version, so editing a later version cannot change prior assignments. Use stable, pseudonymous subject identifiers.
 

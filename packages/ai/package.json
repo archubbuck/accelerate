@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/ai",
+  "name": "@acceleratorsdk/ai",
   "version": "0.4.9",
   "description": "Accelerate — Model gateways, prompts, structured output, agents and evaluation.",
   "keywords": [
@@ -81,10 +81,10 @@
     "tag": "latest"
   },
   "dependencies": {
-    "@accelerate/messaging": "0.3.0",
-    "@accelerate/testing": "0.1.10",
-    "@accelerate/core": "0.2.0",
-    "@accelerate/data": "0.8.0"
+    "@acceleratorsdk/messaging": "0.3.0",
+    "@acceleratorsdk/testing": "0.1.10",
+    "@acceleratorsdk/core": "0.2.0",
+    "@acceleratorsdk/data": "0.8.0"
   },
   "devDependencies": {
     "@accelerate/agents-core": "0.1.0",

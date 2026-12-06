@@ -1,7 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, input, signal,
 } from "@angular/core";
-import { createDataTable, type DataTableCell } from "@accelerate/ui/data-table";
+import { createDataTable, type DataTableCell } from "@acceleratorsdk/ui/data-table";
 
 /** The shared table with sorting, filtering, grouping, coloring and column visibility. */
 @Component({

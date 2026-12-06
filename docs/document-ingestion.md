@@ -1,6 +1,6 @@
 # Document ingestion
 
-Use `@accelerate/data/document-ingestion` for source and extractor contracts and the UTF-8 plain-text extractor. Use `@accelerate/data/document-ingestion/postgres` for persistence. Apply `documentIngestionSchema` after `provenanceSchema`.
+Use `@acceleratorsdk/data/document-ingestion` for source and extractor contracts and the UTF-8 plain-text extractor. Use `@acceleratorsdk/data/document-ingestion/postgres` for persistence. Apply `documentIngestionSchema` after `provenanceSchema`.
 
 Provide a trusted source adapter that opens a byte stream with a known size and reports the source version, content type, retrieval time and optional modification time. Use a custom extractor for other formats. Choose extractors in application code, and isolate untrusted file formats before running parser code.
 

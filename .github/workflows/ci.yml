@@ -133,8 +133,8 @@ jobs:
         env:
           WAVE7_TEST_DATABASE_URL: ${{ env.AUTHORIZATION_TEST_DATABASE_URL }}
         run: |
-          pnpm --filter @accelerate/messaging... build
-          pnpm --filter @accelerate/messaging test
+          pnpm --filter @acceleratorsdk/messaging... build
+          pnpm --filter @acceleratorsdk/messaging test
       - name: Verify durable event subscriptions on PostgreSQL and Redis
         env:
           WAVE7_TEST_DATABASE_URL: ${{ env.AUTHORIZATION_TEST_DATABASE_URL }}

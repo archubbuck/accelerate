@@ -22,10 +22,10 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@accelerate/angular": "workspace:*",
-    "@accelerate/react": "workspace:*",
-    "@accelerate/sdk": "workspace:*",
-    "@accelerate/ui": "workspace:*",
+    "@acceleratorsdk/angular": "workspace:*",
+    "@acceleratorsdk/react": "workspace:*",
+    "@acceleratorsdk/sdk": "workspace:*",
+    "@acceleratorsdk/ui": "workspace:*",
     "@modelcontextprotocol/client": "2.4.0",
     "@types/node": "22.15.3",
     "playwright-core": "1.65.2",

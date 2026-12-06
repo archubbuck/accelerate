@@ -8,7 +8,7 @@ export function validateManifest(m) {
   if(!record(m)) return ['Manifest must be an object'];
   if(typeof m.id!=='string'||!idPattern.test(m.id)) errors.push('Invalid operation identifier');
   if(typeof m.version!=='string'||!versionPattern.test(m.version)) errors.push('Invalid operation version');
-  if(typeof m.package!=='string'||!m.package.startsWith('@accelerate/')) errors.push('Invalid package owner');
+  if(typeof m.package!=='string'||!/^@(?:accelerate|acceleratorsdk)\//.test(m.package)) errors.push('Invalid package owner');
   if(typeof m.description!=='string'||!m.description.trim()) errors.push('Description required');
   if(typeof m.mutatesProject!=='boolean') errors.push('Mutation declaration required');
   if(!Array.isArray(m.modes)||!m.modes.length||m.modes.some(x=>!modes.includes(x))||new Set(m.modes).size!==m.modes.length) errors.push('Invalid execution modes');

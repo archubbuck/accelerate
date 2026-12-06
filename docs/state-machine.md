@@ -1,6 +1,6 @@
 # Typed state machines
 
-Install `@accelerate/core` and import `createStateMachine` from `@accelerate/core/state-machine`. Model events as a discriminated union and define their permitted transitions. Use optional guards, metadata, and exit, transition, and entry reducers. A terminal state rejects all further events.
+Install `@acceleratorsdk/core` and import `createStateMachine` from `@acceleratorsdk/core/state-machine`. Model events as a discriminated union and define their permitted transitions. Use optional guards, metadata, and exit, transition, and entry reducers. A terminal state rejects all further events.
 
 ```ts
 const machine = createStateMachine(definition, store);

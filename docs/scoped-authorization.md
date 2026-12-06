@@ -1,12 +1,12 @@
 # Tenant and resource authorization
 
-Install `@accelerate/identity` and use the scoped evaluator from `@accelerate/identity/authorization/scoped`. Use the PostgreSQL adapter from `@accelerate/identity/authorization/postgres/scoped`. Apply `scopedAuthorizationSchema` after the existing authorization schema. Existing single-tenant RBAC continues to use `@accelerate/identity/authorization`.
+Install `@acceleratorsdk/identity` and use the scoped evaluator from `@acceleratorsdk/identity/authorization/scoped`. Use the PostgreSQL adapter from `@acceleratorsdk/identity/authorization/postgres/scoped`. Apply `scopedAuthorizationSchema` after the existing authorization schema. Existing single-tenant RBAC continues to use `@acceleratorsdk/identity/authorization`.
 
 Scopes are explicit. A global assignment grants global operations only. A tenant assignment grants matching tenant and resource operations inside that tenant. A resource assignment grants operations against its exact tenant, type, and ID. Resolve the active tenant from authenticated membership and load the target's scope from trusted server data.
 
 ```ts
-import { createScopedAuthorization, ownerOnlyPolicy } from '@accelerate/identity/authorization/scoped';
-import { createPostgresScopedGrantStore } from '@accelerate/identity/authorization/postgres/scoped';
+import { createScopedAuthorization, ownerOnlyPolicy } from '@acceleratorsdk/identity/authorization/scoped';
+import { createPostgresScopedGrantStore } from '@acceleratorsdk/identity/authorization/postgres/scoped';
 
 const authorization = createScopedAuthorization({
   permissions,

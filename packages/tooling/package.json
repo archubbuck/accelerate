@@ -1,5 +1,5 @@
 {
-  "name": "@accelerate/tooling",
+  "name": "@acceleratorsdk/tooling",
   "version": "0.1.0",
   "description": "Accelerate — Scaffolding, agent operations, AST tools and developer presets.",
   "keywords": [

@@ -1,5 +1,5 @@
 import { Directive, DestroyRef, ElementRef, afterNextRender, inject, output } from "@angular/core";
-import { attachComponentBehavior, componentParts, type ComponentBehavior, type ComponentValueEvent } from "@accelerate/ui/components";
+import { attachComponentBehavior, componentParts, type ComponentBehavior, type ComponentValueEvent } from "@acceleratorsdk/ui/components";
 
 function connectBehavior(behavior: ComponentBehavior) {
   const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

@@ -4,7 +4,7 @@ test('only a confirmed npm 404 permits publication',()=>{assert.equal(classifyLo
 
 test('routine publishing selects canonical packages and a legacy patch is explicit', () => {
   const legacy = { name: '@accelerate/http-core', tag: 'latest' };
-  const stable = { name: '@accelerate/http', tag: 'latest' };
+  const stable = { name: '@acceleratorsdk/http', tag: 'latest' };
   const families = { [stable.name]: {} };
   assert.deepEqual(publicationTargets([legacy, stable], 'publish', families), [stable]);
   assert.deepEqual(publicationTargets([legacy, stable], 'publish-legacy', families, legacy.name), [legacy]);
