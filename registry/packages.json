@@ -2705,9 +2705,9 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": [],
-      "description": "Accelerate — Shared component catalog, theme, application state, forms, notifications, tables and administration UI.",
+      "description": "Accelerate — Shared component catalog, theme, application state, forms, notifications, tables, page annotations, and administration UI.",
       "publication": {
         "status": "unpublished"
       },
@@ -2725,7 +2725,7 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": [
         "config",
         "http",
@@ -2757,7 +2757,7 @@
       "lifecycle": "in-progress",
       "priority": "P1",
       "wave": 9,
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": [
         "config",
         "http",

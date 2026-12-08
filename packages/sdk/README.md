@@ -14,9 +14,9 @@ Choose the package you need. For the HTTP family, run `npm install @accelerators
 | [@acceleratorsdk/messaging](https://www.npmjs.com/package/@acceleratorsdk/messaging) | 0.3.0 | Events, jobs, workflows, scheduling and transactional outbox. |
 | [@acceleratorsdk/observability](https://www.npmjs.com/package/@acceleratorsdk/observability) | 0.1.0 | Logging, metrics, tracing, diagnostics and health checks. |
 | [@acceleratorsdk/config](https://www.npmjs.com/package/@acceleratorsdk/config) | 0.1.0 | Configuration, secrets and feature flags. |
-| [@acceleratorsdk/ui](https://www.npmjs.com/package/@acceleratorsdk/ui) | 0.4.0 | Shared component catalog, theme, application state, forms, notifications, tables and administration UI. |
-| [@acceleratorsdk/react](https://www.npmjs.com/package/@acceleratorsdk/react) | 0.4.0 | React bindings and standalone styled components from the shared UI catalog. |
-| [@acceleratorsdk/angular](https://www.npmjs.com/package/@acceleratorsdk/angular) | 0.2.0 | Angular bindings and standalone styled components from the shared UI catalog. |
+| [@acceleratorsdk/ui](https://www.npmjs.com/package/@acceleratorsdk/ui) | 0.4.1 | Shared component catalog, theme, application state, forms, notifications, tables, page annotations, and administration UI. |
+| [@acceleratorsdk/react](https://www.npmjs.com/package/@acceleratorsdk/react) | 0.4.1 | React bindings and standalone styled components from the shared UI catalog. |
+| [@acceleratorsdk/angular](https://www.npmjs.com/package/@acceleratorsdk/angular) | 0.2.1 | Angular bindings and standalone styled components from the shared UI catalog. |
 | [@acceleratorsdk/ai](https://www.npmjs.com/package/@acceleratorsdk/ai) | 0.4.9 | Model gateways, prompts, structured output, agents and evaluation. |
 | [@acceleratorsdk/testing](https://www.npmjs.com/package/@acceleratorsdk/testing) | 0.1.10 | Fixtures, transport helpers, contract and architecture tests. |
 | [@acceleratorsdk/tooling](https://www.npmjs.com/package/@acceleratorsdk/tooling) | 0.1.0 | Scaffolding, agent operations, AST tools and developer presets. |
@@ -29,7 +29,7 @@ Choose the package you need. For the HTTP family, run `npm install @accelerators
 - `@acceleratorsdk/http` — `@acceleratorsdk/http/streaming`, `@acceleratorsdk/http/streaming/memory`, `@acceleratorsdk/http/streaming/websocket`
 - `@acceleratorsdk/data` — `@acceleratorsdk/data/document-ingestion`, `@acceleratorsdk/data/document-ingestion/postgres`, `@acceleratorsdk/data/experiments`, `@acceleratorsdk/data/experiments/postgres`, `@acceleratorsdk/data/ledger`, `@acceleratorsdk/data/ledger/memory`, `@acceleratorsdk/data/ledger/postgres`, `@acceleratorsdk/data/provenance`, `@acceleratorsdk/data/provenance/postgres`, `@acceleratorsdk/data/search`, `@acceleratorsdk/data/search/memory`, `@acceleratorsdk/data/search/postgres`, `@acceleratorsdk/data/storage`, `@acceleratorsdk/data/storage/memory`, `@acceleratorsdk/data/storage/s3`, `@acceleratorsdk/data/time-series`, `@acceleratorsdk/data/time-series/postgres`
 - `@acceleratorsdk/messaging` — `@acceleratorsdk/messaging/notifications`, `@acceleratorsdk/messaging/notifications/email`, `@acceleratorsdk/messaging/notifications/postgres`, `@acceleratorsdk/messaging/notifications/webhook`
-- `@acceleratorsdk/ui` — `@acceleratorsdk/ui/admin-console`, `@acceleratorsdk/ui/admin-console.css`, `@acceleratorsdk/ui/components`, `@acceleratorsdk/ui/data-table`, `@acceleratorsdk/ui/data-table.css`, `@acceleratorsdk/ui/theme.css`
+- `@acceleratorsdk/ui` — `@acceleratorsdk/ui/admin-console`, `@acceleratorsdk/ui/admin-console.css`, `@acceleratorsdk/ui/annotation-toolbar`, `@acceleratorsdk/ui/annotation-toolbar.css`, `@acceleratorsdk/ui/components`, `@acceleratorsdk/ui/data-table`, `@acceleratorsdk/ui/data-table.css`, `@acceleratorsdk/ui/theme.css`
 - `@acceleratorsdk/react` — `@acceleratorsdk/react/components`
 - `@acceleratorsdk/angular` — `@acceleratorsdk/angular/components`
 - `@acceleratorsdk/ai` — `@acceleratorsdk/ai/agents/durable`, `@acceleratorsdk/ai/usage/budgets`, `@acceleratorsdk/ai/usage/postgres`
@@ -269,6 +269,8 @@ Use the subpaths below. Update related imports together wherever your app shares
 | `@accelerate/ui` | `@acceleratorsdk/ui` |
 | `@accelerate/ui/admin-console` | `@acceleratorsdk/ui/admin-console` |
 | `@accelerate/ui/admin-console.css` | `@acceleratorsdk/ui/admin-console.css` |
+| `@accelerate/ui/annotation-toolbar` | `@acceleratorsdk/ui/annotation-toolbar` |
+| `@accelerate/ui/annotation-toolbar.css` | `@acceleratorsdk/ui/annotation-toolbar.css` |
 | `@accelerate/ui/components` | `@acceleratorsdk/ui/components` |
 | `@accelerate/ui/data-table` | `@acceleratorsdk/ui/data-table` |
 | `@accelerate/ui/data-table.css` | `@acceleratorsdk/ui/data-table.css` |
