@@ -36,13 +36,17 @@ describe("annotation toolbar", () => {
     const save = document.querySelector("main button") as HTMLButtonElement;
     const cancel = document.getElementById("cancel")!;
     const press = vi.fn();
+    const beginGesture = vi.fn();
     save.addEventListener("click", press);
+    save.addEventListener("pointerdown", beginGesture);
 
     button("Page").click();
     addComment("Tighten page spacing");
 
     button("Element").click();
+    save.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     save.click();
+    expect(beginGesture).not.toHaveBeenCalled();
     expect(press).not.toHaveBeenCalled();
     addComment("Use a shorter label");
 

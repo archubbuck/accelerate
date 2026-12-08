@@ -333,8 +333,12 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
     return node.closest("[data-annotation-id]") ?? node;
   }
 
+  function isPickingElement() {
+    return !target && (mode === "element" || mode === "group");
+  }
+
   function pick(event: Event) {
-    if (target || (mode !== "element" && mode !== "group")) return;
+    if (!isPickingElement()) return;
     const node = hit(event.target);
     if (!node) return;
     event.preventDefault();
@@ -380,9 +384,12 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
     status.textContent = "Comment added.";
   }, on);
 
+  document.addEventListener("pointerdown", event => {
+    if (isPickingElement() && hit(event.target)) event.stopImmediatePropagation();
+  }, { ...on, capture: true });
   document.addEventListener("click", pick, { ...on, capture: true });
   document.addEventListener("pointermove", event => {
-    if (target || (mode !== "element" && mode !== "group")) return;
+    if (!isPickingElement()) return;
     const node = hit(event.target);
     if (node !== hovered) {
       hovered = node;

@@ -27,6 +27,14 @@ Open [localhost:4300](http://localhost:4300).
 - Use **Color** to mark rows by type, status, or priority, and **Columns** to choose the visible fields. Select a work item type to show its custom columns.
 - View settings are saved in the current browser and restored when you return to the page.
 
+## Annotate Workbranch
+
+Choose **Annotate page** at the bottom of any Workbranch view. Comment on the
+current page, select a canvas card or work-item title, draw a region, or select
+a group of elements. Comments stay available as you navigate between views.
+Use **Copy AI prompt** to copy the comments with their routes and targets, then
+paste the prompt into a coding assistant. Reloading the app clears the comments.
+
 ## Configure work item types
 
 - Open **Types** to customize Milestone, Epic, Task, and Bug or create a type from scratch. Set its name, description, color, and icon.
