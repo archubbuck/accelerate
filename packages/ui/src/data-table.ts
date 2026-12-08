@@ -1,3 +1,5 @@
+import { createTable, type TableDataProvider, type TableQuery } from "@acceleratorsdk/ui/tables";
+
 export type DataTableCell = string | HTMLElement;
 type Row = readonly DataTableCell[];
 type Panel = "Filter" | "Group" | "Sort" | "Color" | "Columns";
@@ -12,6 +14,28 @@ interface TableViewState {
   group: number;
   color: number;
   hidden: Set<number>;
+}
+
+export interface ServerDataTableOptions<RowData> {
+  readonly caption: string;
+  readonly columns: readonly { readonly id: string; readonly label: string; readonly sortable?: boolean }[];
+  readonly provider: TableDataProvider<RowData>;
+  readonly cells: (row: RowData) => Row;
+  readonly initialQuery?: TableQuery;
+  readonly pageSizes?: readonly number[];
+  readonly filterable?: boolean;
+  readonly filterDebounceMs?: number;
+  readonly hideCaption?: boolean;
+}
+
+interface ServerView {
+  readonly ids: readonly string[];
+  readonly sortable: ReadonlySet<string>;
+  readonly filterable: boolean;
+  readonly pageSizes: readonly number[];
+  read(): { query: TableQuery; rows: readonly Row[]; total?: number; loading: boolean; failed: boolean };
+  load(query: TableQuery): void;
+  onRender(render: () => void): void;
 }
 
 export type DataTableView = (caption: string, columns: string[], rows: readonly Row[]) => HTMLElement;
@@ -36,8 +60,12 @@ function button(label: string, action: () => void): HTMLButtonElement {
 
 /** Creates a table renderer with independent settings for each caption. Call the renderer in the browser. */
 export function createDataTable({ hideCaption = false }: { hideCaption?: boolean } = {}): DataTableView {
+  return createDataTableView(hideCaption);
+}
+
+function createDataTableView(hideCaption: boolean, server?: ServerView) {
   const views = new Map<string, TableViewState>();
-  return (caption, columns, rows) => {
+  return (caption: string, columns: string[], rows: readonly Row[]) => {
     const signature = JSON.stringify(columns);
     const saved = views.get(caption);
     const state: TableViewState = saved?.columns === signature ? saved : {
@@ -56,12 +84,20 @@ export function createDataTable({ hideCaption = false }: { hideCaption?: boolean
     const count = element("span", "", "acc-data-table-count");
     count.setAttribute("role", "status");
     let open: Panel | undefined;
-    const triggers = panels.map(panel => button(panel, () => {
+    const availablePanels = server
+      ? panels.filter(panel => panel !== "Group" && (panel !== "Filter" || server.filterable)
+          && (panel !== "Sort" || server.sortable.size > 0))
+      : panels;
+    const triggers = availablePanels.map(panel => button(panel, () => {
       open = open === panel ? undefined : panel;
       renderSettings();
     }));
     toolbar.append(...triggers, count);
     frame.append(toolbar, settings, region);
+    const pagination = element("div", "", "acc-data-table-toolbar");
+    pagination.setAttribute("role", "group");
+    pagination.setAttribute("aria-label", caption + " pagination");
+    if (server) frame.append(pagination);
 
     function select(label: string, options: ReadonlyArray<readonly [number | string, string]>, value: number | string, change: (value: string) => void) {
       const control = element("select", "", "acc-field-input");
@@ -83,9 +119,39 @@ export function createDataTable({ hideCaption = false }: { hideCaption?: boolean
     }
 
     function renderSettings() {
-      for (const [index, trigger] of triggers.entries()) trigger.setAttribute("aria-expanded", String(panels[index] === open));
+      for (const [index, trigger] of triggers.entries()) trigger.setAttribute("aria-expanded", String(availablePanels[index] === open));
       settings.replaceChildren();
       settings.hidden = !open;
+      if (server && open === "Filter") {
+        const input = element("input", "", "acc-field-input");
+        input.type = "search";
+        input.setAttribute("aria-label", "Filter rows");
+        input.placeholder = "Search rows";
+        input.value = server.read().query.filter ?? "";
+        input.addEventListener("input", () => {
+          const query = server.read().query;
+          server.load({ ...query, page: 0, filter: input.value.trim() || undefined });
+        });
+        settings.append(input);
+        return;
+      }
+      if (server && open === "Sort") {
+        const options = [...server.sortable].map(id => [id, columns[server.ids.indexOf(id)]] as const);
+        const sort = server.read().query.sort;
+        const field = select("Sort field", [["", "None"], ...options], sort?.column ?? "", column => {
+          server.load({ ...server.read().query, page: 0, sort: column ? { column, direction: sort?.direction ?? "asc" } : undefined });
+          renderSettings();
+          settings.querySelector("select")?.focus();
+        });
+        const direction = select("Sort direction", [["asc", "Ascending"], ["desc", "Descending"]], sort?.direction ?? "asc", value => {
+          if (field.value) server.load({ ...server.read().query, page: 0, sort: {
+            column: field.value, direction: value === "desc" ? "desc" : "asc",
+          } });
+        });
+        direction.disabled = !sort;
+        settings.append(field, direction);
+        return;
+      }
       if (open === "Filter") {
         if (state.filters.length > 1) {
           settings.append(select("Match filters", [["all", "Match all filters"], ["any", "Match any filter"]], state.matchAny ? "any" : "all", value => {
@@ -161,7 +227,52 @@ export function createDataTable({ hideCaption = false }: { hideCaption?: boolean
       }
     }
 
+    function renderServerRows(view: ServerView) {
+      const { query, rows: pageRows, total, loading, failed } = view.read();
+      const pageCount = Math.max(1, Math.ceil((total ?? 0) / query.pageSize));
+      count.textContent = loading ? "Loading rows…" : failed ? "Could not load rows." : (total ?? 0) + (total === 1 ? " result" : " results");
+      region.setAttribute("aria-busy", String(loading));
+      region.replaceChildren();
+      if (failed) {
+        region.append(button("Retry", () => {
+          region.focus();
+          view.load(query);
+        }));
+      } else if (!loading && pageRows.length) {
+        const sort = query.sort && { column: view.ids.indexOf(query.sort.column), direction: query.sort.direction };
+        region.append(renderTable(caption, columns, new Map([["", pageRows]]), state, hideCaption, sort));
+      } else if (!loading) {
+        region.append(element("p", query.filter ? "No matching rows." : "No results.", "acc-data-table-empty"));
+      }
+      previous.disabled = loading || failed || query.page === 0;
+      next.disabled = loading || failed || query.page + 1 >= pageCount;
+      pageStatus.textContent = "Page " + (query.page + 1) + (total === undefined ? "" : " of " + pageCount);
+    }
+
+    const move = (offset: number) => {
+      if (!server) return;
+      const query = server.read().query;
+      pagination.focus();
+      server.load({ ...query, page: query.page + offset });
+    };
+    const previous = button("Previous page", () => move(-1));
+    const next = button("Next page", () => move(1));
+    const pageStatus = element("span");
+    if (server) {
+      pagination.tabIndex = -1;
+      pageStatus.setAttribute("role", "status");
+      const sizes = server.pageSizes.map(size => [size, String(size)] as const);
+      pagination.append(previous, pageStatus, next,
+        select("Rows per page", sizes, server.read().query.pageSize, value => {
+          server.load({ ...server.read().query, page: 0, pageSize: Number(value) });
+        }));
+    }
+
     function renderRows() {
+      if (server) {
+        renderServerRows(server);
+        return;
+      }
       const active = state.filters.filter(rule => rule.value.trim());
       const matches = (row: Row, rule: Rule) =>
         valueOf(row[rule.column]).toLocaleLowerCase().includes(rule.value.trim().toLocaleLowerCase());
@@ -193,7 +304,7 @@ export function createDataTable({ hideCaption = false }: { hideCaption?: boolean
 
     frame.addEventListener("keydown", event => {
       if (event.key !== "Escape" || !open) return;
-      const trigger = triggers[panels.indexOf(open)];
+      const trigger = triggers[availablePanels.indexOf(open)];
       open = undefined;
       renderSettings();
       trigger.focus();
@@ -201,11 +312,15 @@ export function createDataTable({ hideCaption = false }: { hideCaption?: boolean
     });
     renderSettings();
     renderRows();
+    server?.onRender(renderRows);
     return frame;
   };
 }
 
-function renderTable(caption: string, columns: string[], groups: Map<string, Row[]>, state: TableViewState, hideCaption: boolean): HTMLTableElement {
+function renderTable(
+  caption: string, columns: string[], groups: ReadonlyMap<string, readonly Row[]>,
+  state: TableViewState, hideCaption: boolean, sort?: Sort,
+): HTMLTableElement {
   const visible = columns.map((label, index) => ({ label, index })).filter(column => !state.hidden.has(column.index));
   const table = element("table", "", "acc-table");
   table.setAttribute("role", "table");
@@ -216,9 +331,10 @@ function renderTable(caption: string, columns: string[], groups: Map<string, Row
   head.setAttribute("role", "rowgroup");
   const headings = head.insertRow();
   headings.setAttribute("role", "row");
-  for (const { label } of visible) {
+  for (const { label, index } of visible) {
     const header = element("th", label);
     header.scope = "col";
+    if (sort?.column === index) header.setAttribute("aria-sort", sort.direction === "asc" ? "ascending" : "descending");
     header.setAttribute("role", "columnheader");
     headings.append(header);
   }
@@ -255,4 +371,79 @@ function renderTable(caption: string, columns: string[], groups: Map<string, Row
     }
   }
   return table;
+}
+
+
+/** Mounts a controlled table in the browser. Dispose it when the owning view unmounts. */
+export function mountServerDataTable<RowData>(host: HTMLElement, options: ServerDataTableOptions<RowData>): () => void {
+  const { caption, columns, provider, cells, initialQuery = { page: 0, pageSize: 10 }, hideCaption } = options;
+  const filterDebounceMs = options.filterDebounceMs ?? 250;
+  const ids = columns.map(column => column.id);
+  const sortable = new Set(columns.filter(column => column.sortable !== false).map(column => column.id));
+  const pageSizes = [...new Set([...(options.pageSizes ?? [10, 25, 50]), initialQuery.pageSize])].sort((a, b) => a - b);
+  if (!ids.length || ids.some(id => !id.trim()) || new Set(ids).size !== ids.length
+      || pageSizes.some(size => !Number.isSafeInteger(size) || size < 1)
+      || !Number.isSafeInteger(filterDebounceMs) || filterDebounceMs < 0 || filterDebounceMs > 2_147_483_647
+      || !Number.isSafeInteger(initialQuery.page) || initialQuery.page < 0
+      || (initialQuery.sort && !sortable.has(initialQuery.sort.column))
+      || (options.filterable === false && initialQuery.filter)) {
+    throw new RangeError("Invalid server table columns, capabilities, or initial query");
+  }
+
+  let lastFilter = initialQuery.filter;
+  const table = createTable<RowData>({
+    async load(query, signal) {
+      try {
+        const filterChanged = lastFilter !== query.filter;
+        lastFilter = query.filter;
+        if (filterChanged && filterDebounceMs > 0) {
+          await new Promise<void>((resolve, reject) => {
+            const timer = globalThis.setTimeout(() => {
+              signal.removeEventListener("abort", abort);
+              resolve();
+            }, filterDebounceMs);
+            function abort() {
+              globalThis.clearTimeout(timer);
+              reject(signal.reason);
+            }
+            signal.addEventListener("abort", abort, { once: true });
+          });
+        }
+        signal.throwIfAborted();
+        const result = await provider.load(query, signal);
+        if (!Number.isSafeInteger(result.total) || result.total < 0 || result.rows.length > query.pageSize
+            || result.rows.length > Math.max(0, result.total - query.page * query.pageSize)) {
+          throw new Error("Invalid server table page");
+        }
+        return result;
+      } catch (error) {
+        throw error instanceof Error ? error : new Error("Could not load server table");
+      }
+    },
+  }, initialQuery);
+  const frame = createDataTableView(hideCaption ?? false, {
+    ids, sortable, pageSizes, filterable: options.filterable !== false,
+    read() {
+      const { query, page, loading, error } = table.getSnapshot();
+      return { query, rows: page?.rows.map(cells) ?? [], total: page?.total, loading, failed: error !== undefined };
+    },
+    load: query => { void table.load(query); },
+    onRender(render) {
+      table.subscribe(() => {
+        const { page, query } = table.getSnapshot();
+        const lastIndex = Math.max(0, Math.ceil((page?.total ?? 0) / query.pageSize) - 1);
+        if (page && query.page > lastIndex) {
+          void table.load({ ...query, page: lastIndex });
+          return;
+        }
+        render();
+      });
+    },
+  })(caption, columns.map(column => column.label), []);
+  host.replaceChildren(frame);
+  void table.load();
+  return () => {
+    table.dispose();
+    frame.remove();
+  };
 }
