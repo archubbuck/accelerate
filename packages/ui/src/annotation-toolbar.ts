@@ -101,11 +101,10 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
     return node;
   }
 
-  function button(label: string, handler: () => void, variant = "ghost") {
-    const node = element("button", "acc-button");
+  function button(label: string, handler: () => void, style = "quiet") {
+    const node = element("button", "acc-annotation-button");
     node.type = "button";
-    node.dataset.variant = variant;
-    node.dataset.size = "sm";
+    node.dataset.style = style;
     node.textContent = label;
     node.addEventListener("click", handler, on);
     return node;
@@ -114,8 +113,13 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
   const root = element("div", "acc-annotation");
   const toolbar = element("section", "acc-annotation-panel");
   toolbar.setAttribute("aria-label", "Page annotations");
+  const header = element("div", "acc-annotation-header");
   const actions = element("div", "acc-annotation-actions");
+  actions.setAttribute("role", "group");
+  actions.setAttribute("aria-label", "Annotation targets");
   const details = element("div", "acc-annotation-details");
+  const picker = element("div", "acc-annotation-picker");
+  const pickerActions = element("div", "acc-annotation-footer");
   const hint = element("p", "acc-annotation-hint");
   hint.setAttribute("role", "status");
   const status = element("div", "acc-annotation-status");
@@ -134,7 +138,9 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
   commentLabel.append(comment);
   const submit = button("Add comment", () => undefined, "primary");
   submit.type = "submit";
-  editor.append(commentLabel, submit);
+  const editorActions = element("div", "acc-annotation-footer");
+  editorActions.append(button("Cancel", () => reset(true)), submit);
+  editor.append(commentLabel, editorActions);
   const review = element("ol", "acc-annotation-comments");
   const manualCopy = element("textarea", "acc-annotation-prompt");
   manualCopy.readOnly = true;
@@ -143,20 +149,20 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
 
   const open = button("Annotate page", () => {
     actions.hidden = !actions.hidden;
-    open.setAttribute("aria-expanded", String(!actions.hidden));
     if (actions.hidden) {
       visibleAnnotation = null;
       manualCopy.hidden = true;
       status.textContent = "";
+      renderReview();
       reset();
     } else {
+      render();
       modeButtons[0].focus();
     }
-  }, "outline");
-  open.setAttribute("aria-expanded", "false");
+  }, "launcher");
 
   const modeButtons = (Object.keys(targetLabels) as AnnotationTarget["kind"][]).map(kind => {
-    const control = button(targetLabels[kind], () => start(kind));
+    const control = button(targetLabels[kind], () => start(kind), "target");
     control.dataset.annotationMode = kind;
     return control;
   });
@@ -165,13 +171,16 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
     if (mode === "group" && elements.length >= 2) {
       choose({ kind: "group", elements: elements.map(describeElement) });
     }
-  }, "outline");
+  }, "primary");
   const cancel = button("Cancel", () => reset(true));
   const copy = button("Copy AI prompt", () => void copyPrompt(), "primary");
 
-  actions.append(...modeButtons, copy);
-  details.append(hint, confirm, cancel, editor, review, manualCopy);
-  toolbar.append(open, actions, details, status);
+  header.append(open, copy);
+  actions.append(...modeButtons);
+  pickerActions.append(cancel, confirm);
+  picker.append(hint, pickerActions);
+  details.append(picker, editor, review, manualCopy);
+  toolbar.append(header, actions, details, status);
   root.append(drawing, outlines, toolbar);
   host.append(root);
 
@@ -222,15 +231,18 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
 
   function render() {
     const picking = target ? null : mode;
+    toolbar.toggleAttribute("data-expanded", !actions.hidden);
+    open.setAttribute("aria-expanded", String(!actions.hidden));
+    copy.hidden = actions.hidden;
     drawing.hidden = picking !== "region";
     hint.textContent = picking ? targetHints[picking] : "";
-    hint.hidden = !hint.textContent;
+    picker.hidden = !picking;
     confirm.hidden = !(picking && mode === "group");
     confirm.disabled = [...selected].filter(node => node.isConnected).length < 2;
-    cancel.hidden = mode === null;
     editor.hidden = !target;
     review.hidden = actions.hidden || mode !== null || annotations.length === 0;
     copy.disabled = annotations.length === 0;
+    copy.dataset.style = mode ? "quiet" : "primary";
     open.textContent = annotations.length ? `Annotate page (${annotations.length})` : "Annotate page";
     for (const control of modeButtons) {
       control.disabled = !!target;
@@ -292,7 +304,7 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
           ? `Open ${annotation.path} to see this target.`
           : "";
         paint();
-      });
+      }, "summary");
       summary.setAttribute("aria-pressed", String(visibleAnnotation === annotation));
       const note = element("p");
       note.textContent = annotation.comment;

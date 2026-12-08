@@ -103,4 +103,26 @@ describe("annotation toolbar", () => {
     expect(press).toHaveBeenCalledTimes(2);
     expect(host.children).toHaveLength(0);
   });
+
+  it("keeps copy and saved comments available when the toolbar reopens", () => {
+    button("Page").click();
+    addComment("Adjust the layout");
+
+    const launcher = button("Annotate page (1)");
+    const copy = button("Copy AI prompt");
+    const review = host.querySelector("ol")!;
+    expect(copy.hidden).toBe(false);
+    expect(review.hidden).toBe(false);
+
+    launcher.click();
+    expect(launcher.getAttribute("aria-expanded")).toBe("false");
+    expect(copy.hidden).toBe(true);
+    expect(review.hidden).toBe(true);
+
+    launcher.click();
+    expect(launcher.getAttribute("aria-expanded")).toBe("true");
+    expect(copy.hidden).toBe(false);
+    expect(review.hidden).toBe(false);
+    expect(review.textContent).toContain("Adjust the layout");
+  });
 });

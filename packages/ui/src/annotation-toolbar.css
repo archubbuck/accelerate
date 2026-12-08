@@ -1,8 +1,12 @@
 .acc-annotation {
   --acc-annotation-accent: var(--acc-primary, #2358a9);
+  --acc-annotation-on-accent: var(--acc-on-primary, #fff);
   --acc-annotation-border: var(--acc-border, #cbd5e1);
   --acc-annotation-surface: var(--acc-surface, #fff);
   --acc-annotation-text: var(--acc-text, #172033);
+  --acc-annotation-muted: var(--acc-muted, #475569);
+  --acc-annotation-selected: var(--acc-selected, #eaf0f6);
+  --acc-annotation-inset: color-mix(in srgb, var(--acc-annotation-text) 4%, var(--acc-annotation-surface));
   --acc-annotation-layer: 1000;
 }
 
@@ -18,97 +22,224 @@
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% - 1.5rem);
-  max-height: min(65vh, 32rem);
-  overflow: auto;
   box-sizing: border-box;
-  padding: .5rem;
   border: 1px solid var(--acc-annotation-border);
-  border-radius: .85rem;
+  border-radius: 1rem;
   background: var(--acc-annotation-surface);
   color: var(--acc-annotation-text);
-  box-shadow: 0 6px 28px #0f172a29;
-  font: 500 .875rem/1.45 system-ui, sans-serif;
+  box-shadow: 0 8px 30px #0f172a40;
+  font: 500 .875rem/1.45 var(--acc-font, system-ui, sans-serif);
 }
 
-.acc-annotation-panel > .acc-button,
+.acc-annotation-panel[data-expanded] {
+  display: grid;
+  gap: .75rem;
+  width: min(27rem, calc(100% - 1.5rem));
+  max-height: min(68vh, 30rem);
+  overflow: auto;
+  padding: .875rem;
+}
+
+.acc-annotation-header,
+.acc-annotation-footer {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.acc-annotation-header {
+  justify-content: space-between;
+}
+
+.acc-annotation-footer {
+  justify-content: flex-end;
+}
+
 .acc-annotation-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .375rem;
+  padding: .25rem;
+  border: 1px solid var(--acc-annotation-border);
+  border-radius: .75rem;
+  background: var(--acc-annotation-inset);
+}
+
+.acc-annotation-button {
   display: inline-flex;
   align-items: center;
-  vertical-align: middle;
+  justify-content: center;
+  gap: .5rem;
+  min-block-size: 2.75rem;
+  min-inline-size: 0;
+  padding: .375rem .625rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
 }
 
-.acc-annotation-actions {
-  gap: .2rem;
-  flex-wrap: wrap;
+.acc-annotation-button:focus-visible,
+.acc-annotation-panel textarea:focus-visible {
+  outline: 2px solid var(--acc-focus, var(--acc-annotation-accent));
+  outline-offset: 1px;
 }
 
-.acc-annotation-panel .acc-button {
-  min-block-size: 2.25rem;
+.acc-annotation-button:disabled {
+  opacity: .55;
+  cursor: default;
 }
 
-.acc-annotation-panel button[aria-pressed="true"] {
-  outline: 1px solid var(--acc-annotation-accent);
-  outline-offset: -2px;
+.acc-annotation-button:not(:disabled):hover,
+.acc-annotation-button[aria-pressed="true"] {
+  background: var(--acc-annotation-selected);
 }
 
-.acc-annotation-details > :not([hidden]),
-.acc-annotation-status:not(:empty) {
-  margin-block: .35rem 0;
+.acc-annotation-button[data-style="launcher"] {
+  padding-inline: .875rem;
+}
+
+.acc-annotation-button[data-style="launcher"]::after {
+  content: "";
+  width: .36rem;
+  height: .36rem;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(2px) rotate(225deg);
+}
+
+.acc-annotation-panel[data-expanded] .acc-annotation-button[data-style="launcher"] {
+  justify-content: flex-start;
+  padding-inline: .375rem;
+  text-align: start;
+}
+
+.acc-annotation-button[data-style="launcher"][aria-expanded="true"]::after {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.acc-annotation-button[data-style="target"] {
+  padding-inline: .25rem;
+  color: var(--acc-annotation-muted);
+}
+
+.acc-annotation-button[data-style="target"][aria-pressed="true"] {
+  border-color: var(--acc-annotation-border);
+  color: var(--acc-annotation-text);
+  opacity: 1;
+}
+
+.acc-annotation-button[data-style="primary"] {
+  background: var(--acc-annotation-accent);
+  color: var(--acc-annotation-on-accent);
+  padding-inline: .875rem;
+}
+
+.acc-annotation-button[data-style="primary"]:not(:disabled):hover {
+  background: var(--acc-primary-hover, var(--acc-annotation-accent));
+}
+
+.acc-annotation-button[data-style="primary"]:disabled {
+  background: var(--acc-annotation-inset);
+  color: var(--acc-annotation-muted);
+}
+
+.acc-annotation-details {
+  display: grid;
+  gap: .75rem;
+}
+
+.acc-annotation-details:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.acc-annotation-editor,
+.acc-annotation-picker {
+  display: grid;
+  gap: .625rem;
 }
 
 .acc-annotation-hint,
 .acc-annotation-status {
-  max-width: 44ch;
-  padding-inline: .35rem;
+  margin: 0;
+  padding-inline: .25rem;
+  color: var(--acc-annotation-muted);
+  font-size: .8125rem;
 }
 
-.acc-annotation-editor label,
-.acc-annotation textarea {
+.acc-annotation-status:empty {
+  display: none;
+}
+
+.acc-annotation-panel textarea {
   display: block;
-}
-
-.acc-annotation textarea {
   width: 100%;
   box-sizing: border-box;
-  margin-block: .25rem .4rem;
-  padding: .4rem .55rem;
+  padding: .625rem .75rem;
   border: 1px solid var(--acc-annotation-border);
-  border-radius: .35rem;
-  background: var(--acc-annotation-surface);
+  border-radius: .5rem;
+  background: var(--acc-annotation-inset);
   color: inherit;
   font: inherit;
+  font-size: 1rem;
   resize: vertical;
 }
 
+.acc-annotation-editor textarea {
+  margin-top: .375rem;
+}
+
 .acc-annotation-comments {
+  display: grid;
+  gap: .5rem;
   list-style: none;
+  margin: 0;
   padding: 0;
-  max-height: 12rem;
+  max-height: 11rem;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .acc-annotation-comments li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: .25rem;
+  column-gap: .375rem;
   align-items: start;
-  padding: .25rem;
-  border-top: 1px solid var(--acc-annotation-border);
+  padding: .125rem .5rem .625rem;
+  border: 1px solid var(--acc-annotation-border);
+  border-radius: .625rem;
+  background: var(--acc-annotation-inset);
 }
 
 .acc-annotation-comments li > p {
   grid-row: 2;
   grid-column: 1 / -1;
-  margin: 0;
-  padding-inline: .35rem;
+  margin: 0 .375rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.acc-annotation-comments button {
-  white-space: normal;
+.acc-annotation-comments .acc-annotation-button {
+  color: var(--acc-annotation-muted);
+  font-size: .8125rem;
   overflow-wrap: anywhere;
+}
+
+.acc-annotation-comments .acc-annotation-button[data-style="summary"] {
+  justify-content: flex-start;
+  justify-self: start;
+  padding-inline: .375rem;
   text-align: start;
+}
+
+@media (max-width: 350px) {
+  .acc-annotation-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .acc-annotation-drawing,
