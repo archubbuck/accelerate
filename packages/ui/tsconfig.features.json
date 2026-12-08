@@ -4,6 +4,6 @@
     "rootDir": "src",
     "outDir": "dist/features"
   },
-  "include": ["src/components.ts", "src/admin-console.ts", "src/data-table.ts"],
+  "include": ["src/components.ts", "src/admin-console.ts", "src/data-table.ts", "src/annotation-toolbar.ts"],
   "exclude": ["src/**/*.test.ts"]
 }

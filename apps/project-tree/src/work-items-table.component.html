@@ -130,7 +130,8 @@
               @let type = typesById().get(item.type);
               <tr class="work-items-row" [attr.data-type]="rowColor(item)">
                 <th scope="row">
-                  <button type="button" class="work-item-title" (click)="editItem.emit(item)">
+                  <button type="button" class="work-item-title" (click)="editItem.emit(item)"
+                    [attr.data-annotation-id]="'work-item-' + item.id" [attr.data-annotation-label]="displayId(item) + ' ' + item.title">
                     <span>{{ item.title }}</span>
                     <span class="node-id">{{ displayId(item) }}</span>
                   </button>

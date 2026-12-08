@@ -44,6 +44,7 @@
             @let type = typesById().get(node.type);
             <div class="node" [attr.data-type]="type?.color ?? 'Task'" [style.left.px]="node.x" [style.top.px]="node.y">
               <button type="button" class="node-card" [attr.data-node-id]="node.id"
+                [attr.data-annotation-id]="'work-item-' + node.id" [attr.data-annotation-label]="displayId(node) + ' ' + node.title"
                 [attr.aria-label]="node.title + ', ' + (type?.name ?? node.type) + ', ' + node.status"
                 (focus)="revealFocusedNode($event, node)" (click)="edit(node)">
                 @if (node.parentId) { <span class="port input-port" aria-hidden="true"></span> }

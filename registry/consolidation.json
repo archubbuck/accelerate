@@ -58,18 +58,20 @@
       "status": "stable"
     },
     "@acceleratorsdk/ui": {
-      "description": "Shared component catalog, theme, application state, forms, notifications, tables and administration UI.",
+      "description": "Shared component catalog, theme, application state, forms, notifications, tables, page annotations, and administration UI.",
       "status": "stable",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "stylesheets": [
         "theme.css",
         "admin-console.css",
-        "data-table.css"
+        "data-table.css",
+        "annotation-toolbar.css"
       ],
       "sourceExports": {
         "./components": "components",
         "./admin-console": "admin-console",
-        "./data-table": "data-table"
+        "./data-table": "data-table",
+        "./annotation-toolbar": "annotation-toolbar"
       },
       "sourceDevDependencies": {
         "jsdom": "^26.1.0"
@@ -78,7 +80,7 @@
     "@acceleratorsdk/react": {
       "description": "React bindings and standalone styled components from the shared UI catalog.",
       "status": "stable",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "sourceExports": {
         "./components": "components"
       },
@@ -89,7 +91,7 @@
     "@acceleratorsdk/angular": {
       "description": "Angular bindings and standalone styled components from the shared UI catalog.",
       "status": "stable",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "sourceExports": {
         "./components": "components"
       },

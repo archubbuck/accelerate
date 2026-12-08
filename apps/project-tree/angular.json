@@ -23,7 +23,8 @@
             "assets": [],
             "styles": [
               "src/styles.css",
-              "../../packages/ui/src/admin-console.css"
+              "../../packages/ui/src/admin-console.css",
+              "../../packages/ui/src/annotation-toolbar.css"
             ],
             "scripts": []
           },
