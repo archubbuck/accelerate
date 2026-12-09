@@ -26,7 +26,15 @@ bootstrapApplication(WorkspaceShellComponent, {
       children: [
         {
           path: '', pathMatch: 'full', title: 'Workbranch · Administration',
-          data: { section: 'access' }, loadComponent: loadAdminConsole,
+          data: { section: 'access', accessView: 'roles' }, loadComponent: loadAdminConsole,
+        },
+        {
+          path: 'permissions', title: 'Workbranch · Permissions',
+          data: { section: 'access', accessView: 'permissions' }, loadComponent: loadAdminConsole,
+        },
+        {
+          path: 'users', title: 'Workbranch · Users',
+          data: { section: 'access', accessView: 'users' }, loadComponent: loadAdminConsole,
         },
         {
           path: 'audit-history', title: 'Workbranch · Audit history',

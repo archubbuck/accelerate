@@ -1,6 +1,7 @@
 import { createDataTable, type DataTableView } from "./data-table.js";
 
 export type AdminSection = "access" | "audit" | "logs";
+type AdminAccessView = "roles" | "permissions" | "users" | "all";
 
 export interface AdminAccessSnapshot {
   permissions: readonly { key: string; label: string }[];
@@ -62,6 +63,8 @@ export function registerAdminConsole(): void {
   if (typeof customElements === "undefined" || customElements.get(tag)) return;
 
   class AccelerateAdminConsole extends HTMLElement implements AdminConsoleElement {
+    static observedAttributes = ["access-view"];
+
     private currentClient: AdminConsoleClient | null = null;
     private table = createDataTable({ hideCaption: true });
     private section: AdminSection = "access";
@@ -87,6 +90,10 @@ export function registerAdminConsole(): void {
         this.client = client;
       }
       this.render();
+    }
+
+    attributeChangedCallback(_name: string, previous: string | null, next: string | null): void {
+      if (previous !== next && this.isConnected && this.currentClient && this.section === "access") this.render();
     }
 
     disconnectedCallback(): void {
@@ -130,7 +137,11 @@ export function registerAdminConsole(): void {
       layout.append(navigation, panel);
       main.append(layout);
 
-      if (this.section === "access" && client.access) renderAccess(panel, client.access, signal, this.table);
+      if (this.section === "access" && client.access) {
+        const view = this.getAttribute("access-view");
+        const accessView = view === "roles" || view === "permissions" || view === "users" ? view : "all";
+        renderAccess(panel, client.access, signal, this.table, accessView);
+      }
       if (this.section === "audit" && client.audit) renderAudit(panel, client.audit, signal, this.table);
       if (this.section === "logs" && client.logs) renderLogs(panel, client.logs, signal, this.table);
     }
@@ -191,7 +202,13 @@ function form(label: string, fields: HTMLElement[], submit: () => void): HTMLFor
   return node;
 }
 
-function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient["access"]>, signal: AbortSignal, table: DataTableView): void {
+function renderAccess(
+  panel: HTMLElement,
+  access: NonNullable<AdminConsoleClient["access"]>,
+  signal: AbortSignal,
+  table: DataTableView,
+  view: AdminAccessView,
+): void {
   const feedback = status();
   const content = element("div", "", "acc-admin-panel");
   let pending = false;
@@ -244,22 +261,34 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
     const managedRoles = snapshot.roles.filter(role => role.managed !== false).map(({ id, name }) => [id, name] as const);
     const users = snapshot.users.map(({ id, name }) => [id, name] as const);
     const roleNames = new Map(roles);
-    const heading = element("h2", "Roles and permissions");
+    const showPermissions = view === "all" || view === "permissions";
+    const showRoles = view === "all" || view === "roles";
+    const showUsers = view === "all" || view === "users";
+    const title = { all: "Roles and permissions", roles: "Roles", permissions: "Permission matrix", users: "User role assignments" }[view];
+    const heading = element("h2", title);
     heading.tabIndex = -1;
-    const permissionRows = snapshot.roles.map(role => [
-      role.name + (role.active ? "" : " (inactive)"),
-      ...permissions.map(([permission, label]) => {
-        const granted = role.permissions.includes(permission);
-        if (!access.apply || role.managed === false) return granted ? "Granted" : "Denied";
-        const control = button(granted ? "Granted" : "Denied", () => {
-          void apply({ type: "permission", roleId: role.id, permission, granted: !granted });
-        });
-        control.setAttribute("aria-label", (granted ? "Revoke" : "Grant") + " " + label + " for " + role.name);
-        return control;
-      }),
-    ]);
-    content.replaceChildren(heading, table("Permission matrix", ["Role", ...permissions.map(([, label]) => label)], permissionRows));
-    if (access.apply) {
+    content.replaceChildren(heading);
+    if (view === "roles") {
+      content.append(table("Roles", ["Role", "Status"], snapshot.roles.map(role => [
+        role.name, role.active ? "Active" : "Inactive",
+      ])));
+    }
+    if (showPermissions) {
+      const permissionRows = snapshot.roles.map(role => [
+        role.name + (role.active ? "" : " (inactive)"),
+        ...permissions.map(([permission, label]) => {
+          const granted = role.permissions.includes(permission);
+          if (!access.apply || role.managed === false) return granted ? "Granted" : "Denied";
+          const control = button(granted ? "Granted" : "Denied", () => {
+            void apply({ type: "permission", roleId: role.id, permission, granted: !granted });
+          });
+          control.setAttribute("aria-label", (granted ? "Revoke" : "Grant") + " " + label + " for " + role.name);
+          return control;
+        }),
+      ]);
+      content.append(table("Permission matrix", ["Role", ...permissions.map(([, label]) => label)], permissionRows));
+    }
+    if (showRoles && access.apply) {
       const name = input();
       const key = input();
       name.required = key.required = true;
@@ -275,11 +304,14 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
       }
     }
 
-    const assignmentRows = snapshot.users.map(user => [
-      user.name, user.roleIds.map(id => roleNames.get(id) ?? id).join(", ") || "Unassigned",
-    ]);
-    content.append(element("h2", "Role assignments"), table("Assigned roles", ["User", "Roles"], assignmentRows));
-    if (access.apply && users.length && managedRoles.length) {
+    if (showUsers) {
+      const assignmentRows = snapshot.users.map(user => [
+        user.name, user.roleIds.map(id => roleNames.get(id) ?? id).join(", ") || "Unassigned",
+      ]);
+      if (view === "all") content.append(element("h2", "Role assignments"));
+      content.append(table("Assigned roles", ["User", "Roles"], assignmentRows));
+    }
+    if (showUsers && access.apply && users.length && managedRoles.length) {
       const user = select(users);
       const role = select(managedRoles);
       const assignment = select([["assign", "Assign"], ["remove", "Remove"]]);
@@ -288,7 +320,7 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
       }));
     }
 
-    if (users.length && permissions.length) {
+    if (showPermissions && users.length && permissions.length) {
       const user = select(users);
       const permission = select(permissions);
       const result = status();

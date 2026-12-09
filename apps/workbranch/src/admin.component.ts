@@ -12,7 +12,9 @@ import { adminDemo } from './admin-demo';
     <div class="acc-shell-content admin-sections">
       <nav class="workspace-nav" aria-label="Administration sections">
         <a routerLink="/administration" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
-          ariaCurrentWhenActive="page">Console</a>
+          ariaCurrentWhenActive="page">Roles</a>
+        <a routerLink="permissions" routerLinkActive="active" ariaCurrentWhenActive="page">Permissions</a>
+        <a routerLink="users" routerLinkActive="active" ariaCurrentWhenActive="page">Users</a>
         <a routerLink="audit-history" routerLinkActive="active" ariaCurrentWhenActive="page">Audit history</a>
         <a routerLink="logs" routerLinkActive="active" ariaCurrentWhenActive="page">Logs</a>
         <a routerLink="work-item-types" routerLinkActive="active" ariaCurrentWhenActive="page">Work item types</a>
@@ -33,16 +35,16 @@ export class AdminComponent {}
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p class="acc-shell-content admin-demo-notice">Read-only demo. Roles and audit history are examples. Logs also include activity from this browser.</p>
-    <acc-admin-console [client]="client"></acc-admin-console>
+    <acc-admin-console [attr.access-view]="accessView" [client]="client"></acc-admin-console>
   `,
   styles: `
     :host { display: block; }
-    .admin-demo-notice { margin-block: 0; padding-block: var(--acc-space-3) 0; color: var(--acc-muted); }
   `,
 })
 export class AdminConsoleComponent {
-  private readonly section: AdminSection = inject(ActivatedRoute).snapshot.data['section'];
+  private readonly routeData = inject(ActivatedRoute).snapshot.data;
+  private readonly section: AdminSection = this.routeData['section'];
+  readonly accessView: 'roles' | 'permissions' | 'users' | null = this.routeData['accessView'] ?? null;
   readonly client: AdminConsoleClient = { [this.section]: adminDemo.client[this.section] };
 
   constructor() {

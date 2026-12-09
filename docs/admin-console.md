@@ -12,6 +12,8 @@ Each app supplies an `AdminConsoleClient` backed by its authenticated API. Inclu
 | Audit history | Return a bounded list of audit events after checking the actor and tenant scope. |
 | Logs | Query the app's logging destination after checking the actor and tenant scope. Filter by level, start time, and request or trace ID. Return a bounded list of display fields. |
 
+Hosts with their own access navigation can set the `access-view` attribute to `roles`, `permissions`, or `users` to render just that part of access management. Omit the attribute for the combined access view.
+
 Angular consumers can set `CUSTOM_ELEMENTS_SCHEMA` on the route component and bind the client as a property.
 
 ```html

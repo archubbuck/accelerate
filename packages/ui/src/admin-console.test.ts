@@ -55,6 +55,28 @@ describe("administration console", () => {
     expect(access.inspect).toHaveBeenCalledWith("alex", "board.edit", expect.any(AbortSignal));
   });
 
+  it("renders the requested access view and keeps its controls scoped to that view", async () => {
+    const root = mount({ access: {
+      load: async () => snapshot,
+      apply: vi.fn().mockResolvedValue(undefined),
+      inspect: vi.fn(),
+    } });
+    const expected = [
+      { view: "roles", table: "Roles", controls: ["Create role", "Update role status"] },
+      { view: "permissions", table: "Permission matrix", controls: ["Revoke Edit boards for Editor", "Check permission"] },
+      { view: "users", table: "Assigned roles", controls: ["Update assignment"] },
+    ];
+    for (const { view, table, controls } of expected) {
+      root.setAttribute("access-view", view);
+      await vi.waitFor(() => {
+        expect([...root.querySelectorAll("table caption")].map(caption => caption.textContent)).toEqual([table]);
+        expect([...root.querySelectorAll(".acc-admin-panel > form button, tbody button")].map(button =>
+          button.getAttribute("aria-label") ?? button.textContent,
+        )).toEqual(controls);
+      });
+    }
+  });
+
   it("filters logs and renders returned text without interpreting markup", async () => {
     const logs = vi.fn().mockResolvedValue([{
       timestamp: "2026-12-04T15:00:00Z", service: "example", level: "error",

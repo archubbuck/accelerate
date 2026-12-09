@@ -56,6 +56,6 @@ Run `npm test` for graph and persistence regression checks, `npm run typecheck` 
 
 ## Administration
 
-Open **Administration** or visit `/administration` to explore the read-only demo. Access Management shows example roles, assignments, and a working permission inspector. Audit History shows sample events. Logs includes sample entries and Workbranch activity recorded during the current browser session. Search by level, time, or request ID.
+Open **Administration** or visit `/administration` to explore the read-only demo. **Roles** lists example roles and their status. **Permissions** shows the permission matrix and inspector. **Users** lists their role assignments. Audit History shows sample events. Logs includes sample entries and Workbranch activity recorded during the current browser session. Search by level, time, or request ID.
 
 Work Items still uses the current browser's local workspace. The public console runs in the browser without a sign-in or a database connection.
