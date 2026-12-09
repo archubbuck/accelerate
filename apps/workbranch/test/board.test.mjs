@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CARD_WIDTH, loadBoard, parentOptions, positionBelow, removeItem } from '../src/board.ts';
+import { CARD_WIDTH, STORAGE_KEY, loadBoard, parentOptions, positionBelow, removeItem } from '../src/board.ts';
 
 const fixture = () => loadBoard({ getItem: () => null });
 
@@ -39,10 +39,15 @@ test('a saved empty tree stays empty and unreadable storage falls back to the de
 
 test('legacy snapshots keep their item IDs, types and positions and get an empty custom field map', () => {
   const item = { id: 'old', number: 11, type: 'Task', x: -24, y: 100 };
-  const board = loadBoard({ getItem: () => JSON.stringify({ items: [item], nextNumber: 12 }) });
+  const snapshots = new Map([['accelerate.project-tree.v1', JSON.stringify({ items: [item], nextNumber: 12 })]]);
+  const storage = { getItem: key => snapshots.get(key) ?? null };
+  const board = loadBoard(storage);
   assert.deepEqual(board.items, [{ ...item, customValues: {} }]);
   assert.equal(board.types.find(type => type.id === item.type).name, 'Task');
   assert.equal(board.nextNumber, 12);
+  assert.equal(STORAGE_KEY, 'accelerate.workbranch.v1');
+  snapshots.set(STORAGE_KEY, '{"items":[],"nextNumber":13}');
+  assert.deepEqual(loadBoard(storage).items, []);
 });
 
 test('custom types and item values survive a reload', () => {
