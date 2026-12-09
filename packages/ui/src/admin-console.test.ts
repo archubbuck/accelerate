@@ -108,6 +108,13 @@ describe("administration console", () => {
     expect(logs).toHaveBeenLastCalledWith({
       level: undefined, since: undefined, correlationId: "request-1",
     }, expect.any(AbortSignal));
+
+    root.setAttribute("log-search", "none");
+    await vi.waitFor(() => expect(root.querySelector("table caption")?.textContent).toBe("Logs"));
+    expect(root.querySelector(".acc-admin-controls")).toBeNull();
+    expect(logs).toHaveBeenLastCalledWith({
+      level: undefined, since: undefined, correlationId: undefined,
+    }, expect.any(AbortSignal));
   });
 
   it("filters logs and renders returned text without interpreting markup", async () => {

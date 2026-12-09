@@ -34,7 +34,7 @@ bootstrapApplication(WorkspaceShellComponent, {
         },
         {
           path: 'users', title: 'Workbranch · Users',
-          data: { section: 'access', accessView: 'users' }, loadComponent: loadAdminConsole,
+          data: { section: 'access', accessView: 'users', heading: 'Users' }, loadComponent: loadAdminConsole,
         },
         {
           path: 'audit-history', title: 'Workbranch · Audit Records',
@@ -42,10 +42,10 @@ bootstrapApplication(WorkspaceShellComponent, {
         },
         {
           path: 'logs', title: 'Workbranch · Logs',
-          data: { section: 'logs' }, loadComponent: loadAdminConsole,
+          data: { section: 'logs', heading: 'Logs' }, loadComponent: loadAdminConsole,
         },
         {
-          path: 'work-item-types', component: WorkItemTypesComponent, title: 'Workbranch · Work item types',
+          path: 'work-item-types', component: WorkItemTypesComponent, title: 'Workbranch · Work Item Types',
           canDeactivate: [(component: WorkItemTypesComponent) => component.confirmSwitch()],
         },
       ],

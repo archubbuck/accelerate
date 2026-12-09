@@ -394,6 +394,12 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
   padding-block: var(--acc-space-3) 0;
 }
 .admin-record-heading h1 { margin: 0; }
+.acc-theme .admin-add-button {
+  min-inline-size: var(--acc-control-height);
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
 .workbench app-admin-console .acc-admin-console { padding-block-start: var(--acc-space-3); }
 .workbench app-admin-console .acc-admin-console > h1 { display: none; }
 .acc-theme .admin-record-notice { margin-block: 0; padding-block: var(--acc-space-2) 0; color: var(--acc-muted); }

@@ -37,7 +37,7 @@ paste the prompt into a coding assistant. Reloading the app clears the comments.
 
 ## Configure work item types
 
-- Open **Administration → Work item types** to customize Milestone, Epic, Task, and Bug or create a type from scratch. Set its name, description, color, and icon.
+- Open **Administration → Work Item Types** to customize Milestone, Epic, Task, and Bug or create a type from scratch. Set its name, description, color, and icon.
 - Add text, long text, number, date, Yes / No, and picklist fields. Set help text, required values, and defaults. Reorder fields to control the editor and table column order.
 - Select a type in **Work items** to see its custom field columns. Select an item on the canvas or table to edit its values. Defaults apply when creating an item or assigning it to a new type. Newly required fields are validated the next time an item of that type is saved.
 - Hide a field to preserve existing values and remove it from the editor and table. Archive a type to keep existing items editable while preventing new assignments. Restore hidden fields and archived types in **Work item types**.
@@ -56,6 +56,6 @@ Run `npm test` for graph and persistence regression checks, `npm run typecheck` 
 
 ## Administration
 
-Open **Administration** or visit `/administration` to explore the browser-local demo. **Roles** lists example roles and their status. **Permissions** shows the permission matrix. **Users** lists their role assignments. **Audit Records** shows sample events. Logs includes sample entries and Workbranch activity recorded during the current browser session. Search by request or trace ID. Roles, Permissions, Users, and Work item types have Add actions that open slide-out panels. Manually added access records are stored for the current browser tab session and survive a reload. Work item types are stored with the board.
+Open **Administration** or visit `/administration` to explore the browser-local demo. **Roles** lists example roles and their status. **Permissions** shows the permission matrix. **Users** lists their role assignments. **Audit Records** shows sample events. Logs includes sample entries and Workbranch activity recorded during the current browser session. Use the table controls to filter logs. Roles, Permissions, Users, and Work Item Types have **+** buttons that open slide-out panels. Manually added access records are stored for the current browser tab session and survive a reload. Work item types are stored with the board.
 
 Work Items still uses the current browser's local workspace. The public console runs in the browser without a sign-in or a database connection.

@@ -20,7 +20,7 @@ import { SlideOutComponent } from './slide-out.component';
         <a routerLink="users" routerLinkActive="active" ariaCurrentWhenActive="page">Users</a>
         <a routerLink="audit-history" routerLinkActive="active" ariaCurrentWhenActive="page">Audit Records</a>
         <a routerLink="logs" routerLinkActive="active" ariaCurrentWhenActive="page">Logs</a>
-        <a routerLink="work-item-types" routerLinkActive="active" ariaCurrentWhenActive="page">Work item types</a>
+        <a routerLink="work-item-types" routerLinkActive="active" ariaCurrentWhenActive="page">Work Item Types</a>
       </nav>
     </div>
     <router-outlet />
@@ -42,16 +42,17 @@ export class AdminComponent {}
     <header class="acc-shell-content admin-record-heading">
       <h1>{{ heading }}</h1>
       @if (canAdd) {
-        <button #addRecordTrigger class="acc-button" type="button" (click)="openForm()">{{ form.title }}</button>
+        <button #addRecordTrigger class="acc-button admin-add-button" type="button"
+          [attr.aria-label]="form.title" [title]="form.title" (click)="openForm()">+</button>
       }
     </header>
     @if (notice()) {
       <p class="acc-shell-content admin-record-notice" role="status">{{ notice() }}</p>
     }
     <acc-admin-console #adminConsole [attr.access-view]="accessView"
-      [attr.hide-access-heading]="accessView === 'roles' || accessView === 'permissions' ? '' : null"
+      [attr.hide-access-heading]="accessView ? '' : null"
       [attr.hide-permission-inspector]="accessView === 'permissions' ? '' : null"
-      hide-audit-refresh log-search="correlation" [client]="client"></acc-admin-console>
+      hide-audit-refresh log-search="none" [client]="client"></acc-admin-console>
     @if (adding()) {
       <app-slide-out [title]="form.title" [saveLabel]="form.title" [returnFocusTo]="addRecordTrigger()?.nativeElement" (dismissed)="adding.set(false)" (submitted)="add($event)">
         @for (field of form.fields; track field.name; let first = $first) {

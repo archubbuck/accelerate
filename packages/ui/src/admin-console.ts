@@ -159,7 +159,7 @@ export function registerAdminConsole(): void {
         this.reload = renderAudit(panel, client.audit, signal, this.table, !this.hasAttribute("hide-audit-refresh"));
       }
       if (this.section === "logs" && client.logs) {
-        this.reload = renderLogs(panel, client.logs, signal, this.table, this.getAttribute("log-search") === "correlation");
+        this.reload = renderLogs(panel, client.logs, signal, this.table, this.getAttribute("log-search"));
       }
     }
   }
@@ -405,12 +405,13 @@ function renderAudit(
 
 function renderLogs(
   panel: HTMLElement, query: NonNullable<AdminConsoleClient["logs"]>, signal: AbortSignal,
-  table: DataTableView, correlationOnly: boolean,
+  table: DataTableView, searchMode: string | null,
 ) {
   const levels = ["trace", "debug", "info", "warn", "error", "fatal"];
-  const level = correlationOnly ? null : select([["", "All levels"], ...levels.map(value => [value, value] as const)]);
-  const since = correlationOnly ? null : input("datetime-local");
-  const correlationId = input();
+  const fullSearch = searchMode !== "correlation" && searchMode !== "none";
+  const level = fullSearch ? select([["", "All levels"], ...levels.map(value => [value, value] as const)]) : null;
+  const since = fullSearch ? input("datetime-local") : null;
+  const correlationId = searchMode === "none" ? null : input();
   const feedback = status();
   const results = element("div");
   let sequence = 0;
@@ -422,7 +423,7 @@ function renderLogs(
       const entries = await query({
         level: level?.value || undefined,
         since: since?.value ? new Date(since.value).toISOString() : undefined,
-        correlationId: correlationId.value.trim() || undefined,
+        correlationId: correlationId?.value.trim() || undefined,
       }, signal);
       if (signal.aborted || request !== sequence) return;
       results.replaceChildren(table("Logs", ["Time", "Level", "Service", "Message", "Request ID", "Trace ID"],
@@ -432,11 +433,12 @@ function renderLogs(
       if (!signal.aborted && request === sequence) feedback.textContent = "Could not load logs.";
     }
   };
-  const fields = [field("Request or trace ID", correlationId)];
-  if (level && since) fields.unshift(field("Level", level), field("Since", since));
-  panel.append(form("Search logs", fields, () => {
-    void load();
-  }), feedback, results);
+  if (correlationId) {
+    const fields = [field("Request or trace ID", correlationId)];
+    if (level && since) fields.unshift(field("Level", level), field("Since", since));
+    panel.append(form("Search logs", fields, () => { void load(); }));
+  }
+  panel.append(feedback, results);
   void load();
   return load;
 }

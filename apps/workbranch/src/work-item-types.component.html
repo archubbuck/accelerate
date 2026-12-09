@@ -1,7 +1,8 @@
 <main class="acc-shell-content workspace types-workspace">
   <header class="project-header">
-    <div class="project-heading"><h1>Work item types</h1></div>
-    <button #addType class="acc-button" type="button" (click)="create(addType)">Add work item type</button>
+    <div class="project-heading"><h1>Work Item Types</h1></div>
+    <button #addType class="acc-button admin-add-button" type="button" aria-label="Add work item type"
+      title="Add work item type" (click)="create(addType)">+</button>
   </header>
 
   @if (notice()) { <p class="settings-help" role="status">{{ notice() }}</p> }

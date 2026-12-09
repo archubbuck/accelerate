@@ -12,7 +12,7 @@ Each app supplies an `AdminConsoleClient` backed by its authenticated API. Inclu
 | Audit history | Return a bounded list of audit events after checking the actor and tenant scope. |
 | Logs | Query the app's logging destination after checking the actor and tenant scope. Filter by level, start time, and request or trace ID. Return a bounded list of display fields. |
 
-Hosts with their own access navigation can set the `access-view` attribute to `roles`, `permissions`, or `users` to render just that part of access management. Omit the attribute for the combined access view. Call the element’s `refresh()` method after saving from a host-owned form to reload the active view with its current query. Hosts can also set `hide-access-heading`, `hide-permission-inspector`, or `hide-audit-refresh` to omit those controls. Set `log-search="correlation"` to keep only request and trace ID search.
+Hosts with their own access navigation can set the `access-view` attribute to `roles`, `permissions`, or `users` to render just that part of access management. Omit the attribute for the combined access view. Call the element’s `refresh()` method after saving from a host-owned form to reload the active view with its current query. Hosts can also set `hide-access-heading`, `hide-permission-inspector`, or `hide-audit-refresh` to omit those controls. Set `log-search="correlation"` to keep only request and trace ID search, or `log-search="none"` to omit the search form.
 
 Angular consumers can set `CUSTOM_ELEMENTS_SCHEMA` on the route component and bind the client as a property.
 
