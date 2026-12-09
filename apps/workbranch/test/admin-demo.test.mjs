@@ -52,3 +52,15 @@ test('added demo records survive reload and update permission decisions', async 
   assert.equal((await client.audit(signal))[0].action, 'board.approved');
   assert.equal((await client.logs({ correlationId: 'qa-1' }, signal))[0].message, 'Approved board');
 });
+
+test('activity includes audit records and logs in newest-first order', async () => {
+  const { activity, transport } = createAdminDemo(now);
+  const entries = await activity(signal);
+  assert.deepEqual(entries.map(entry => entry.kind), ['Log', 'Log', 'Log', 'Audit', 'Audit']);
+  assert.deepEqual(entries.map(entry => entry.timestamp), entries.map(entry => entry.timestamp).sort().reverse());
+  assert.equal(entries.find(entry => entry.kind === 'Audit').actor, 'demo-owner');
+  assert.equal(entries[0].requestId, 'sample-storage');
+
+  transport.write({ timestamp: new Date(now).toISOString(), level: 'info', service: 'workbranch', message: 'Work item updated' });
+  assert.equal((await activity(signal))[0].message, 'Work item updated');
+});

@@ -124,7 +124,7 @@ export function createAdminDemo(now = Date.now(), storage?: Pick<Storage, 'getIt
     return { notice: 'Record added for this session. Browser storage is unavailable.' };
   }
 
-  const client: AdminConsoleClient = {
+  const client = {
     access: {
       async load(signal) {
         signal.throwIfAborted();
@@ -161,9 +161,19 @@ export function createAdminDemo(now = Date.now(), storage?: Pick<Storage, 'getIt
         && (!correlationId || entry.requestId === correlationId || entry.traceId === correlationId),
       );
     },
-  };
+  } satisfies AdminConsoleClient;
+
+  async function activity(signal: AbortSignal) {
+    const [audit, logs] = await Promise.all([client.audit(signal), client.logs({}, signal)]);
+    signal.throwIfAborted();
+    return [
+      ...audit.map(entry => ({ ...entry, kind: 'Audit' as const })),
+      ...logs.map(entry => ({ ...entry, kind: 'Log' as const })),
+    ].sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
+  }
+
   return {
-    client, transport, addRecord,
+    client, transport, addRecord, activity,
     roleOptions: () => roles.filter(role => role.active).map(role => ({ value: role.id, label: role.name })),
   };
 }

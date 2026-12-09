@@ -56,6 +56,6 @@ Run `npm test` for graph and persistence regression checks, `npm run typecheck` 
 
 ## Administration
 
-Open **Administration** or visit `/administration` to explore the browser-local demo. **Roles** lists example roles and their status. **Permissions** shows the permission matrix. **Users** lists their role assignments. **Audit Records** shows sample events. Logs includes sample entries and Workbranch activity recorded during the current browser session. Use the table controls to filter logs. Roles, Permissions, Users, and Work Item Types have **+** buttons that open slide-out panels. Manually added access records are stored for the current browser tab session and survive a reload. Work item types are stored with the board.
+Open **Administration** or visit `/administration` to explore the browser-local demo. **Roles** lists example roles and their status. **Permissions** shows the permission matrix. **Users** lists their role assignments. **Activity** shows audit records and logs in one table, newest first. The **Type** column distinguishes audit events from logs, including Workbranch activity recorded during the current browser session. Roles, Permissions, Users, and Work Item Types have **+** buttons that open slide-out panels. Manually added access records are stored for the current browser tab session and survive a reload. Work item types are stored with the board.
 
 Work Items still uses the current browser's local workspace. The public console runs in the browser without a sign-in or a database connection.
