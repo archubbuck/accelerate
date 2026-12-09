@@ -77,6 +77,38 @@ describe("administration console", () => {
     }
   });
 
+  it("omits configured controls while keeping the tables and correlation search", async () => {
+    const logs = vi.fn().mockResolvedValue([]);
+    const root = mount({
+      access: { load: async () => snapshot, inspect: vi.fn() },
+      audit: async () => [],
+      logs,
+    });
+    root.setAttribute("access-view", "permissions");
+    root.setAttribute("hide-access-heading", "");
+    root.setAttribute("hide-permission-inspector", "");
+    root.setAttribute("hide-audit-refresh", "");
+    root.setAttribute("log-search", "correlation");
+
+    await vi.waitFor(() => expect(root.querySelector("table caption")?.textContent).toBe("Permission matrix"));
+    expect(root.querySelector(".acc-admin-panel h2, .acc-admin-controls")).toBeNull();
+
+    click(root, "Audit history");
+    await vi.waitFor(() => expect(root.querySelector("table caption")?.textContent).toBe("Audit history"));
+    expect(root.querySelector(".acc-admin-layout > .acc-admin-panel > button")).toBeNull();
+
+    click(root, "Logs");
+    await vi.waitFor(() => expect(root.querySelector("table caption")?.textContent).toBe("Logs"));
+    const search = root.querySelector(".acc-admin-controls")!;
+    expect(search.querySelectorAll("label")).toHaveLength(1);
+    expect(search.querySelector("label span")?.textContent).toBe("Request or trace ID");
+    search.querySelector("input")!.value = "request-1";
+    click(root, "Search logs");
+    expect(logs).toHaveBeenLastCalledWith({
+      level: undefined, since: undefined, correlationId: "request-1",
+    }, expect.any(AbortSignal));
+  });
+
   it("filters logs and renders returned text without interpreting markup", async () => {
     const logs = vi.fn().mockResolvedValue([{
       timestamp: "2026-12-04T15:00:00Z", service: "example", level: "error",

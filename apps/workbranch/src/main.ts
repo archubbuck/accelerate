@@ -25,20 +25,20 @@ bootstrapApplication(WorkspaceShellComponent, {
       loadComponent: () => import('./admin.component').then(module => module.AdminComponent),
       children: [
         {
-          path: '', pathMatch: 'full', title: 'Workbranch · Administration',
-          data: { section: 'access', accessView: 'roles' }, loadComponent: loadAdminConsole,
+          path: '', pathMatch: 'full', title: 'Workbranch · Roles',
+          data: { section: 'access', accessView: 'roles', heading: 'Roles' }, loadComponent: loadAdminConsole,
         },
         {
           path: 'permissions', title: 'Workbranch · Permissions',
-          data: { section: 'access', accessView: 'permissions' }, loadComponent: loadAdminConsole,
+          data: { section: 'access', accessView: 'permissions', heading: 'Permissions' }, loadComponent: loadAdminConsole,
         },
         {
           path: 'users', title: 'Workbranch · Users',
           data: { section: 'access', accessView: 'users' }, loadComponent: loadAdminConsole,
         },
         {
-          path: 'audit-history', title: 'Workbranch · Audit history',
-          data: { section: 'audit' }, loadComponent: loadAdminConsole,
+          path: 'audit-history', title: 'Workbranch · Audit Records',
+          data: { section: 'audit', heading: 'Audit Records' }, loadComponent: loadAdminConsole,
         },
         {
           path: 'logs', title: 'Workbranch · Logs',

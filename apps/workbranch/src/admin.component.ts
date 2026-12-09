@@ -18,7 +18,7 @@ import { SlideOutComponent } from './slide-out.component';
           ariaCurrentWhenActive="page">Roles</a>
         <a routerLink="permissions" routerLinkActive="active" ariaCurrentWhenActive="page">Permissions</a>
         <a routerLink="users" routerLinkActive="active" ariaCurrentWhenActive="page">Users</a>
-        <a routerLink="audit-history" routerLinkActive="active" ariaCurrentWhenActive="page">Audit history</a>
+        <a routerLink="audit-history" routerLinkActive="active" ariaCurrentWhenActive="page">Audit Records</a>
         <a routerLink="logs" routerLinkActive="active" ariaCurrentWhenActive="page">Logs</a>
         <a routerLink="work-item-types" routerLinkActive="active" ariaCurrentWhenActive="page">Work item types</a>
       </nav>
@@ -40,18 +40,20 @@ export class AdminComponent {}
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="acc-shell-content admin-record-heading">
-      <h1>Administration</h1>
-      <button #addRecordTrigger class="acc-button" type="button" (click)="openForm()">{{ form.title }}</button>
+      <h1>{{ heading }}</h1>
+      @if (canAdd) {
+        <button #addRecordTrigger class="acc-button" type="button" (click)="openForm()">{{ form.title }}</button>
+      }
     </header>
     @if (notice()) {
       <p class="acc-shell-content admin-record-notice" role="status">{{ notice() }}</p>
     }
-    <acc-admin-console #adminConsole [attr.access-view]="accessView" [client]="client"></acc-admin-console>
+    <acc-admin-console #adminConsole [attr.access-view]="accessView"
+      [attr.hide-access-heading]="accessView === 'roles' || accessView === 'permissions' ? '' : null"
+      [attr.hide-permission-inspector]="accessView === 'permissions' ? '' : null"
+      hide-audit-refresh log-search="correlation" [client]="client"></acc-admin-console>
     @if (adding()) {
-      <app-slide-out [title]="form.title" [saveLabel]="form.title" [returnFocusTo]="addRecordTrigger" (dismissed)="adding.set(false)" (submitted)="add($event)">
-        @if (recordKind === 'audit' || recordKind === 'logs') {
-          <p class="settings-help">Adds a demo entry for this browser session.</p>
-        }
+      <app-slide-out [title]="form.title" [saveLabel]="form.title" [returnFocusTo]="addRecordTrigger()?.nativeElement" (dismissed)="adding.set(false)" (submitted)="add($event)">
         @for (field of form.fields; track field.name; let first = $first) {
           <div class="acc-field">
             <label [for]="'admin-record-' + field.name">{{ field.label }}</label>
@@ -94,6 +96,8 @@ export class AdminComponent {}
 export class AdminConsoleComponent {
   private readonly routeData = inject(ActivatedRoute).snapshot.data;
   private readonly section: AdminSection = this.routeData['section'];
+  readonly heading: string = this.routeData['heading'] ?? 'Administration';
+  readonly canAdd = this.section === 'access';
   readonly accessView: 'roles' | 'permissions' | 'users' | null = this.routeData['accessView'] ?? null;
   readonly client: AdminConsoleClient = { [this.section]: adminDemo.client[this.section] };
   readonly recordKind: AdminRecordKind = this.section === 'access' ? this.accessView ?? 'roles' : this.section;
@@ -103,6 +107,7 @@ export class AdminConsoleComponent {
   readonly error = signal('');
   readonly notice = signal('');
   readonly roleOptions = signal<ReturnType<typeof adminDemo.roleOptions>>([]);
+  protected readonly addRecordTrigger = viewChild<ElementRef<HTMLButtonElement>>('addRecordTrigger');
   private readonly adminConsole = viewChild.required<ElementRef<AdminConsoleElement>>('adminConsole');
 
   constructor() {
