@@ -19,7 +19,7 @@ import { BoardStore } from './board-store';
             <svg [lucideIcon]="branchIcon" [size]="15" /> Canvas
           </a>
           <a routerLink="/work-items" routerLinkActive="active" ariaCurrentWhenActive="page">
-            <svg [lucideIcon]="tableIcon" [size]="15" /> Work items
+            <svg [lucideIcon]="tableIcon" [size]="15" /> Work Items
           </a>
           <a routerLink="/administration" routerLinkActive="active" ariaCurrentWhenActive="page">
             Administration

@@ -2,9 +2,10 @@
   @if (showTable) {
     <div class="project-header work-items-heading">
       <div class="project-heading">
-        <span class="project-kicker">Website launch</span>
-        <h1 #tableHeading tabindex="-1">Work items</h1>
+        <h1 #tableHeading tabindex="-1">Work Items</h1>
       </div>
+      <button #addWorkItem class="acc-button add-icon-button" type="button" aria-label="Add work item"
+        title="Add work item" (click)="addFromTable(addWorkItem)">+</button>
     </div>
     <app-work-items-table [items]="items()" [types]="types()" (editItem)="edit($event)" />
   } @else {

@@ -42,7 +42,7 @@ export class AdminComponent {}
     <header class="acc-shell-content admin-record-heading">
       <h1>{{ heading }}</h1>
       @if (canAdd) {
-        <button #addRecordTrigger class="acc-button admin-add-button" type="button"
+        <button #addRecordTrigger class="acc-button add-icon-button" type="button"
           [attr.aria-label]="form.title" [title]="form.title" (click)="openForm()">+</button>
       }
     </header>

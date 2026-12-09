@@ -174,6 +174,20 @@ export class AppComponent {
     });
   }
 
+  addFromTable(trigger: HTMLButtonElement): void {
+    this.newItem(this.tableItemPosition(''));
+    this.focusBeforeEditor = trigger;
+  }
+
+  private tableItemPosition(parentId: string): Point {
+    const items = this.items();
+    const parent = items.find(item => item.id === parentId);
+    if (parent) return positionBelow(parent, items);
+    if (!items.length) return { x: 0, y: 0 };
+    const { x, y, width } = this.bounds();
+    return { x: x + width + 24, y };
+  }
+
   addChild(parent: WorkItem): void {
     this.newItem(positionBelow(parent, this.items()), parent.id);
   }
@@ -199,9 +213,10 @@ export class AppComponent {
   save(fields: ItemFields): void {
     const session = this.editor();
     if (!session) return;
-    this.store.save(session.item, fields, session.position);
-    this.closeEditor(Boolean(session.item));
-    if (!session.item) this.reveal(session.position);
+    const position = this.showTable && !session.item ? this.tableItemPosition(fields.parentId) : session.position;
+    this.store.save(session.item, fields, position);
+    this.closeEditor(this.showTable || Boolean(session.item));
+    if (!this.showTable && !session.item) this.reveal(position);
   }
 
   revealFocusedNode(event: FocusEvent, item: WorkItem): void {
