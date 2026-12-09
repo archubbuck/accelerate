@@ -113,8 +113,11 @@
       "version": "0.1.10"
     },
     "@acceleratorsdk/tooling": {
-      "description": "Scaffolding, agent operations, AST tools and developer presets.",
-      "status": "stable"
+      "description": "Scaffolding, AI development workflows, agent operations and developer presets.",
+      "status": "stable",
+      "version": "0.2.0",
+      "bin": { "accelerator-workflow": "./dist/workflow-cli.mjs" },
+      "dependencies": { "yaml": "^2.8.2" }
     }
   },
   "migrations": {

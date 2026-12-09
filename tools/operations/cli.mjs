@@ -26,12 +26,17 @@ async function main(){
   if(expected.status!=='success'||JSON.stringify(expected.changes)!==JSON.stringify(plan.changes))return {status:'conflict',diagnostics:[{code:'PLAN_MISMATCH'}]};
   return applyReplacements(root,expected.changes,{apply:true});
  }
- throw new Error('USAGE: list | describe ID | execute REQUEST.json | apply-plan PLAN.json --apply [--root PATH]');
+ throw new Error('USAGE: list | describe ID | execute REQUEST.json | workflow plan|run|resume|inspect|evidence | apply-plan PLAN.json --apply [--root PATH]');
 }
 try{
+ if(args[0]==='workflow'){
+  const {workflowCommand,printWorkflowResult}=await import('./workflow-command.mjs');
+  process.exitCode=printWorkflowResult(await workflowCommand(args.slice(1),{createRegistry:createBuiltinRegistry,defaultJson:true}));
+ }else{
  const result=await main();
  console.log(JSON.stringify(result,null,2));
  process.exitCode=['success','no-op'].includes(result.status)?0:1;
+ }
 }catch{
  console.log(JSON.stringify({status:'failed',diagnostics:[{code:'CLI_FAILED',message:'Invalid arguments, unreadable input or execution failure. See operation documentation.'}]}));
  process.exitCode=1;

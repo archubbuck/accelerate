@@ -1,0 +1,23 @@
+schemaVersion: '1.0'
+id: workbranch-verify
+version: '1.0.0'
+watch:
+  - package-lock.json
+  - src/work-item-types.component.ts
+  - src/work-item-types.component.html
+steps:
+  - id: test-app
+    operation: project.check
+    operationVersion: '1.0.0'
+    mode: verify
+    input: { check: test }
+  - id: build-app
+    operation: project.check
+    operationVersion: '1.0.0'
+    mode: verify
+    input: { check: build }
+  - id: typecheck-app
+    operation: project.check
+    operationVersion: '1.0.0'
+    mode: verify
+    input: { check: typecheck }

@@ -11,6 +11,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
+import { buildSync } from "esbuild";
 import {
   destinationExport,
   familyManifest,
@@ -88,7 +89,7 @@ const guidance = {
   observability:
     "Install the OpenTelemetry API and API Logs peers for the corresponding adapters.",
   tooling:
-    "Run `npx --package @acceleratorsdk/tooling create-accelerate --help` to use the existing scaffolding CLI. The CLI still accepts existing catalog IDs.",
+    "Run `npx --package @acceleratorsdk/tooling create-accelerate --help` to use the existing scaffolding CLI. Use `accelerator-workflow --help` for local AI-assisted development workflows. See the [workflow guide](https://github.com/archubbuck/accelerate/blob/main/docs/ai-development-workflows.md).",
 };
 
 function renderReadme(catalog, name, description) {
@@ -296,6 +297,16 @@ function buildFamily(catalog, name, dist) {
   }
   if (name === "@acceleratorsdk/tooling") {
     write(join(dist, "modules/create-accelerate/dist/catalog.json"), prettyJson(scaffoldCatalog(catalog)));
+    buildSync({
+      entryPoints: [join(root, "tools/operations/workflow-cli.mjs")],
+      outfile: join(dist, "workflow-cli.mjs"),
+      alias: { "@accelerate/tooling-core": join(root, "packages/tooling-core/src/index.mjs") },
+      bundle: true,
+      external: ["yaml"],
+      format: "esm",
+      platform: "node",
+      target: "node24",
+    });
   }
   if (Object.keys(catalog.families[name].sourceExports ?? {}).length) {
     const familyDir = dirname(dist);

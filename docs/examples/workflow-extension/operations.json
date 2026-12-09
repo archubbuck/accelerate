@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.0",
+  "package": "@acceleratorsdk/workflow-example",
+  "packageVersion": "1.0.0",
+  "operations": [
+    {
+      "manifest": {
+        "id": "example.summarize-source",
+        "version": "1.0.0",
+        "package": "@acceleratorsdk/workflow-example",
+        "description": "Describe the specifically selected source file",
+        "modes": ["inspect"],
+        "mutatesProject": false,
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file"],
+          "properties": { "file": { "type": "string", "minLength": 1 } }
+        },
+        "outputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["summary"],
+          "properties": { "summary": { "type": "string" } }
+        }
+      },
+      "handler": "./summarize.mjs",
+      "exportName": "summarizeSource"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@acceleratorsdk/workflow-example",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "files": ["operations.json", "summarize.mjs"],
+  "accelerate": { "operations": "./operations.json" }
+}
