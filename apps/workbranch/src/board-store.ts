@@ -9,9 +9,18 @@ import { typeDefinitionError, type WorkItemType } from './work-item-types';
 @Injectable({ providedIn: 'root' })
 export class BoardStore {
   private readonly logger = injectLogger('board');
-  private readonly store = createStore(loadBoard({ getItem: key => window.localStorage.getItem(key) }));
-  readonly board = toStoreSignal(this.store, inject(DestroyRef));
   readonly storageAvailable = signal(true);
+  private readonly store = createStore(loadBoard({
+    getItem: key => {
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        this.storageAvailable.set(false);
+        return null;
+      }
+    },
+  }));
+  readonly board = toStoreSignal(this.store, inject(DestroyRef));
 
   constructor() {
     const unsubscribe = this.store.subscribe(() => {
@@ -41,7 +50,7 @@ export class BoardStore {
       const number = board.nextNumber;
       return {
         ...board,
-        items: [...board.items, { ...normalized, ...position, id: `item-${number}`, number }],
+        items: [...board.items, { ...normalized, ...position, id: crypto.randomUUID(), number }],
         nextNumber: number + 1,
       };
     });

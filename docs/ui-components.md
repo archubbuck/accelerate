@@ -166,6 +166,9 @@ when removing the host.
 | Region | Choose **Region** and drag a rectangle. Use the arrow keys to move the keyboard rectangle, Shift + arrow keys to resize it, and Enter to confirm. |
 | Group | Choose **Group**, toggle two or more elements, and select **Use selection**. |
 
+When selecting an element, region, or group, use **Move bar** to move the compact
+selection controls out of the way of a target.
+
 Add comments as you review the page. Select a saved target in the list to show
 its outline, or remove its comment. **Copy AI prompt** copies the saved comments
 with each route, viewport, scroll offset, and target. Paste the result into a

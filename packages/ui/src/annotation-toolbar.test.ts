@@ -125,4 +125,29 @@ describe("annotation toolbar", () => {
     expect(review.hidden).toBe(false);
     expect(review.textContent).toContain("Adjust the layout");
   });
+
+  it("uses a movable selection bar and restores the full editor after picking a group", () => {
+    const panel = host.querySelector(".acc-annotation-panel")!;
+    const targets = host.querySelector<HTMLElement>(".acc-annotation-actions")!;
+    button("Group").click();
+    expect(panel.hasAttribute("data-picking")).toBe(true);
+    expect(targets.hidden).toBe(true);
+    expect(button("Copy AI prompt").closest<HTMLElement>(".acc-annotation-header")!.hidden).toBe(true);
+
+    const [save, cancel] = document.querySelectorAll<HTMLButtonElement>("main button");
+    save.click();
+    expect(host.querySelector(".acc-annotation-hint")!.textContent).toBe("1 selected");
+    button("Move bar").click();
+    expect(panel.hasAttribute("data-picker-bottom")).toBe(true);
+    cancel.click();
+    expect(host.querySelector(".acc-annotation-hint")!.textContent).toBe("2 selected");
+    button("Use selection").click();
+    expect(panel.hasAttribute("data-picking")).toBe(false);
+    expect(targets.hidden).toBe(false);
+    expect(document.activeElement).toBe(host.querySelector(".acc-annotation-editor textarea"));
+
+    key(document.activeElement!, "Escape");
+    expect(panel.hasAttribute("data-picker-bottom")).toBe(false);
+    expect(document.activeElement).toBe(button("Group"));
+  });
 });

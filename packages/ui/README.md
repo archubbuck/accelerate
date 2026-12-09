@@ -6,6 +6,8 @@ Install with `npm install @acceleratorsdk/ui`. See the [Accelerate SDK catalog](
 
 Import `@acceleratorsdk/ui/theme.css` once and apply `acc-theme` to the application root. The light theme is the default. Set `data-theme="dark"` on the root for the dark theme. Components and tokens are scoped to that root. See the [component catalog](../../docs/ui-components.md) for React, Angular, and plain HTML usage, including the [floating annotation toolbar](../../docs/ui-components.md#annotation-toolbar). See the [administration console guide](../../docs/admin-console.md) for access management, audit history, and log search.
 
+The annotation toolbar switches to a compact, movable control bar while the user picks an element, region, or group.
+
 ## Import migration
 
 Use the subpaths below. Update related imports together wherever your app shares class or provider identity.

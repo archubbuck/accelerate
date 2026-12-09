@@ -2707,7 +2707,7 @@
       "wave": 9,
       "version": "0.4.1",
       "dependencies": [],
-      "description": "Accelerate — Shared component catalog, theme, application state, forms, notifications, tables, page annotations, and administration UI.",
+      "description": "Accelerate — Shared component catalog, theme, application state, forms, notifications, tables, a movable page annotation toolbar, and administration UI.",
       "publication": {
         "status": "unpublished"
       },

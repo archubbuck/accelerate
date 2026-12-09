@@ -14,9 +14,10 @@ npm start
 
 Open [localhost:4300](http://localhost:4300).
 
-- Choose **New node**, then click open canvas space to place a root node. Use **Place in center** or press Enter while the canvas is focused to place it with the keyboard.
+- Choose **New work item**, then click open canvas space to place a root node. Use **Place in center** or press Enter while the canvas is focused to place it with the keyboard.
 - Use the **+** below an existing node to add a child. Select any node to open the slide-out editor. The editor manages type, title, description, status, priority, parent, and deletion.
-- Open **Work items** to see the same board in a table, including priorities and parent items. Select a title to open the editor.
+- Open **Work items** to see the same board in a table. Use **New work item** to create a root or select its parent in the form. The canvas places table-created items automatically.
+- Select an item title to open the editor. Use **Show on canvas** to find the item in the tree, or **Open in work items** to go back to the table editor. **Copy item link** links directly to the editor in any browser with that item.
 - Drag the canvas to pan or drag a node to reposition it. Scroll or use the zoom controls, then use **Fit all nodes** to see the whole tree.
 - Removing a parent promotes its direct children to the deleted node's parent. Root children become root nodes.
 
@@ -32,17 +33,20 @@ Open [localhost:4300](http://localhost:4300).
 Choose **Annotate page** at the bottom of any Workbranch view. Comment on the
 current page, select a canvas card or work-item title, draw a region, or select
 a group of elements. Comments stay available as you navigate between views.
+During selection, the toolbar shrinks and moves to a corner. Use **Move bar**
+if the controls cover a target.
 Use **Copy AI prompt** to copy the comments with their routes and targets, then
 paste the prompt into a coding assistant. Reloading the app clears the comments.
 
 ## Configure work item types
 
-- Open **Types** to customize Milestone, Epic, Task, and Bug or create a type from scratch. Set its name, description, color, and icon.
+- Open **Types** to customize Milestone, Epic, Task, and Bug or create a type from scratch. The canvas card preview updates as you change the type's name, color, and icon.
+- Each visible custom field has an item editor preview that shows its input, label, default, and help text.
 - Add text, long text, number, date, Yes / No, and picklist fields. Set help text, required values, and defaults. Reorder fields to control the editor and table column order.
 - Select a type in **Work items** to see its custom field columns. Select an item on the canvas or table to edit its values. Defaults apply when creating an item or assigning it to a new type. Newly required fields are validated the next time an item of that type is saved.
 - Hide a field to preserve existing values and remove it from the editor and table. Archive a type to keep existing items editable while preventing new assignments. Restore hidden fields and archived types in **Types**.
 
-The board, type definitions, and custom values are saved together in the current browser. Existing boards automatically receive the four starter definitions and retain their work items and positions. The demo requires no accounts, secrets, or backend.
+Open **Local workspace** in the header for a summary of what is saved. The board, type definitions, and custom values are saved together in the current browser. Existing boards automatically receive the four starter definitions and retain their work items and positions. The demo requires no accounts, secrets, or backend.
 
 ## Structured logging
 

@@ -3,7 +3,9 @@
   <form class="editor-form" (submit)="save($event)" novalidate>
     <header class="editor-heading">
       <div>
-        <span class="editor-id">{{ session().item ? displayId(session().item!) : 'CANVAS NODE' }}</span>
+        @if (session().item; as item) {
+          <span class="editor-id">{{ displayId(item) }}</span>
+        }
         <h2 id="editor-heading">{{ session().item ? 'Edit work item' : 'New work item' }}</h2>
       </div>
       <button type="button" class="icon-button" aria-label="Close editor" (click)="dismissed.emit()">
@@ -12,6 +14,24 @@
     </header>
 
     <div class="editor-body">
+      @if (session().item; as item) {
+        <div class="editor-links">
+          @if (fromTable()) {
+            <a class="plain-button" routerLink="/" [queryParams]="{ focus: item.id }">Show on canvas</a>
+          } @else {
+            <a class="plain-button" routerLink="/work-items" [queryParams]="{ item: item.id }">Open in work items</a>
+          }
+          <button type="button" class="plain-button" (click)="copyItemLink(item)">Copy item link</button>
+          <span class="settings-help" role="status">{{ copied() ? 'Link copied' : '' }}</span>
+        </div>
+        @if (manualLink()) {
+          <div class="acc-field">
+            <label for="item-link">Copy this work item link</label>
+            <input id="item-link" class="acc-field-input" [value]="manualLink()" readonly
+              (focus)="$any($event.target).select()">
+          </div>
+        }
+      }
       <div class="acc-field">
         <label for="item-type">Work item type</label>
         <select id="item-type" class="acc-field-input" (change)="selectType($any($event.target).value)"
