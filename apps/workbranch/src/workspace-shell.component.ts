@@ -1,6 +1,6 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { LucideDynamicIcon, LucideGitBranch, LucideSlidersHorizontal, LucideTable2 } from '@lucide/angular';
+import { LucideDynamicIcon, LucideGitBranch, LucideTable2 } from '@lucide/angular';
 import { mountAnnotationToolbar } from '../../../packages/ui/src/annotation-toolbar';
 import { BoardStore } from './board-store';
 
@@ -11,7 +11,6 @@ import { BoardStore } from './board-store';
     <div class="acc-theme workbench" data-theme="dark">
       <header class="topbar">
         <div class="brand">
-          <span class="brand-icon"><svg [lucideIcon]="branchIcon" [size]="20" /></span>
           <span>Workbranch</span>
         </div>
         <span class="topbar-divider" aria-hidden="true"></span>
@@ -22,17 +21,14 @@ import { BoardStore } from './board-store';
           <a routerLink="/work-items" routerLinkActive="active" ariaCurrentWhenActive="page">
             <svg [lucideIcon]="tableIcon" [size]="15" /> Work items
           </a>
-          <a routerLink="/settings/work-item-types" routerLinkActive="active" ariaCurrentWhenActive="page">
-            <svg [lucideIcon]="settingsIcon" [size]="15" /> Types
-          </a>
           <a routerLink="/administration" routerLinkActive="active" ariaCurrentWhenActive="page">
             Administration
           </a>
         </nav>
-        <span class="local-status" [class.storage-off]="!storageAvailable()" role="status">
-          <span class="local-status-dot"></span><span class="local-status-label">{{ storageAvailable() ? 'Local workspace' : 'Storage unavailable' }}</span>
-        </span>
       </header>
+      @if (!storageAvailable()) {
+        <p class="storage-error" role="status">Browser storage is unavailable. Changes may be lost on reload.</p>
+      }
       <router-outlet />
       <div #annotationHost class="annotation-dock"></div>
     </div>
@@ -43,7 +39,6 @@ export class WorkspaceShellComponent {
   private readonly annotationHost = viewChild.required<ElementRef<HTMLDivElement>>('annotationHost');
   readonly storageAvailable = inject(BoardStore).storageAvailable;
   readonly branchIcon = LucideGitBranch;
-  readonly settingsIcon = LucideSlidersHorizontal;
   readonly tableIcon = LucideTable2;
 
   constructor() {

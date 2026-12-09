@@ -49,8 +49,6 @@ export class AppComponent {
   });
   readonly parents = computed(() => parentOptions(this.items(), this.editor()?.item?.id ?? 'new'));
   readonly childCount = computed(() => this.items().filter(item => item.parentId === this.editor()?.item?.id).length);
-  readonly done = computed(() => this.items().filter(item => item.status === 'Done').length);
-  readonly progress = computed(() => Math.round(this.done() / (this.items().length || 1) * 100));
   readonly zoomPercent = computed(() => Math.round(this.view().scale * 100));
   readonly edges = computed(() => {
     const byId = new Map(this.nodes().map(item => [item.id, item]));
@@ -114,10 +112,13 @@ export class AppComponent {
     const { width, height } = this.size();
     if (!width) return;
     const bounds = this.bounds();
-    const scale = Math.max(minimum, Math.min(1.04, (width - 50) / bounds.width, (height - 124) / bounds.height));
+    const topPadding = 60;
+    const bottomPadding = width <= 720 ? 68 : 134;
+    const availableHeight = height - topPadding - bottomPadding;
+    const scale = Math.max(minimum, Math.min(1.04, (width - 50) / bounds.width, availableHeight / bounds.height));
     this.view.set({
       x: (width - bounds.width * scale) / 2 - bounds.x * scale,
-      y: Math.max(22, (height - bounds.height * scale) / 2 - 18) - bounds.y * scale,
+      y: topPadding + Math.max(0, (availableHeight - bounds.height * scale) / 2) - bounds.y * scale,
       scale,
     });
   }
