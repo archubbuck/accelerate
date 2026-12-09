@@ -40,31 +40,42 @@
         <textarea class="acc-field-input" id="type-description" rows="2" maxlength="240" [value]="draft().description"
           (input)="patch({ description: $any($event.target).value })"></textarea>
       </div>
-      <fieldset class="appearance-field">
-        <legend>Color <span>{{ colors[draft().color] }}</span></legend>
-        <div class="appearance-options">
-          @for (color of colorIds; track color) {
-            <label class="appearance-option" [title]="colors[color]" [attr.data-type]="color">
-              <input type="radio" name="type-color" [value]="color" [checked]="draft().color === color"
-                [attr.aria-label]="colors[color]" (change)="patch({ color })">
-              <span class="color-swatch" aria-hidden="true"></span>
-            </label>
-          }
+      <div class="type-appearance">
+        <div class="type-appearance-options">
+          <fieldset class="appearance-field">
+            <legend>Color <span>{{ colors[draft().color] }}</span></legend>
+            <div class="appearance-options">
+              @for (color of colorIds; track color) {
+                <label class="appearance-option" [title]="colors[color]" [attr.data-type]="color">
+                  <input type="radio" name="type-color" [value]="color" [checked]="draft().color === color"
+                    [attr.aria-label]="colors[color]" (change)="patch({ color })">
+                  <span class="color-swatch" aria-hidden="true"></span>
+                </label>
+              }
+            </div>
+          </fieldset>
+          <fieldset class="appearance-field">
+            <legend>Icon <span>{{ builtInIconLabels[draft().icon] ?? draft().icon }}</span></legend>
+            <div class="appearance-options">
+              @for (icon of iconIds; track icon) {
+                @let label = builtInIconLabels[icon] ?? icon;
+                <label class="appearance-option" [title]="label" [attr.data-type]="draft().color">
+                  <input type="radio" name="type-icon" [value]="icon" [checked]="draft().icon === icon"
+                    [attr.aria-label]="label" (change)="patch({ icon })">
+                  <svg [lucideIcon]="typeIcons[icon]" [size]="19" aria-hidden="true" />
+                </label>
+              }
+            </div>
+          </fieldset>
         </div>
-      </fieldset>
-      <fieldset class="appearance-field">
-        <legend>Icon <span>{{ builtInIconLabels[draft().icon] ?? draft().icon }}</span></legend>
-        <div class="appearance-options">
-          @for (icon of iconIds; track icon) {
-            @let label = builtInIconLabels[icon] ?? icon;
-            <label class="appearance-option" [title]="label" [attr.data-type]="draft().color">
-              <input type="radio" name="type-icon" [value]="icon" [checked]="draft().icon === icon"
-                [attr.aria-label]="label" (change)="patch({ icon })">
-              <svg [lucideIcon]="typeIcons[icon]" [size]="19" aria-hidden="true" />
-            </label>
-          }
-        </div>
-      </fieldset>
+        <section class="type-preview" aria-label="Canvas card preview">
+          <h3>Canvas card preview</h3>
+          <div class="node preview-node" [attr.data-type]="draft().color">
+            <div appNodeCard [workItemType]="draft()" [typeName]="draft().name.trim() || 'Work item type'"
+              title="Sample work item" itemLabel="WB-01" status="To do" [showPorts]="false"></div>
+          </div>
+        </section>
+      </div>
 
       <section class="field-settings" aria-labelledby="fields-heading">
         <header class="type-settings-heading">
@@ -114,6 +125,16 @@
               <input type="checkbox" [checked]="field.required" (change)="updateField(field.id, { required: $any($event.target).checked })">
               Required
             </label>
+            @if (!field.hidden) {
+              @let previewId = field.id + '-preview';
+              <div class="acc-field field-preview">
+                <span class="settings-help">Item editor preview</span>
+                <label [for]="previewId">{{ field.name.trim() || 'Custom field' }}{{ field.required ? ' (required)' : '' }}</label>
+                <app-custom-field-control [controlId]="previewId" [field]="field" [value]="field.defaultValue"
+                  [required]="field.required" [disabled]="true" [describedBy]="field.help ? previewId + '-help' : undefined" />
+                @if (field.help) { <small class="settings-help" [id]="previewId + '-help'">{{ field.help }}</small> }
+              </div>
+            }
             <div class="field-actions">
               <button type="button" class="plain-button" [disabled]="index === 0" (click)="moveField(index, -1)">Move up</button>
               <button type="button" class="plain-button" [disabled]="index === draft().fields.length - 1"

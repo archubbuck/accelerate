@@ -40,6 +40,28 @@
   padding: .875rem;
 }
 
+.acc-annotation-panel[data-picking] {
+  inset: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) auto auto;
+  transform: none;
+  width: max-content;
+  padding: .25rem .375rem;
+}
+
+.acc-annotation-panel[data-picker-bottom] {
+  top: auto;
+  bottom: max(.75rem, env(safe-area-inset-bottom));
+}
+
+.acc-annotation-panel[data-picking] .acc-annotation-picker {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+}
+
+.acc-annotation-picker .acc-annotation-footer { gap: .25rem; }
+
 .acc-annotation-header,
 .acc-annotation-footer {
   display: flex;

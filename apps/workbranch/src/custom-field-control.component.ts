@@ -7,11 +7,11 @@ import type { FieldDefinition } from './work-item-types';
     @switch (field().kind) {
       @case ('multiline') {
         <textarea class="acc-field-input" [id]="controlId()" rows="3" maxlength="3000"
-          [required]="required()" [attr.aria-invalid]="invalid() ? 'true' : null"
+          [required]="required()" [disabled]="disabled()" [attr.aria-invalid]="invalid() ? 'true' : null"
           [attr.aria-describedby]="describedBy()" [value]="value()" (input)="update($event)"></textarea>
       }
       @case ('picklist') {
-        <select class="acc-field-input" [id]="controlId()" [required]="required()"
+        <select class="acc-field-input" [id]="controlId()" [required]="required()" [disabled]="disabled()"
           [attr.aria-invalid]="invalid() ? 'true' : null" [attr.aria-describedby]="describedBy()"
           (change)="update($event)">
           <option value="" [selected]="!value()">Choose an option</option>
@@ -21,7 +21,7 @@ import type { FieldDefinition } from './work-item-types';
         </select>
       }
       @case ('boolean') {
-        <select class="acc-field-input" [id]="controlId()" [required]="required()"
+        <select class="acc-field-input" [id]="controlId()" [required]="required()" [disabled]="disabled()"
           [attr.aria-invalid]="invalid() ? 'true' : null" [attr.aria-describedby]="describedBy()"
           (change)="update($event)">
           <option value="" [selected]="!value()">Choose Yes or No</option>
@@ -32,7 +32,7 @@ import type { FieldDefinition } from './work-item-types';
       @default {
         <input class="acc-field-input" [id]="controlId()" [type]="field().kind === 'date' ? 'date' : 'text'"
           [attr.inputmode]="field().kind === 'number' ? 'decimal' : null" maxlength="240"
-          [required]="required()" [attr.aria-invalid]="invalid() ? 'true' : null"
+          [required]="required()" [disabled]="disabled()" [attr.aria-invalid]="invalid() ? 'true' : null"
           [attr.aria-describedby]="describedBy()" [value]="value()" (input)="update($event)">
       }
     }
@@ -44,6 +44,7 @@ export class CustomFieldControlComponent {
   readonly field = input.required<FieldDefinition>();
   readonly value = input.required<string>();
   readonly required = input(false);
+  readonly disabled = input(false);
   readonly invalid = input(false);
   readonly describedBy = input<string>();
   readonly valueChange = output<string>();

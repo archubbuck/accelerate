@@ -5,7 +5,13 @@
         <span class="project-kicker">Website launch</span>
         <h1 #tableHeading tabindex="-1">Work items</h1>
       </div>
+      <button class="acc-button add-button" type="button" (click)="createFromTable()">
+        <svg [lucideIcon]="icons.Plus" [size]="18" /> New work item
+      </button>
     </div>
+    @if (missingItem()) {
+      <p class="item-link-notice" role="status">This work item isn’t in this browser’s workspace.</p>
+    }
     <app-work-items-table [items]="items()" [types]="types()" (editItem)="edit($event)" />
   } @else {
     <div class="project-header">
@@ -19,11 +25,14 @@
           <progress [value]="done()" [max]="items().length || 1" [attr.aria-label]="progress() + '% complete'"></progress>
         </div>
         <button class="acc-button add-button" type="button" [attr.aria-pressed]="placing()" (click)="togglePlacement()">
-          <svg [lucideIcon]="icons.Plus" [size]="18" /> New node
+          <svg [lucideIcon]="icons.Plus" [size]="18" /> New work item
         </button>
       </div>
     </div>
 
+    @if (missingItem()) {
+      <p class="item-link-notice" role="status">This work item isn’t in this browser’s workspace.</p>
+    }
     <div class="canvas-frame">
       <section #viewport class="canvas" tabindex="0" aria-label="Work item canvas"
         aria-describedby="canvas-help" [class.placing]="placing()" [class.dragging]="dragging()"
@@ -43,22 +52,13 @@
           @for (node of nodes(); track node.id) {
             @let type = typesById().get(node.type);
             <div class="node" [attr.data-type]="type?.color ?? 'Task'" [style.left.px]="node.x" [style.top.px]="node.y">
-              <button type="button" class="node-card" [attr.data-node-id]="node.id"
+              <button type="button" appNodeCard [attr.data-node-id]="node.id"
+                [workItemType]="type" [typeName]="type?.name ?? node.type" [title]="node.title" [itemLabel]="displayId(node)"
+                [status]="node.status" [hasParent]="!!node.parentId"
+                [class.node-focused]="focusedItem()?.id === node.id"
                 [attr.data-annotation-id]="'work-item-' + node.id" [attr.data-annotation-label]="displayId(node) + ' ' + node.title"
                 [attr.aria-label]="node.title + ', ' + (type?.name ?? node.type) + ', ' + node.status"
-                (focus)="revealFocusedNode($event, node)" (click)="edit(node)">
-                @if (node.parentId) { <span class="port input-port" aria-hidden="true"></span> }
-                <span class="node-meta">
-                  <span class="node-type" [title]="type?.name ?? node.type">
-                    <svg [lucideIcon]="typeIcons[type?.icon ?? 'Task']" [size]="14" />
-                    <span>{{ type?.name ?? node.type }}</span>
-                  </span>
-                  <span class="node-id">{{ displayId(node) }}</span>
-                </span>
-                <span class="node-title" [title]="node.title">{{ node.title }}</span>
-                <span class="node-status" [attr.data-status]="node.status"><span></span>{{ node.status }}</span>
-                <span class="port output-port" aria-hidden="true"></span>
-              </button>
+                (focus)="revealFocusedNode($event, node)" (click)="edit(node)"></button>
               <button type="button" class="branch-button" data-canvas-control
                 [attr.aria-label]="'Add child to ' + node.title" (focus)="revealFocusedNode($event, node)" (click)="addChild(node)">
                 <svg [lucideIcon]="icons.Plus" [size]="14" />
@@ -73,7 +73,7 @@
             <h2>Start your Workbranch board</h2>
             <p>Add a node to begin mapping your work.</p>
             <button class="acc-button add-button" type="button" (click)="togglePlacement()">
-              <svg [lucideIcon]="icons.Plus" [size]="17" /> New node
+              <svg [lucideIcon]="icons.Plus" [size]="17" /> New work item
             </button>
           </div>
         }
@@ -135,7 +135,8 @@
   }
 </main>
 
-@if (editor(); as session) {
+@for (session of editorSessions(); track session.item?.id ?? 'new') {
   <app-item-editor [session]="session" [types]="types()" [parents]="parents()" [childCount]="childCount()"
+    [fromTable]="showTable"
     (dismissed)="closeEditor()" (saved)="save($event)" (deleted)="deleteItem()" />
 }

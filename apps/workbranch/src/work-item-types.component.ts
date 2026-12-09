@@ -3,13 +3,14 @@ import { LucideDynamicIcon } from '@lucide/angular';
 import { BoardStore } from './board-store';
 import { CustomFieldControlComponent } from './custom-field-control.component';
 import { TYPE_ICONS, type TypeIcon } from './icons';
+import { NodeCardComponent } from './node-card.component';
 import { FIELD_KINDS, TYPE_COLORS } from './work-item-types';
 import type { FieldDefinition, TypeColor, WorkItemType } from './work-item-types';
 
 @Component({
   selector: 'app-work-item-types',
   host: { class: 'workspace-route' },
-  imports: [CustomFieldControlComponent, LucideDynamicIcon],
+  imports: [CustomFieldControlComponent, LucideDynamicIcon, NodeCardComponent],
   templateUrl: './work-item-types.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

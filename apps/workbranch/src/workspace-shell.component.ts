@@ -16,7 +16,7 @@ import { BoardStore } from './board-store';
         </div>
         <span class="topbar-divider" aria-hidden="true"></span>
         <nav class="workspace-nav" aria-label="Workspace views">
-          <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+          <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="canvasLinkOptions" ariaCurrentWhenActive="page">
             <svg [lucideIcon]="branchIcon" [size]="15" /> Canvas
           </a>
           <a routerLink="/work-items" routerLinkActive="active" ariaCurrentWhenActive="page">
@@ -29,9 +29,20 @@ import { BoardStore } from './board-store';
             Administration
           </a>
         </nav>
-        <span class="local-status" [class.storage-off]="!storageAvailable()" role="status">
-          <span class="local-status-dot"></span><span class="local-status-label">{{ storageAvailable() ? 'Local workspace' : 'Storage unavailable' }}</span>
-        </span>
+        <button class="local-status" type="button" popovertarget="workspace-info" [class.storage-off]="!storageAvailable()"
+          [attr.aria-label]="storageAvailable() ? 'Local workspace' : 'Storage unavailable'">
+          <span class="local-status-dot" aria-hidden="true"></span>
+          <span role="status">{{ storageAvailable() ? 'Local workspace' : 'Storage unavailable' }}</span>
+        </button>
+        <div id="workspace-info" class="workspace-info" popover>
+          <h2>Local workspace</h2>
+          <p>This demo starts with the Website launch sample board.</p>
+          @if (storageAvailable()) {
+            <p>Work items, types, and table settings are saved in this browser. Item links open items that exist in the browser where the link is opened.</p>
+          } @else {
+            <p>Browser storage is unavailable. Changes may be lost when you reload or close the page.</p>
+          }
+        </div>
       </header>
       <router-outlet />
       <div #annotationHost class="annotation-dock"></div>
@@ -45,6 +56,7 @@ export class WorkspaceShellComponent {
   readonly branchIcon = LucideGitBranch;
   readonly settingsIcon = LucideSlidersHorizontal;
   readonly tableIcon = LucideTable2;
+  readonly canvasLinkOptions = { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' } as const;
 
   constructor() {
     const destroyRef = inject(DestroyRef);

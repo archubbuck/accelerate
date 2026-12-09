@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { toFormSignal } from '@accelerate/angular/forms';
 import { createForm, type FormErrors } from '@accelerate/ui/forms';
+import { Router, RouterLink } from '@angular/router';
 import { LucideDynamicIcon, LucideTrash as Trash, LucideX as X } from '@lucide/angular';
 import { displayId, PRIORITIES, STATUSES } from './board';
 import type { ItemFields, WorkItem } from './board';
@@ -11,12 +12,12 @@ import type { WorkItemType } from './work-item-types';
 export interface EditorSession {
   item: WorkItem | null;
   fields: ItemFields;
-  position: { x: number; y: number };
+  position: { x: number; y: number } | null;
 }
 
 @Component({
   selector: 'app-item-editor',
-  imports: [LucideDynamicIcon, CustomFieldControlComponent],
+  imports: [LucideDynamicIcon, CustomFieldControlComponent, RouterLink],
   templateUrl: './item-editor.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -25,13 +26,17 @@ export class ItemEditorComponent {
   readonly types = input.required<WorkItemType[]>();
   readonly parents = input.required<WorkItem[]>();
   readonly childCount = input.required<number>();
+  readonly fromTable = input.required<boolean>();
   readonly saved = output<ItemFields>();
   readonly dismissed = output<void>();
   readonly deleted = output<void>();
   readonly confirmDelete = signal(false);
   readonly submitted = signal(false);
+  readonly copied = signal(false);
+  readonly manualLink = signal('');
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
   readonly icons = { Trash, X };
   readonly availableTypes = computed(() => this.types().filter(type => !type.archived || this.session().item?.type === type.id));
   readonly selectedType = computed(() => this.types().find(type => type.id === this.form().values.type));
@@ -82,6 +87,18 @@ export class ItemEditorComponent {
 
   setCustomValue(id: string, value: string): void {
     this.controller.set('customValues', { ...this.form().values.customValues, [id]: value });
+  }
+
+  async copyItemLink(item: WorkItem): Promise<void> {
+    const route = this.router.createUrlTree(['/work-items'], { queryParams: { item: item.id } });
+    const url = new URL(this.router.serializeUrl(route), window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      this.copied.set(true);
+      this.manualLink.set('');
+    } catch {
+      this.manualLink.set(url);
+    }
   }
 
   save(event: SubmitEvent): void {

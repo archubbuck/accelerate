@@ -38,8 +38,8 @@ const targetLabels = {
 const targetHints = {
   page: "",
   element: "Click an element or focus it and press Enter.",
-  region: "Drag a rectangle. With the keyboard, use arrows to move it, Shift + arrows to resize, and Enter to confirm.",
-  group: "Select at least two elements, then choose Use selection. Press Enter on a focused element to include or remove it.",
+  region: "Drag to select a region.",
+  group: "Select at least two elements.",
 };
 
 const landmarkSelector = "[data-annotation-id],h1,h2,h3,button,a,input,select,textarea,article,section,nav,main,aside,img";
@@ -86,6 +86,7 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
   const listeners = new view.AbortController();
   const on = { signal: listeners.signal };
   let mode: AnnotationTarget["kind"] | null = null;
+  let expanded = false;
   let selected = new Set<Element>();
   let target: AnnotationTarget | null = null;
   let capture: Pick<PageAnnotation, "path" | "viewport"> | null = null;
@@ -127,6 +128,7 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
   const drawing = element("div", "acc-annotation-drawing");
   drawing.tabIndex = 0;
   drawing.setAttribute("aria-label", "Draw an annotation region");
+  drawing.setAttribute("aria-description", "Use arrow keys to move the region, Shift and arrow keys to resize it, and Enter to confirm.");
   const outlines = element("div", "acc-annotation-outlines");
   outlines.setAttribute("aria-hidden", "true");
   const editor = element("form", "acc-annotation-editor");
@@ -148,8 +150,8 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
   manualCopy.hidden = true;
 
   const open = button("Annotate page", () => {
-    actions.hidden = !actions.hidden;
-    if (actions.hidden) {
+    expanded = !expanded;
+    if (!expanded) {
       visibleAnnotation = null;
       manualCopy.hidden = true;
       status.textContent = "";
@@ -173,11 +175,15 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
     }
   }, "primary");
   const cancel = button("Cancel", () => reset(true));
+  const moveBar = button("Move bar", () => {
+    const atBottom = toolbar.toggleAttribute("data-picker-bottom");
+    moveBar.setAttribute("aria-label", atBottom ? "Move selection bar to top" : "Move selection bar to bottom");
+  });
   const copy = button("Copy AI prompt", () => void copyPrompt(), "primary");
 
   header.append(open, copy);
   actions.append(...modeButtons);
-  pickerActions.append(cancel, confirm);
+  pickerActions.append(moveBar, cancel, confirm);
   picker.append(hint, pickerActions);
   details.append(picker, editor, review, manualCopy);
   toolbar.append(header, actions, details, status);
@@ -195,6 +201,8 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
     const activeMode = mode;
     if (drag && drawing.hasPointerCapture(drag.id)) drawing.releasePointerCapture(drag.id);
     mode = null;
+    toolbar.removeAttribute("data-picker-bottom");
+    moveBar.setAttribute("aria-label", "Move selection bar to bottom");
     status.textContent = "";
     selected = new Set();
     hovered = null;
@@ -219,6 +227,7 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
     }
     render();
     if (kind === "region") drawing.focus();
+    else cancel.focus();
   }
 
   function choose(nextTarget: AnnotationTarget) {
@@ -231,16 +240,23 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
 
   function render() {
     const picking = target ? null : mode;
-    toolbar.toggleAttribute("data-expanded", !actions.hidden);
-    open.setAttribute("aria-expanded", String(!actions.hidden));
-    copy.hidden = actions.hidden;
+    const count = [...selected].filter(node => node.isConnected).length;
+    toolbar.toggleAttribute("data-expanded", expanded);
+    toolbar.toggleAttribute("data-picking", !!picking);
+    open.setAttribute("aria-expanded", String(expanded));
+    header.hidden = !!picking;
+    actions.hidden = !expanded || !!picking;
+    copy.hidden = !expanded;
     drawing.hidden = picking !== "region";
-    hint.textContent = picking ? targetHints[picking] : "";
+    hint.textContent = picking === "group" && count ? `${count} selected` : picking ? targetHints[picking] : "";
+    cancel.setAttribute("aria-description", picking === "group"
+      ? "Press Enter on a focused element to include or remove it." : "");
     picker.hidden = !picking;
     confirm.hidden = !(picking && mode === "group");
-    confirm.disabled = [...selected].filter(node => node.isConnected).length < 2;
+    confirm.disabled = count < 2;
     editor.hidden = !target;
-    review.hidden = actions.hidden || mode !== null || annotations.length === 0;
+    review.hidden = !expanded || mode !== null || annotations.length === 0;
+    status.hidden = !!picking;
     copy.disabled = annotations.length === 0;
     copy.dataset.style = mode ? "quiet" : "primary";
     open.textContent = annotations.length ? `Annotate page (${annotations.length})` : "Annotate page";
@@ -361,7 +377,6 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
     } else {
       if (selected.has(node)) selected.delete(node);
       else selected.add(node);
-      status.textContent = `${selected.size} selected.`;
       render();
     }
   }
@@ -473,7 +488,6 @@ export function mountAnnotationToolbar(host: HTMLElement): () => void {
     paint();
   }, on);
 
-  actions.hidden = true;
   render();
   return () => {
     listeners.abort();
