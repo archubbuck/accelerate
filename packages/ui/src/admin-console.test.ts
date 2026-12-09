@@ -97,6 +97,14 @@ describe("administration console", () => {
     expect(logs).toHaveBeenLastCalledWith({
       level: "error", since: undefined, correlationId: "request-1",
     }, expect.any(AbortSignal));
+
+    logs.mockResolvedValue([{ timestamp: "2026-12-04T16:00:00Z", service: "example", level: "error",
+      message: "New log", requestId: "request-1" }]);
+    await root.refresh();
+    expect(logs).toHaveBeenLastCalledWith({
+      level: "error", since: undefined, correlationId: "request-1",
+    }, expect.any(AbortSignal));
+    expect(root.textContent).toContain("New log");
   });
 
   it("sorts, filters, groups, colors, and hides columns independently", async () => {

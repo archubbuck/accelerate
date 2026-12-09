@@ -5,7 +5,7 @@ import { createAdminDemo } from '../src/admin-demo.ts';
 const now = Date.parse('2026-12-04T21:00:00Z');
 const signal = new AbortController().signal;
 
-test('public administration exposes read-only example roles and audit history', async () => {
+test('public administration seeds example roles and audit history', async () => {
   const { client } = createAdminDemo(now);
   assert.equal(client.access.apply, undefined);
   const snapshot = await client.access.load(signal);
@@ -27,4 +27,28 @@ test('logs filter examples and retain only bounded events from the current insta
   const other = createAdminDemo(now).client;
   assert.equal((await other.logs({ level: 'warn', correlationId: 'sample-storage' }, signal)).length, 1);
   assert.equal((await other.logs({ since: new Date(now).toISOString() }, signal)).length, 0);
+});
+
+test('added demo records survive reload and update permission decisions', async () => {
+  const data = new Map();
+  const storage = {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  };
+  const { addRecord } = createAdminDemo(now, storage);
+  assert.equal(addRecord('roles', { key: 'owner', name: 'Duplicate' }).error, 'That role key already exists.');
+  assert.equal(addRecord('roles', { key: 'qa', name: 'QA' }).notice, 'Record added.');
+  assert.match(addRecord('permissions', { key: 'board.approve', label: 'Approve', role: 'missing' }).error, /available role/);
+  assert.equal(addRecord('permissions', { key: 'board.approve', label: 'Approve', role: 'qa' }).notice, 'Record added.');
+  assert.equal(addRecord('users', { key: 'analyst', name: 'Analyst', role: 'qa' }).notice, 'Record added.');
+  assert.equal(addRecord('audit', { actor: 'analyst', action: 'board.approved', target: 'QA board' }).notice, 'Record added.');
+  assert.equal(addRecord('logs', { level: 'info', service: 'workbranch', message: 'Approved board', requestId: 'qa-1' }).notice, 'Record added.');
+
+  const { client } = createAdminDemo(now, storage);
+  const access = await client.access.load(signal);
+  assert.deepEqual(access.roles.find(role => role.id === 'qa')?.permissions, ['board.approve']);
+  assert.deepEqual(access.users.find(user => user.id === 'analyst')?.roleIds, ['qa']);
+  assert.equal((await client.access.inspect('analyst', 'board.approve', signal)).allowed, true);
+  assert.equal((await client.audit(signal))[0].action, 'board.approved');
+  assert.equal((await client.logs({ correlationId: 'qa-1' }, signal))[0].message, 'Approved board');
 });

@@ -385,40 +385,19 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
 .workbench app-admin-console .acc-admin-nav { display: none; }
 
 .acc-theme .types-workspace { width: 100%; padding: var(--acc-space-3) var(--acc-space-4); }
-.types-layout {
-  display: grid;
-  grid-template-columns: minmax(160px, 230px) minmax(0, 680px);
-  gap: 24px;
-  align-items: start;
-}
-.types-list, .type-settings {
-  padding: 14px;
-  border: 1px solid var(--acc-border);
-  border-radius: 11px;
-  background: var(--acc-surface);
-}
-.types-list { display: grid; gap: 3px; }
-.types-list button, .type-list-draft {
+.acc-theme .admin-record-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  min-width: 0;
-  gap: 8px;
-  padding: 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--acc-text);
-  text-align: left;
-  overflow-wrap: anywhere;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: var(--acc-space-3) 0;
 }
-.types-list button { cursor: pointer; }
-.types-list button:hover { background: var(--acc-selected); }
-.types-list button[aria-current], .type-list-draft { background: #233c40; color: var(--mint); }
-.types-list small { margin-left: auto; color: var(--acc-muted); }
-.type-settings { display: grid; gap: 17px; padding: 20px; }
-.type-settings label { font-size: 13px; font-weight: 650; }
-.type-settings textarea { resize: vertical; }
-.type-settings-heading, .type-settings-footer, .field-actions {
+.admin-record-heading h1 { margin: 0; }
+.workbench app-admin-console .acc-admin-console { padding-block-start: var(--acc-space-3); }
+.workbench app-admin-console .acc-admin-console > h1 { display: none; }
+.acc-theme .admin-record-notice { margin-block: 0; padding-block: var(--acc-space-2) 0; color: var(--acc-muted); }
+.type-settings-heading, .field-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -463,7 +442,6 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
 .field-required input { accent-color: var(--acc-primary); }
 .field-actions { justify-content: start; font-size: 12px; }
 .field-actions button:disabled { color: var(--acc-muted); opacity: .55; cursor: default; }
-.type-settings-footer .acc-field-error { flex-basis: 100%; margin: 0; }
 @media (max-width: 720px) {
   .topbar { min-height: 54px; padding-inline: 14px; gap: 8px 11px; grid-template-columns: minmax(0, 1fr) auto; }
   .topbar > .workspace-nav { grid-column: 1 / -1; grid-row: 2; }
@@ -472,10 +450,6 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
   .workspace { padding: 16px 12px 12px; gap: 14px; }
   .canvas-footer { inset: auto 9px 9px; }
   .minimap { display: none; }
-}
-@media (max-width: 550px) {
-  .types-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .types-list { grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); }
 }
 @media (max-width: 480px) {
   .workspace-nav svg { display: none; }
