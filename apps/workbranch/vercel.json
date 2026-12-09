@@ -13,7 +13,7 @@
       "destination": "/index.html"
     },
     {
-      "source": "/administration",
+      "source": "/administration/:path*",
       "destination": "/index.html"
     }
   ]

@@ -25,12 +25,12 @@ import { BoardStore } from './board-store';
             Administration
           </a>
         </nav>
+        <div #annotationHost class="annotation-tools"></div>
       </header>
       @if (!storageAvailable()) {
         <p class="storage-error" role="status">Browser storage is unavailable. Changes may be lost on reload.</p>
       }
       <router-outlet />
-      <div #annotationHost class="annotation-dock"></div>
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

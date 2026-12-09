@@ -29,7 +29,7 @@ Open [localhost:4300](http://localhost:4300).
 
 ## Annotate Workbranch
 
-Choose **Annotate page** at the bottom of any Workbranch view. Comment on the
+Choose **Annotate page** in the Workbranch header. Comment on the
 current page, select a canvas card or work-item title, draw a region, or select
 a group of elements. Comments stay available as you navigate between views.
 Use **Copy AI prompt** to copy the comments with their routes and targets, then
