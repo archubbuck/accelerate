@@ -43,7 +43,8 @@ export interface WorkItemsView {
   hidden: string[];
 }
 
-const VIEW_KEY = 'accelerate.project-tree.work-items-view.v1';
+const VIEW_KEY = 'accelerate.workbranch.work-items-view.v1';
+const LEGACY_VIEW_KEY = 'accelerate.project-tree.work-items-view.v1';
 const comparable = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const options = (values: readonly string[]) => values.map(value => ({ value, label: value }));
 
@@ -215,7 +216,7 @@ function isFilterNode(value: unknown): value is FilterNode {
 export function loadWorkItemsView(storage: Pick<Storage, 'getItem'>): WorkItemsView {
   const defaults = defaultView();
   try {
-    const view = JSON.parse(storage.getItem(VIEW_KEY) ?? 'null') as Partial<WorkItemsView> | null;
+    const view = JSON.parse(storage.getItem(VIEW_KEY) ?? storage.getItem(LEGACY_VIEW_KEY) ?? 'null') as Partial<WorkItemsView> | null;
     if (!view) return defaults;
     return {
       type: typeof view.type === 'string' ? view.type : defaults.type,

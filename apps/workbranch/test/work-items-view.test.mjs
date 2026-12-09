@@ -53,12 +53,17 @@ test('groups keep sorted order within each bucket and the input board keeps its 
   assert.deepEqual(board.items.map(row => row.id), original);
 });
 
-test('view preferences round-trip and malformed snapshots fall back to defaults', () => {
-  let saved;
-  const storage = { getItem: () => saved, setItem: (_, value) => { saved = value; } };
+test('view preferences read legacy storage and writes use the Workbranch key', () => {
+  const saved = new Map();
+  const storage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
   const view = { ...defaultView(), type: 'Task', color: 'priority', hidden: ['parent'], filter: group('any', rule('status', 'is', 'Done')) };
-  saveWorkItemsView(storage, view);
+  saved.set('accelerate.project-tree.work-items-view.v1', JSON.stringify(view));
   assert.deepEqual(loadWorkItemsView(storage), view);
-  saved = '{"filter":{"id":"root","kind":"group","mode":"bad"},"sorts":[null],"color":"unknown"}';
+
+  const updated = { ...view, color: 'status' };
+  saveWorkItemsView(storage, updated);
+  assert.deepEqual(JSON.parse(saved.get('accelerate.workbranch.work-items-view.v1')), updated);
+  assert.deepEqual(loadWorkItemsView(storage), updated);
+  saved.set('accelerate.workbranch.work-items-view.v1', '{"filter":{"id":"root","kind":"group","mode":"bad"},"sorts":[null],"color":"unknown"}');
   assert.deepEqual(loadWorkItemsView(storage), defaultView());
 });

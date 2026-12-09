@@ -15,7 +15,7 @@ bootstrapApplication(WorkspaceShellComponent, {
       transports: [createConsoleTransport(), adminDemo.transport],
     }),
   }, provideRouter([
-    { path: '', pathMatch: 'full', component: AppComponent, title: 'Workbranch · Project Tree' },
+    { path: '', pathMatch: 'full', component: AppComponent, title: 'Workbranch · Canvas' },
     { path: 'work-items', component: AppComponent, data: { showTable: true }, title: 'Workbranch · Work items' },
     {
       path: 'settings/work-item-types', component: WorkItemTypesComponent, title: 'Workbranch · Work item types',

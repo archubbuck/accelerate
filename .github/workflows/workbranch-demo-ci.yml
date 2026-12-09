@@ -2,18 +2,18 @@ name: Workbranch demo
 on:
   push:
     paths:
-      - 'apps/project-tree/**'
+      - 'apps/workbranch/**'
       - 'packages/ui/src/admin-console*'
       - 'packages/ui/src/annotation-toolbar*'
       - 'packages/ui/src/data-table*'
-      - '.github/workflows/project-tree-demo-ci.yml'
+      - '.github/workflows/workbranch-demo-ci.yml'
   pull_request:
     paths:
-      - 'apps/project-tree/**'
+      - 'apps/workbranch/**'
       - 'packages/ui/src/admin-console*'
       - 'packages/ui/src/annotation-toolbar*'
       - 'packages/ui/src/data-table*'
-      - '.github/workflows/project-tree-demo-ci.yml'
+      - '.github/workflows/workbranch-demo-ci.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,14 +22,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/project-tree
+        working-directory: apps/workbranch
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: apps/project-tree/package-lock.json
+          cache-dependency-path: apps/workbranch/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run typecheck

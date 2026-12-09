@@ -7,7 +7,7 @@ Workbranch is an Angular demo for mapping project work as a top-down tree. Start
 With Node.js 24 and npm:
 
 ```sh
-cd apps/project-tree
+cd apps/workbranch
 npm ci
 npm start
 ```

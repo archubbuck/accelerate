@@ -43,7 +43,7 @@ function AdminRoute({ client }: { client: AdminConsoleClient | null }) {
 }
 ```
 
-The public Workbranch demo uses sample access and audit data and keeps logs from the current browser session in memory. See [Workbranch Administration](../apps/project-tree/README.md#administration).
+The public Workbranch demo uses sample access and audit data and keeps logs from the current browser session in memory. See [Workbranch Administration](../apps/workbranch/README.md#administration).
 
 ## Standard data table
 

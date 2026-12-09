@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "project-tree": {
+    "workbranch": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -13,7 +13,7 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
-            "outputPath": "dist/project-tree",
+            "outputPath": "dist/workbranch",
             "index": "src/index.html",
             "browser": "src/main.ts",
             "polyfills": [
@@ -45,10 +45,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "project-tree:build:production"
+              "buildTarget": "workbranch:build:production"
             },
             "development": {
-              "buildTarget": "project-tree:build"
+              "buildTarget": "workbranch:build"
             }
           },
           "defaultConfiguration": "development"

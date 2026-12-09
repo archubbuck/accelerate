@@ -2,7 +2,7 @@
   "framework": null,
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
-  "outputDirectory": "dist/project-tree/browser",
+  "outputDirectory": "dist/workbranch/browser",
   "rewrites": [
     {
       "source": "/work-items",

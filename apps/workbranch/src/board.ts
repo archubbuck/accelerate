@@ -91,11 +91,12 @@ const seed: Omit<WorkItem, 'customValues'>[] = [
   { id: 'audit', number: 8, x: 736, y: 364, title: 'Audit page metadata', type: 'Task', status: 'Done', priority: 'Low', parentId: 'content', description: 'Inventory existing titles, descriptions, and shared previews.' },
 ];
 
-export const STORAGE_KEY = 'accelerate.project-tree.v1';
+export const STORAGE_KEY = 'accelerate.workbranch.v1';
+const LEGACY_STORAGE_KEY = 'accelerate.project-tree.v1';
 
 export function loadBoard(storage: Pick<Storage, 'getItem'>): Board {
   try {
-    const saved: Board = JSON.parse(storage.getItem(STORAGE_KEY) ?? 'null');
+    const saved: Board = JSON.parse(storage.getItem(STORAGE_KEY) ?? storage.getItem(LEGACY_STORAGE_KEY) ?? 'null');
     if (saved && Array.isArray(saved.items) && Number.isSafeInteger(saved.nextNumber)) {
       return {
         ...saved,
