@@ -78,10 +78,11 @@ describe("administration console", () => {
   });
 
   it("omits configured controls while keeping the tables and correlation search", async () => {
-    const logs = vi.fn().mockResolvedValue([]);
+    const timestamp = "2026-12-04T15:00:00Z";
+    const logs = vi.fn().mockResolvedValue([{ timestamp, level: "info", service: "demo", message: "Saved" }]);
     const root = mount({
       access: { load: async () => snapshot, inspect: vi.fn() },
-      audit: async () => [],
+      audit: async () => [{ timestamp, actor: "Alex", action: "created", target: "board" }],
       logs,
     });
     root.setAttribute("access-view", "permissions");
