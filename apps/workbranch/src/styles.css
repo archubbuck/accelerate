@@ -126,6 +126,9 @@ svg.lucide { display: inline-flex; flex: none; }
 }
 .workspace.canvas-workspace { padding: 0; }
 .canvas-add { position: absolute; inset: 14px 15px auto auto; }
+.acc-theme .canvas-link { position: absolute; inset: 14px auto auto 15px; min-block-size: 44px; }
+.relinking .node-card[aria-disabled="true"]:not(.link-source) { opacity: .65; cursor: default; }
+.node .node-card.link-source { outline: 3px solid var(--acc-focus); outline-offset: 3px; }
 .canvas-help {
   position: absolute;
   width: 1px;
@@ -266,6 +269,9 @@ svg.lucide { display: inline-flex; flex: none; }
 }
 .plain-button { padding: 4px 6px; border: 0; border-radius: 5px; background: transparent; color: var(--mint); cursor: pointer; font-weight: 650; }
 .plain-button:hover { background: var(--acc-selected); }
+.link-guide { flex-wrap: wrap; }
+.link-guide :is(.icon-button, .plain-button) { min-block-size: 44px; min-inline-size: 44px; }
+.link-guide .plain-button { white-space: nowrap; }
 .empty-state { position: absolute; inset: 50% auto auto 50%; width: max-content; max-width: 95%; transform: translate(-50%, -65%); text-align: center; }
 .empty-state > svg.lucide { color: var(--mint); }
 .empty-state h2 { margin: 5px 0; font-size: 22px; }

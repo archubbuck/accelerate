@@ -10,14 +10,15 @@
     <app-work-items-table [items]="items()" [types]="types()" (editItem)="edit($event)" />
   } @else {
     <section #viewport class="canvas" tabindex="0" aria-label="Work item canvas"
-      aria-describedby="canvas-help" [class.placing]="placing()" [class.dragging]="dragging()"
+      aria-describedby="canvas-help" [class.placing]="placing()" [class.relinking]="relinking()" [class.dragging]="dragging()"
       [style.background-position]="view().x + 'px ' + view().y + 'px, center'"
       [style.background-size]="(22 * view().scale) + 'px ' + (22 * view().scale) + 'px, 100% 100%'"
       (pointerdown)="beginGesture($event)" (pointermove)="moveGesture($event)"
       (pointerup)="endGesture($event)" (pointercancel)="clearGesture($event)"
       (lostpointercapture)="clearGesture($event)" (keydown)="canvasKey($event)">
 
-      <p id="canvas-help" class="canvas-help">Drag the canvas or use the arrow keys to pan. Scroll to zoom. Select a node to edit it.</p>
+      <p id="canvas-help" class="canvas-help">Drag the canvas or use the arrow keys to pan. Scroll to zoom. Select a node to edit it, or use Change parent to adjust its link.</p>
+      <p class="canvas-help" role="status">{{ linkNotice() }}</p>
 
       <div class="world" [style.transform]="'translate(' + view().x + 'px,' + view().y + 'px) scale(' + view().scale + ')'">
         <svg class="connections" aria-hidden="true">
@@ -32,7 +33,9 @@
             <button type="button" class="node-card" [attr.data-node-id]="node.id"
               [attr.data-annotation-id]="'work-item-' + node.id" [attr.data-annotation-label]="displayId(node) + ' ' + node.title"
               [attr.aria-label]="node.title + ', ' + (type?.name ?? node.type) + ', ' + node.status"
-              (focus)="revealFocusedNode($event, node)" (click)="edit(node)">
+              [class.link-source]="node.id === linkChild()?.id"
+              [attr.aria-disabled]="linkChild() && !linkParents().has(node.id) ? 'true' : null"
+              (focus)="revealFocusedNode($event, node)" (click)="selectNode(node)">
               @if (node.parentId) { <span class="port input-port" aria-hidden="true"></span> }
               <span class="node-meta">
                 <span class="node-type" [title]="type?.name ?? node.type">
@@ -45,10 +48,12 @@
               <span class="node-status" [attr.data-status]="node.status"><span></span>{{ node.status }}</span>
               <span class="port output-port" aria-hidden="true"></span>
             </button>
-            <button type="button" class="branch-button" data-canvas-control
-              [attr.aria-label]="'Add child to ' + node.title" (focus)="revealFocusedNode($event, node)" (click)="addChild(node)">
-              <svg [lucideIcon]="icons.Plus" [size]="14" />
-            </button>
+            @if (!relinking()) {
+              <button type="button" class="branch-button" data-canvas-control
+                [attr.aria-label]="'Add child to ' + node.title" (focus)="revealFocusedNode($event, node)" (click)="addChild(node)">
+                <svg [lucideIcon]="icons.Plus" [size]="14" />
+              </button>
+            }
           </div>
         }
       </div>
@@ -64,10 +69,30 @@
         </div>
       }
 
-      @if (items().length && !placing()) {
+      @if (items().length && !placing() && !relinking()) {
+        <button #changeParentButton class="acc-button add-button canvas-link" type="button" data-variant="secondary"
+          data-canvas-control (click)="startRelinking()">
+          <svg [lucideIcon]="icons.Link" [size]="17" /> Change parent
+        </button>
         <button class="acc-button add-button canvas-add" type="button" data-canvas-control (click)="togglePlacement()">
           <svg [lucideIcon]="icons.Plus" [size]="18" /> New node
         </button>
+      }
+
+      @if (relinking()) {
+        <div class="placement-guide link-guide" data-canvas-control>
+          <svg [lucideIcon]="icons.Link" [size]="17" aria-hidden="true" />
+          <span role="status">
+            @if (linkChild(); as child) { Select a new parent for {{ displayId(child) }}. }
+            @else { Select the item whose parent you want to change. }
+          </span>
+          @if (linkChild()?.parentId) {
+            <button type="button" class="plain-button" (click)="changeParent()">Remove parent</button>
+          }
+          <button type="button" class="icon-button" aria-label="Cancel changing parent" (click)="stopRelinking()">
+            <svg [lucideIcon]="icons.X" [size]="16" />
+          </button>
+        </div>
       }
 
       @if (placing()) {

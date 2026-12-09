@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideLocateFixed as LocateFixed, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
+import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideLink2 as Link, LucideLocateFixed as LocateFixed, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
 import { ActivatedRoute } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
 import { BoardStore } from './board-store';
@@ -31,6 +31,7 @@ export class AppComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');
+  private readonly changeParentButton = viewChild<ElementRef<HTMLButtonElement>>('changeParentButton');
   readonly showTable = inject(ActivatedRoute).snapshot.data['showTable'] === true;
   private gesture?: Gesture;
   private focusBeforeEditor?: HTMLElement;
@@ -39,6 +40,8 @@ export class AppComponent {
   readonly dragging = signal(false);
   readonly preview = signal<(Point & { id: string }) | null>(null);
   readonly placing = signal(false);
+  readonly relinking = signal<{ childId?: string } | null>(null);
+  readonly linkNotice = signal('');
   readonly editor = signal<EditorSession | null>(null);
   readonly items = computed(() => this.store.board().items);
   readonly types = computed(() => this.store.board().types);
@@ -46,6 +49,12 @@ export class AppComponent {
   readonly nodes = computed(() => {
     const preview = this.preview();
     return this.items().map(item => preview?.id === item.id ? { ...item, ...preview } : item);
+  });
+  readonly linkChild = computed(() => this.items().find(item => item.id === this.relinking()?.childId));
+  readonly linkParents = computed(() => {
+    const child = this.linkChild();
+    return new Set(child ? parentOptions(this.items(), child.id)
+      .filter(parent => parent.id !== child.parentId).map(parent => parent.id) : []);
   });
   readonly parents = computed(() => parentOptions(this.items(), this.editor()?.item?.id ?? 'new'));
   readonly childCount = computed(() => this.items().filter(item => item.parentId === this.editor()?.item?.id).length);
@@ -72,7 +81,7 @@ export class AppComponent {
     const { x, y, width, height } = this.bounds();
     return `${x - 35} ${y - 35} ${width + 70} ${height + 70}`;
   });
-  readonly icons = { Crosshair, GitBranch, LocateFixed, Maximize, Minus, Plus, X };
+  readonly icons = { Crosshair, GitBranch, Link, LocateFixed, Maximize, Minus, Plus, X };
   readonly typeIcons = TYPE_ICONS;
   readonly statuses = STATUSES;
   readonly cardWidth = CARD_WIDTH;
@@ -192,6 +201,36 @@ export class AppComponent {
     this.newItem(positionBelow(parent, this.items()), parent.id);
   }
 
+  startRelinking(): void {
+    this.linkNotice.set('');
+    this.relinking.set({});
+    this.viewport()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  stopRelinking(): void {
+    this.relinking.set(null);
+    requestAnimationFrame(() => this.changeParentButton()?.nativeElement.focus({ preventScroll: true }));
+  }
+
+  selectNode(item: WorkItem): void {
+    if (!this.relinking()) {
+      this.edit(item);
+      return;
+    }
+    if (!this.linkChild()) {
+      this.relinking.set({ childId: item.id });
+    } else if (this.linkParents().has(item.id)) {
+      this.changeParent(item);
+    }
+  }
+
+  changeParent(parent?: WorkItem): void {
+    const child = this.linkChild();
+    if (!child || !this.store.changeParent(child.id, parent?.id ?? '')) return;
+    this.linkNotice.set(parent ? `${child.title} is now linked to ${parent.title}.` : `Parent removed from ${child.title}.`);
+    this.stopRelinking();
+  }
+
   edit(item: WorkItem): void {
     if (this.placing()) {
       this.addChild(item);
@@ -266,7 +305,7 @@ export class AppComponent {
       gesture.moved = true;
       this.dragging.set(true);
     }
-    if (gesture.item) {
+    if (gesture.item && !this.relinking()) {
       this.preview.set({
         id: gesture.item.id,
         x: gesture.item.x + dx / gesture.view.scale,
@@ -294,6 +333,11 @@ export class AppComponent {
   }
 
   canvasKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.relinking()) {
+      event.preventDefault();
+      this.stopRelinking();
+      return;
+    }
     if (event.key === 'Escape' && this.placing()) {
       this.placing.set(false);
       return;
