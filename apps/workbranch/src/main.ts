@@ -7,6 +7,8 @@ import { AppComponent } from './app.component';
 import { WorkItemTypesComponent } from './work-item-types.component';
 import { WorkspaceShellComponent } from './workspace-shell.component';
 
+const loadAdminConsole = () => import('./admin.component').then(module => module.AdminConsoleComponent);
+
 bootstrapApplication(WorkspaceShellComponent, {
   providers: [{
     provide: ACCELERATE_LOGGER,
@@ -24,7 +26,15 @@ bootstrapApplication(WorkspaceShellComponent, {
       children: [
         {
           path: '', pathMatch: 'full', title: 'Workbranch · Administration',
-          loadComponent: () => import('./admin.component').then(module => module.AdminConsoleComponent),
+          data: { section: 'access' }, loadComponent: loadAdminConsole,
+        },
+        {
+          path: 'audit-history', title: 'Workbranch · Audit history',
+          data: { section: 'audit' }, loadComponent: loadAdminConsole,
+        },
+        {
+          path: 'logs', title: 'Workbranch · Logs',
+          data: { section: 'logs' }, loadComponent: loadAdminConsole,
         },
         {
           path: 'work-item-types', component: WorkItemTypesComponent, title: 'Workbranch · Work item types',

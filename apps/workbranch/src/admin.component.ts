@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, CUSTOM_ELEMENTS_SCHEMA, inject } from '@angular/core';
+import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { registerAdminConsole } from '../../../packages/ui/src/admin-console';
+import type { AdminConsoleClient, AdminSection } from '../../../packages/ui/src/admin-console';
 import { adminDemo } from './admin-demo';
 
 @Component({
@@ -12,6 +13,8 @@ import { adminDemo } from './admin-demo';
       <nav class="workspace-nav" aria-label="Administration sections">
         <a routerLink="/administration" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
           ariaCurrentWhenActive="page">Console</a>
+        <a routerLink="audit-history" routerLinkActive="active" ariaCurrentWhenActive="page">Audit history</a>
+        <a routerLink="logs" routerLinkActive="active" ariaCurrentWhenActive="page">Logs</a>
         <a routerLink="work-item-types" routerLinkActive="active" ariaCurrentWhenActive="page">Work item types</a>
       </nav>
     </div>
@@ -20,6 +23,7 @@ import { adminDemo } from './admin-demo';
   styles: `
     :host { display: block; flex: 1; min-block-size: 0; overflow: auto; }
     .admin-sections { padding-block: var(--acc-space-3) 0; }
+    .workspace-nav { flex-wrap: wrap; }
   `,
 })
 export class AdminComponent {}
@@ -38,7 +42,8 @@ export class AdminComponent {}
   `,
 })
 export class AdminConsoleComponent {
-  readonly client = adminDemo.client;
+  private readonly section: AdminSection = inject(ActivatedRoute).snapshot.data['section'];
+  readonly client: AdminConsoleClient = { [this.section]: adminDemo.client[this.section] };
 
   constructor() {
     registerAdminConsole();

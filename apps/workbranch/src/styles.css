@@ -380,6 +380,10 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
 
 .custom-table-value { min-width: 8rem; max-width: 22rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* Workbranch routes supply one console view at a time and own its navigation. */
+.workbench app-admin-console .acc-admin-layout { grid-template-columns: minmax(0, 1fr); }
+.workbench app-admin-console .acc-admin-nav { display: none; }
+
 .acc-theme .types-workspace { width: 100%; padding: var(--acc-space-3) var(--acc-space-4); }
 .types-layout {
   display: grid;
