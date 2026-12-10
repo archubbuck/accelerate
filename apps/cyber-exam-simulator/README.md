@@ -25,6 +25,8 @@ The API validates the Clerk session and looks up a local grant on each request. 
 Run `npm run verify:production-identity` on a disposable migrated database with `DATABASE_URL` for the runtime role and `EXAM_VERIFY_OWNER_DATABASE_URL` for the schema owner. The test creates temporary fixture accounts and exercises role grants, tenant isolation, revocation, and verified-email lookup with a stubbed identity-provider response. To verify live sign-in, use provisioned identities and the configured live Clerk instance on the canonical origin.
 
 
+For production browser verification, run the **Exam Simulator production sign-in smoke test** workflow from `main`. The `exam-simulator-production-smoke` GitHub Actions environment restricts deployments to `main`, requires reviewer approval, and supplies `CLERK_SECRET_KEY` as an environment secret. Use the same Clerk production instance as the canonical deployment. The two existing smoke accounts need learner and support grants in their assigned tenant for all four cases to pass. The job uses short-lived Clerk tickets, checks the original return route and authenticated API authorization, and revokes each observed test session. It does not enable Clerk Test mode or exercise email delivery.
+
 ## Exam report delivery
 
 Scored exams offer a PDF download. The PDF includes score, completion information and question review. Email uses the same PDF. Tenant and learner ownership apply to all report actions.

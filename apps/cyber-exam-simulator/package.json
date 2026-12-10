@@ -45,6 +45,7 @@
     "@angular/build": "~19.2.0",
     "@angular/cli": "~19.2.0",
     "@angular/compiler-cli": "~19.2.0",
+    "playwright": "1.66.0",
     "typescript": "~5.8.3"
   }
 }
