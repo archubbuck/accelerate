@@ -32,7 +32,10 @@
             @for (grant of organization.grants; track grant) { <span>{{ grant }}</span> }
           </div>
         </div>
-        <button (click)="enter()" [disabled]="busy()">Enter preview</button>
+        <div class="controls">
+          <button (click)="enter()" [disabled]="busy()">Enter preview</button>
+          <a class="secondary-link" [routerLink]="['/t', tenant, 'support-queue']">Staff support</a>
+        </div>
       } @else {
         @if (view === 'home') {
           @if (setup(); as session) {

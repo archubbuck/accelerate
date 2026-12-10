@@ -1,4 +1,4 @@
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 
 const lifetime = 60 * 60 * 8;
 
@@ -9,22 +9,72 @@ export function previewEnabled() {
 }
 
 const cookieName = tenant => `exam_${tenant.replaceAll('-', '_')}`;
+const staffCookieName = tenant => `support_staff_${tenant.replaceAll('-', '_')}`;
 const signature = value => createHmac('sha256', process.env.EXAM_SESSION_SECRET).update(value).digest('base64url');
+
+function cookie(name, value, secure, maxAge = lifetime) {
+  return `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+}
+
+function signInCookie(tenant, id, name, sign, secure) {
+  const value = `${tenant}.${id}.${Math.floor(Date.now() / 1000) + lifetime}`;
+  return cookie(name, `${value}.${sign(value)}`, secure);
+}
+
+function readSignedSession(header, tenant, name, sign) {
+  const prefix = `${name}=`;
+  const value = header?.split(';').map(entry => entry.trim()).find(entry => entry.startsWith(prefix))?.slice(prefix.length);
+  if (!value) return null;
+  const [scope, id, expiry, mac, extra] = value.split('.');
+  if (scope !== tenant || extra !== undefined || !/^[0-9a-f-]{36}$/.test(id ?? '') ||
+    !/^\d+$/.test(expiry ?? '') || !mac || Number(expiry) <= Date.now() / 1000) return null;
+  const expectedSignature = sign(`${scope}.${id}.${expiry}`, id);
+  if (!expectedSignature) return null;
+  const expected = Buffer.from(expectedSignature);
+  const actual = Buffer.from(mac);
+  return expected.length === actual.length && timingSafeEqual(expected, actual) ? id : null;
+}
 
 export function newSession(tenant, secure) {
   const learner = randomUUID();
-  const value = `${tenant}.${learner}.${Math.floor(Date.now() / 1000) + lifetime}`;
-  const cookie = `${cookieName(tenant)}=${value}.${signature(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${lifetime}${secure ? '; Secure' : ''}`;
-  return { learner, cookie };
+  return { learner, cookie: signInCookie(tenant, learner, cookieName(tenant), signature, secure) };
 }
 
 export function readSession(header, tenant) {
-  const prefix = `${cookieName(tenant)}=`;
-  const value = header?.split(';').map(entry => entry.trim()).find(entry => entry.startsWith(prefix))?.slice(prefix.length);
-  if (!value) return null;
-  const [scope, learner, expiry, mac, extra] = value.split('.');
-  if (scope !== tenant || extra || !/^[0-9a-f-]{36}$/.test(learner ?? '') || !/^\d+$/.test(expiry ?? '') || !mac || Number(expiry) <= Date.now() / 1000) return null;
-  const expected = Buffer.from(signature(`${scope}.${learner}.${expiry}`));
-  const actual = Buffer.from(mac);
-  return expected.length === actual.length && timingSafeEqual(expected, actual) ? learner : null;
+  return readSignedSession(header, tenant, cookieName(tenant), signature);
+}
+
+function staffAccounts(tenant) {
+  try {
+    const accounts = JSON.parse(process.env.EXAM_SUPPORT_STAFF_PREVIEW ?? '{}')?.[tenant];
+    return Array.isArray(accounts) ? accounts.filter(account =>
+      typeof account?.id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(account.id) &&
+      typeof account.tokenHash === 'string' && /^[0-9a-f]{64}$/.test(account.tokenHash)
+    ) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Separate the staff signature from learner cookies and invalidate sessions after token rotation.
+const staffSignature = (value, tokenHash) => signature(`support-staff:${value}:${tokenHash}`);
+
+export function newStaffSession(tenant, token, secure) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const digest = createHash('sha256').update(token).digest();
+  const account = staffAccounts(tenant).find(({ tokenHash }) => timingSafeEqual(digest, Buffer.from(tokenHash, 'hex')));
+  if (!account) return null;
+  return signInCookie(tenant, account.id, staffCookieName(tenant),
+    value => staffSignature(value, account.tokenHash), secure);
+}
+
+export function readStaffSession(header, tenant) {
+  return readSignedSession(header, tenant, staffCookieName(tenant), (value, id) => {
+    const account = staffAccounts(tenant).find(account => account.id === id);
+    return account ? staffSignature(value, account.tokenHash) : null;
+  });
+}
+
+export function clearStaffSession(tenant, secure) {
+  return cookie(staffCookieName(tenant), '', secure, 0);
 }

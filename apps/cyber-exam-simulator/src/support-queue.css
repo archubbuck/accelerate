@@ -1,0 +1,24 @@
+.queue-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+.queue-header h1 { margin: 0; }
+.queue-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: .75rem;
+  margin-block: 1.25rem;
+}
+.queue-filters select, .staff-login input { width: 100%; min-height: 2.75rem; }
+.queue-list { list-style: none; margin: 0; padding: 0; }
+.queue-list li { padding-block: .75rem; }
+.queue-list li + li { border-top: 1px solid var(--acc-border); }
+.queue-subject { font-weight: 700; color: var(--acc-text); overflow-wrap: anywhere; }
+.queue-subject + div { margin-top: .4rem; }
+.queue-list + button, .staff-login form > button { margin-top: .75rem; }
+.queue-list + .muted, .panel > p:last-child { margin-bottom: 0; }
+.staff-login { max-width: 32rem; }

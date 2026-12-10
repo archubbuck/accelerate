@@ -1,0 +1,67 @@
+@let item = ticket();
+<article class="panel ticket">
+  <p class="muted reference">{{ item.reference }}</p>
+  <h1 #heading tabindex="-1">{{ item.subject }}</h1>
+  <dl class="ticket-meta">
+    <div><dt>Status</dt><dd><span class="attempt-status">{{ statuses[item.status] }}</span></dd></div>
+    <div><dt>Category</dt><dd>{{ categories[item.category] }}</dd></div>
+    <div><dt>Priority</dt><dd>{{ priorities[item.priority] }}</dd></div>
+    <div><dt>Submitted</dt><dd><time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'medium' }}</time></dd></div>
+    <div><dt>Last update</dt><dd><time [attr.datetime]="item.updatedAt">{{ item.updatedAt | date:'medium' }}</time></dd></div>
+  </dl>
+  <h2>Description</h2>
+  <p class="message">{{ item.description }}</p>
+  @if (item.context; as context) {
+    <h2>Linked context</h2>
+    <p>{{ context.type === 'exam' ? 'Exam attempt' : 'Readiness report' }} · {{ trackName(context.track) }} · {{ context.date | date:'medium' }}</p>
+  }
+  @if (staff()) {
+    <form class="ticket-status" (submit)="changeStatus($event)">
+      <div>
+        <label for="ticket-new-status">Change status</label>
+        <select id="ticket-new-status" [disabled]="busy()" (change)="selectedStatus.set($any($event.target).value)">
+          @for (status of statusKeys; track status) {
+            <option [value]="status" [selected]="status === (selectedStatus() || item.status)">{{ statuses[status] }}</option>
+          }
+        </select>
+      </div>
+      <button type="submit" [disabled]="busy() || !selectedStatus() || selectedStatus() === item.status">Update status</button>
+    </form>
+  }
+</article>
+<section class="panel thread" aria-labelledby="ticket-thread">
+  <h2 id="ticket-thread">Conversation</h2>
+  @if (item.events.length) {
+    <ol class="events">
+      @for (event of item.events; track event.id) {
+        <li>
+          @if (event.kind === 'reply') {
+            <p class="event-meta"><strong>{{ event.actorRole === 'staff' ? 'Support staff' : staff() ? 'Learner' : 'You' }}</strong>
+              <time [attr.datetime]="event.createdAt">{{ event.createdAt | date:'medium' }}</time>
+            </p>
+            <p class="message">{{ event.message }}</p>
+          } @else {
+            <p class="event-meta">Status changed to <strong>{{ statuses[event.status] }}</strong>
+              <time [attr.datetime]="event.createdAt">{{ event.createdAt | date:'medium' }}</time>
+            </p>
+          }
+        </li>
+      }
+    </ol>
+  } @else {
+    <p class="muted">No replies yet.</p>
+  }
+  @if (item.status !== 'resolved') {
+    <form class="ticket-reply" (submit)="reply($event)">
+      <label for="ticket-reply">Reply</label>
+      <textarea id="ticket-reply" rows="4" [maxLength]="limit" [value]="draft()" [disabled]="busy()" required
+        (input)="draft.set($any($event.target).value)"></textarea>
+      <button type="submit" [disabled]="busy() || !draft().trim()">Send reply</button>
+    </form>
+  } @else if (!staff()) {
+    <p class="muted">This ticket is resolved. If you still need help, start a follow-up ticket.</p>
+    <button type="button" (click)="newTicket.emit()">New ticket</button>
+  }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+</section>

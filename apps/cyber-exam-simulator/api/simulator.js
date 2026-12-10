@@ -1,12 +1,14 @@
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { createFeedback, listFeedback } from '../server/feedback.mjs';
 import { scoped } from '../server/database.mjs';
-import { newSession, previewEnabled, readSession } from '../server/session.mjs';
+import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffSession } from '../server/session.mjs';
 import { loadExamReport, renderExamPdf, reportFilename } from '../server/exam-report.mjs';
 import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
-import { createSupportTicket, loadSupportTicket, supportContext, supportHistory } from '../server/support.mjs';
+import {
+  createSupportTicket, loadSupportTicket, supportContext, supportHistory, supportQueue, updateSupportTicket
+} from '../server/support.mjs';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -32,6 +34,34 @@ export default async function handler(req, res) {
       }
       return res.json({ signedIn: true });
     }
+    if (action === 'support-staff-session') {
+      const secure = Boolean(process.env.VERCEL);
+      if (req.method === 'GET') return res.json({ signedIn: Boolean(readStaffSession(req.headers.cookie, tenant)) });
+      if (req.method === 'POST') {
+        const signOut = req.body?.signOut === true;
+        const cookie = signOut
+          ? clearStaffSession(tenant, secure)
+          : newStaffSession(tenant, req.body?.token, secure);
+        if (!cookie) throw new RequestError(401, 'The staff access token is unavailable for this tenant.');
+        res.setHeader('Set-Cookie', cookie);
+        return res.json({ signedIn: !signOut });
+      }
+    }
+    if (action === 'support-queue' || action === 'support-staff-ticket') {
+      const staff = readStaffSession(req.headers.cookie, tenant);
+      if (!staff) throw new RequestError(403, 'Staff access is required for this tenant.');
+      const result = await scoped(tenant, '', client => {
+        if (req.method === 'GET' && action === 'support-queue') return supportQueue(client, req.query);
+        if (req.method === 'GET' && action === 'support-staff-ticket') {
+          return loadSupportTicket(client, req.query.id, { staff: true });
+        }
+        if (req.method === 'POST' && action === 'support-staff-ticket') {
+          return updateSupportTicket(client, { id: staff, role: 'staff' }, req.body ?? {});
+        }
+        throw new RequestError(404, 'Endpoint unavailable.');
+      }, { supportStaff: staff });
+      return res.json(result);
+    }
     if (!learner) throw new RequestError(401, 'Enter the preview before continuing.');
     if (req.method === 'POST' && action === 'report-email') {
       return res.json(await deliverReport(tenant, learner, req.body?.id, settings.name));
@@ -55,6 +85,9 @@ export default async function handler(req, res) {
       if (req.method === 'GET' && action === 'readiness') return readiness(client, policy);
       if (req.method === 'GET' && action === 'support-tickets') return supportHistory(client);
       if (req.method === 'GET' && action === 'support-ticket') return loadSupportTicket(client, req.query.id);
+      if (req.method === 'POST' && action === 'support-ticket') {
+        return updateSupportTicket(client, { id: learner, role: 'learner' }, req.body ?? {});
+      }
       if (req.method === 'GET' && action === 'support-context') return supportContext(client);
       if (req.method === 'POST' && action === 'support-tickets') {
         return createSupportTicket(client, tenant, learner, req.body ?? {});

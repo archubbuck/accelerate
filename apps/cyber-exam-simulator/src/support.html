@@ -1,30 +1,18 @@
 @if (ticketId()) {
   <a class="secondary-link back" [routerLink]="['/t', tenant(), 'support']">Back to support</a>
   @if (ticket(); as item) {
-    <article class="panel ticket">
-      <p class="muted reference">{{ item.reference }}</p>
-      <h1 #heading tabindex="-1">{{ item.subject }}</h1>
-      <dl class="ticket-meta">
-        <div><dt>Status</dt><dd><span class="attempt-status">{{ statusLabels[item.status] }}</span></dd></div>
-        <div><dt>Category</dt><dd>{{ categories[item.category] }}</dd></div>
-        <div><dt>Priority</dt><dd>{{ priorities[item.priority] }}</dd></div>
-        <div><dt>Submitted</dt><dd><time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'medium' }}</time></dd></div>
-        <div><dt>Last update</dt><dd><time [attr.datetime]="item.updatedAt">{{ item.updatedAt | date:'medium' }}</time></dd></div>
-      </dl>
-      <h2>Description</h2>
-      <p class="description">{{ item.description }}</p>
-      @if (item.context; as context) {
-        <h2>Linked context</h2>
-        <p>{{ context.type === 'exam' ? 'Exam attempt' : 'Readiness report' }} · {{ trackName(context.track) }} · {{ context.date | date:'medium' }}</p>
-      }
-    </article>
+    <exam-support-ticket-detail [ticket]="item" [tenant]="tenant()" [tracks]="tracks()"
+      (updated)="ticket.set($event)" (newTicket)="openTicketForm()" />
   } @else {
     <h1 #heading tabindex="-1">Support ticket</h1>
   }
 } @else {
   <div class="support-header">
     <h1 #heading tabindex="-1">Support</h1>
-    <button type="button" (click)="openTicketForm()">New ticket</button>
+    <div class="support-actions">
+      <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Staff support</a>
+      <button type="button" (click)="openTicketForm()">New ticket</button>
+    </div>
   </div>
   @if (!loading() && !error()) {
     <section class="panel" aria-labelledby="ticket-history">

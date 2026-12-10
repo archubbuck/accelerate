@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { supportCategories, supportLimits, supportPriorities } from '../shared/support-options.mjs';
+import { supportActivity, supportCategories, supportLimits, supportPriorities, supportStatuses } from '../shared/support-options.mjs';
 import { RequestError } from './attempts.mjs';
 
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const isId = value => typeof value === 'string' && uuidPattern.test(value);
+const summaryFields = 'id, reference, subject, category, priority, status, updated_at';
+const queuePageSize = 25;
 
 function ticketSummary(row) {
   return {
@@ -14,10 +16,40 @@ function ticketSummary(row) {
 
 export async function supportHistory(client) {
   const { rows } = await client.query(`
-    SELECT id, reference, subject, category, priority, status, updated_at
+    SELECT ${summaryFields}
     FROM simulator_support_ticket ORDER BY updated_at DESC, reference DESC
   `);
   return rows.map(ticketSummary);
+}
+
+export async function supportQueue(client, query) {
+  const status = filterValue(query.status, supportStatuses);
+  const category = filterValue(query.category, supportCategories);
+  const priority = filterValue(query.priority, supportPriorities);
+  const activity = filterValue(query.activity, supportActivity);
+  const before = query.before ?? null;
+  if (before !== null && !isId(before)) throw new RequestError(400, 'Invalid queue page.');
+  const days = activity === null ? null : Number.parseInt(activity, 10);
+  const { rows } = await client.query(`
+    SELECT ${summaryFields} FROM simulator_support_ticket
+    WHERE ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR category = $2)
+      AND ($3::text IS NULL OR priority = $3)
+      AND ($4::int IS NULL OR updated_at >= now() - make_interval(days => $4))
+      AND ($5::uuid IS NULL OR (updated_at, reference) < (
+        SELECT updated_at, reference FROM simulator_support_ticket WHERE id = $5
+      ))
+    ORDER BY updated_at DESC, reference DESC LIMIT $6
+  `, [status, category, priority, days, before, queuePageSize + 1]);
+  const items = rows.slice(0, queuePageSize).map(ticketSummary);
+  return { items, before: rows.length > queuePageSize ? items.at(-1).id : null };
+}
+
+function filterValue(value, options) {
+  if (value == null) return null;
+  if (typeof value !== 'string' || !Object.hasOwn(options, value)) {
+    throw new RequestError(400, 'Choose an available queue filter.');
+  }
+  return value;
 }
 
 function contextFromRow(type, row) {
@@ -52,18 +84,31 @@ async function loadContext(client, attempt, report) {
   return contextFromRow(attempt ? 'exam' : 'readiness', row);
 }
 
-async function ticketDetail(client, row) {
+async function ticketDetail(client, row, { staff = false, linkedContext } = {}) {
+  const { rows: events } = await client.query(`
+    SELECT id, kind, actor_role AS "actorRole", message, status, created_at AS "createdAt"
+    FROM simulator_support_event WHERE ticket_id = $1 ORDER BY id
+  `, [row.id]);
+  // Staff can see a ticket's linked metadata after its tenant-scoped row has been authorized.
+  if (staff && (row.attempt || row.readiness_report)) {
+    await client.query("SELECT set_config('exam.learner', $1, true)", [row.learner]);
+  }
   return {
     ...ticketSummary(row), description: row.description, createdAt: row.created_at,
-    context: await loadContext(client, row.attempt, row.readiness_report)
+    context: linkedContext === undefined ? await loadContext(client, row.attempt, row.readiness_report) : linkedContext,
+    events
   };
 }
 
-export async function loadSupportTicket(client, id) {
+async function loadTicketRow(client, id) {
   if (!isId(id)) throw new RequestError(404, 'Ticket unavailable.');
   const { rows: [row] } = await client.query('SELECT * FROM simulator_support_ticket WHERE id = $1', [id]);
   if (!row) throw new RequestError(404, 'Ticket unavailable.');
-  return ticketDetail(client, row);
+  return row;
+}
+
+export async function loadSupportTicket(client, id, options) {
+  return ticketDetail(client, await loadTicketRow(client, id), options);
 }
 
 export async function createSupportTicket(client, tenant, learner, body) {
@@ -89,7 +134,7 @@ export async function createSupportTicket(client, tenant, learner, body) {
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
     ON CONFLICT (tenant, learner, submission_key) DO NOTHING RETURNING *
   `, [randomUUID(), tenant, learner, submissionKey, subject, category, priority, description, attempt, report]);
-  if (inserted) return { ...ticketSummary(inserted), description, createdAt: inserted.created_at, context: linkedContext };
+  if (inserted) return { ...ticketSummary(inserted), description, createdAt: inserted.created_at, context: linkedContext, events: [] };
 
   const { rows: [existing] } = await client.query(
     'SELECT * FROM simulator_support_ticket WHERE submission_key = $1', [submissionKey]
@@ -98,7 +143,56 @@ export async function createSupportTicket(client, tenant, learner, body) {
     || existing.description !== description || existing.attempt !== attempt || existing.readiness_report !== report) {
     throw new RequestError(409, 'This submission key was already used for a different ticket.');
   }
-  return { ...ticketSummary(existing), description, createdAt: existing.created_at, context: linkedContext };
+  return ticketDetail(client, existing, { linkedContext });
+}
+
+export async function updateSupportTicket(client, actor, body) {
+  const staff = actor.role === 'staff';
+  const { id, operation, submissionKey } = body;
+  if (operation !== 'reply' && !(staff && operation === 'status')) {
+    throw new RequestError(400, 'This ticket action is unavailable.');
+  }
+  if (!isId(submissionKey)) throw new RequestError(400, 'The submission key is invalid.');
+  const message = operation === 'reply' ? validateText(body.message, supportLimits.description, 'Reply') : null;
+  const status = operation === 'status' ? filterValue(body.status, supportStatuses) : null;
+  if (operation === 'status' && !status) throw new RequestError(400, 'Choose a ticket status.');
+
+  const ticket = await loadTicketRow(client, id);
+  // Serialize replies and status changes, including the learner's automatic reopen.
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended('support-ticket:' || $1, 0))", [ticket.id]);
+  const row = await loadTicketRow(client, ticket.id);
+  const { rows: [previous] } = await client.query(`
+    SELECT kind, message, status FROM simulator_support_event
+    WHERE ticket_id = $1 AND actor_role = $2 AND actor = $3 AND submission_key = $4
+  `, [row.id, actor.role, actor.id, submissionKey]);
+  if (previous) {
+    if (previous.kind !== operation || previous.message !== message || previous.status !== status) {
+      throw new RequestError(409, 'This submission key was already used for a different ticket action.');
+    }
+    return ticketDetail(client, row, { staff });
+  }
+
+  if (operation === 'reply' && row.status === 'resolved') {
+    throw new RequestError(409, 'This ticket is resolved.');
+  }
+  if (status === row.status) throw new RequestError(409, 'The ticket already has that status.');
+  await addEvent(client, row, actor, operation, submissionKey, message, status);
+
+  const reopen = !staff && row.status === 'waiting';
+  if (reopen) await addEvent(client, row, actor, 'status', null, null, 'open');
+  const { rows: [updated] } = await client.query(`
+    UPDATE simulator_support_ticket SET status = $2, updated_at = clock_timestamp()
+    WHERE id = $1 RETURNING *
+  `, [row.id, reopen ? 'open' : status ?? row.status]);
+  return ticketDetail(client, updated, { staff });
+}
+
+function addEvent(client, row, actor, kind, submissionKey, message, status) {
+  return client.query(`
+    INSERT INTO simulator_support_event
+      (ticket_id, tenant, learner, actor, actor_role, kind, submission_key, message, status)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+  `, [row.id, row.tenant, row.learner, actor.id, actor.role, kind, submissionKey, message, status]);
 }
 
 function validateText(value, limit, label) {

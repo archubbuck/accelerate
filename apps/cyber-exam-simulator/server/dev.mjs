@@ -10,7 +10,10 @@ createServer(async (req, res) => {
   if (url.pathname === '/api/health') return health(req, res);
   const route = url.pathname.match(/^\/api\/v1\/tenants\/([^/]+)\/([^/]+)$/);
   if (!route) return notFound(req, res);
-  req.query = { tenant: route[1], action: route[2], id: url.searchParams.get('id'), before: url.searchParams.get('before') ?? undefined };
+  req.query = { tenant: route[1], action: route[2], id: url.searchParams.get('id') };
+  for (const field of ['before', 'status', 'category', 'priority', 'activity']) {
+    if (url.searchParams.has(field)) req.query[field] = url.searchParams.get(field);
+  }
   if (req.method === 'POST') {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);

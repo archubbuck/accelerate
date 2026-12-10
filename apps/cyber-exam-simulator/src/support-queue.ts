@@ -1,0 +1,169 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { supportActivity, supportCategories, supportPriorities, supportStatuses } from '../shared/support-options.mjs';
+import { simulatorRequest } from './simulator-api';
+import type { Ticket, TicketSummary } from './support-model';
+import { SupportTicketDetail } from './support-ticket-detail';
+
+const queueFilters = [
+  { field: 'status', label: 'Status', values: supportStatuses },
+  { field: 'category', label: 'Category', values: supportCategories },
+  { field: 'priority', label: 'Priority', values: supportPriorities },
+  { field: 'activity', label: 'Updated', values: supportActivity }
+] as const;
+type QueueField = typeof queueFilters[number]['field'];
+interface QueuePage { items: TicketSummary[]; before: string | null }
+interface StaffSession { signedIn: boolean }
+interface TenantCatalog { name: string; tracks: { id: string; name: string }[] }
+
+@Component({
+  standalone: true,
+  imports: [DatePipe, RouterLink, SupportTicketDetail],
+  templateUrl: './support-queue.html',
+  styleUrl: './support-queue.css'
+})
+export class SupportQueue {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+  private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
+
+  readonly tenant = computed(() => this.params().get('tenant') ?? '');
+  readonly ticketId = computed(() => this.params().get('ticketId'));
+  readonly filters = queueFilters.map(filter => ({ ...filter, choices: Object.entries(filter.values) }));
+  readonly activeFilters = computed(() => Object.fromEntries(this.filters.flatMap(({ field }) => {
+    const value = this.queryParams().get(field);
+    return value ? [[field, value]] : [];
+  })));
+  readonly categories = supportCategories;
+  readonly priorities = supportPriorities;
+  readonly statuses = supportStatuses;
+  readonly catalog = signal<TenantCatalog | null>(null);
+  readonly signedIn = signal<boolean | null>(null);
+  readonly sessionError = signal('');
+  readonly sessionBusy = signal(false);
+  readonly loading = signal(false);
+  readonly error = signal('');
+  readonly loadMoreError = signal('');
+  readonly loadingMore = signal(false);
+  readonly queue = signal<QueuePage | null>(null);
+  readonly ticket = signal<Ticket | null>(null);
+  private readonly refresh = signal(0);
+
+  constructor() {
+    effect(onCleanup => {
+      const tenant = this.tenant();
+      const controller = new AbortController();
+      onCleanup(() => controller.abort());
+      void this.loadSession(tenant, controller.signal);
+    });
+    effect(onCleanup => {
+      if (!this.signedIn()) return;
+      const tenant = this.tenant();
+      const id = this.ticketId();
+      const filters = this.activeFilters();
+      this.refresh();
+      const controller = new AbortController();
+      onCleanup(() => controller.abort());
+      void this.load(tenant, id, filters, controller.signal);
+    });
+  }
+
+  private async loadSession(tenant: string, signal: AbortSignal) {
+    this.signedIn.set(null);
+    this.sessionError.set('');
+    try {
+      const [catalog, session] = await Promise.all([
+        simulatorRequest<TenantCatalog>(tenant, 'catalog', { signal }),
+        simulatorRequest<StaffSession>(tenant, 'support-staff-session', { signal })
+      ]);
+      if (signal.aborted) return;
+      this.catalog.set(catalog);
+      this.signedIn.set(session.signedIn);
+    } catch (error) {
+      if (!signal.aborted) this.sessionError.set(this.message(error, 'Could not check staff access.'));
+    }
+  }
+
+  async changeSession(event?: Event) {
+    event?.preventDefault();
+    if (this.sessionBusy()) return;
+    const form = event?.currentTarget;
+    const body = form instanceof HTMLFormElement
+      ? { token: String(new FormData(form).get('token') ?? '').trim() }
+      : { signOut: true };
+    const tenant = this.tenant();
+    this.sessionBusy.set(true);
+    this.sessionError.set('');
+    try {
+      const session = await simulatorRequest<StaffSession>(tenant, 'support-staff-session', { body });
+      if (tenant !== this.tenant()) return;
+      if (form instanceof HTMLFormElement) form.reset();
+      this.queue.set(null);
+      this.ticket.set(null);
+      this.signedIn.set(session.signedIn);
+    } catch (error) {
+      this.sessionError.set(this.message(error, 'Could not update staff access.'));
+    } finally {
+      this.sessionBusy.set(false);
+    }
+  }
+
+  changeFilter(field: QueueField, event: Event) {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    void this.router.navigate([], {
+      relativeTo: this.route, queryParams: { [field]: event.target.value || null },
+      queryParamsHandling: 'merge', replaceUrl: true
+    });
+  }
+
+  reload() {
+    this.refresh.update(value => value + 1);
+  }
+
+  private async load(tenant: string, id: string | null, query: Record<string, string>, signal: AbortSignal) {
+    this.loading.set(true);
+    this.error.set('');
+    this.loadMoreError.set('');
+    this.queue.set(null);
+    this.ticket.set(null);
+    try {
+      if (id) {
+        const ticket = await simulatorRequest<Ticket>(tenant, 'support-staff-ticket', { id, signal });
+        if (!signal.aborted) this.ticket.set(ticket);
+      } else {
+        const queue = await simulatorRequest<QueuePage>(tenant, 'support-queue', { query, signal });
+        if (!signal.aborted) this.queue.set(queue);
+      }
+    } catch (error) {
+      if (!signal.aborted) this.error.set(this.message(error, 'Could not load the support queue.'));
+    } finally {
+      if (!signal.aborted) this.loading.set(false);
+    }
+  }
+
+  async loadMore() {
+    const current = this.queue();
+    if (!current?.before || this.loadingMore()) return;
+    this.loadingMore.set(true);
+    this.loadMoreError.set('');
+    try {
+      const page = await simulatorRequest<QueuePage>(this.tenant(), 'support-queue', {
+        query: { ...this.activeFilters(), before: current.before }
+      });
+      if (this.queue() !== current) return;
+      const existing = new Set(current.items.map(item => item.id));
+      this.queue.set({ items: [...current.items, ...page.items.filter(item => !existing.has(item.id))], before: page.before });
+    } catch (error) {
+      if (this.queue() === current) this.loadMoreError.set(this.message(error, 'Could not load more tickets.'));
+    } finally {
+      this.loadingMore.set(false);
+    }
+  }
+
+  private message(error: unknown, fallback: string) {
+    return error instanceof Error ? error.message : fallback;
+  }
+}

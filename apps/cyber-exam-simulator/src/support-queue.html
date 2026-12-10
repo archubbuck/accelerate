@@ -1,0 +1,82 @@
+<header class="masthead">
+  <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
+  <span class="masthead-tenant">{{ catalog()?.name }}</span>
+</header>
+<main class="content">
+  @if (signedIn()) {
+    <div class="queue-header">
+      @if (ticketId()) {
+        <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']" queryParamsHandling="preserve">Back to queue</a>
+      } @else {
+        <h1>Support queue</h1>
+      }
+      <button class="secondary" type="button" [disabled]="sessionBusy()" (click)="changeSession()">Sign out</button>
+    </div>
+    @if (ticketId()) {
+      @if (ticket(); as item) {
+        <exam-support-ticket-detail [ticket]="item" [tenant]="tenant()" [tracks]="catalog()?.tracks ?? []"
+          [staff]="true" (updated)="ticket.set($event)" />
+      }
+    } @else {
+      <div class="queue-filters" aria-label="Ticket filters" role="group">
+        @for (filter of filters; track filter.field) {
+          <div>
+            <label [for]="'queue-' + filter.field">{{ filter.label }}</label>
+            <select [id]="'queue-' + filter.field" (change)="changeFilter(filter.field, $event)">
+              <option value="" [selected]="!activeFilters()[filter.field]">All</option>
+              @for (choice of filter.choices; track choice[0]) {
+                <option [value]="choice[0]" [selected]="activeFilters()[filter.field] === choice[0]">{{ choice[1] }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+      @if (queue(); as page) {
+        <section class="panel" aria-label="Tickets">
+          @if (page.items.length) {
+            <ul class="queue-list">
+              @for (item of page.items; track item.id) {
+                <li>
+                  <a class="queue-subject" [routerLink]="['/t', tenant(), 'support-queue', item.id]" queryParamsHandling="preserve">
+                    {{ item.subject }}
+                  </a>
+                  <div class="exam-history-meta">
+                    <span>{{ item.reference }}</span>
+                    <span class="attempt-status">{{ statuses[item.status] }}</span>
+                    <span>{{ categories[item.category] }}</span>
+                    <span>{{ priorities[item.priority] }} priority</span>
+                    <span>Updated <time [attr.datetime]="item.updatedAt">{{ item.updatedAt | date:'medium' }}</time></span>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted">No tickets match these filters.</p>
+          }
+          @if (page.before) {
+            <button class="secondary" type="button" [disabled]="loadingMore()" (click)="loadMore()">Load more</button>
+          }
+          @if (loadMoreError()) { <p class="notice error" role="alert">{{ loadMoreError() }}</p> }
+        </section>
+      }
+    }
+    @if (loading()) { <p class="notice" role="status">Loading support tickets…</p> }
+    @if (error()) {
+      <p class="notice error" role="alert">{{ error() }}</p>
+      <button class="secondary" type="button" (click)="reload()">Try again</button>
+    }
+  } @else if (signedIn() === false) {
+    <section class="panel staff-login" aria-labelledby="staff-login">
+      <h1 id="staff-login">Staff support</h1>
+      <form (submit)="changeSession($event)">
+        <label for="staff-access-token">Staff access token</label>
+        <input id="staff-access-token" name="token" type="password" autocomplete="off" required
+          [disabled]="sessionBusy()" />
+        <button type="submit" [disabled]="sessionBusy()">Sign in</button>
+      </form>
+    </section>
+  } @else if (!sessionError()) {
+    <p class="notice" role="status">Checking staff access…</p>
+  }
+  @if (sessionError()) { <p class="notice error" role="alert">{{ sessionError() }}</p> }
+</main>
