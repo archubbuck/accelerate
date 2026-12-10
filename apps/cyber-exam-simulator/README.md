@@ -83,3 +83,12 @@ Apply `db/008-preview-billing.sql` to the Preview database before deploying this
 Enable invoice history, payment method updates, and cancellation at period end in the sandbox's Customer Portal. Register the sandbox webhook at `/api/stripe-webhook` on the stable Preview origin for `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, and `customer.subscription.deleted`. For a protected Preview, use Vercel's documented automation bypass for the callback. Keep both secrets out of logs.
 
 Verify using three independent browser contexts. Enter `trial-lab` twice and `basic-lab` once. Confirm the configured certification is locked in all three, then complete Stripe Checkout with a sandbox test card in the first learner's browser. Once the webhook arrives, check that Billing reports access and can open the portal. Start the paid exam as that learner and confirm the other two still see the lock and receive HTTP 403 from a direct paid exam start. Confirm a free certification remains available. The Stripe customer belongs to the tenant's synthetic learner cookie, which expires after eight hours. Run the complete verification within that session.
+
+
+### Learner directory and invitations
+
+Apply `db/017-learner-invitations.sql` to the verified Preview database. Tenant administrators use `/t/:tenant/admin/users` to search existing learners, view pending and expired invitations, and create invitation links. The same pending invitation can be copied again by entering the original name and email. An expired invitation can be issued again.
+
+Invitations are Preview-only and valid for seven days. Share the link manually with a synthetic learner. No email is sent and the address is not treated as verified. A single acceptance creates a learner membership for the issuing tenant. An existing learner session is preserved, so use a private browser window when accepting another invitation. Production activation depends on the production identity and verified-email flow.
+
+Run `npm run verify:invitations` with the same four staff test tokens and access cookie as `verify:admin`.

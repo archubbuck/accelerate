@@ -1,0 +1,69 @@
+<header class="masthead">
+  <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
+</header>
+<main class="content">
+  <nav aria-label="Breadcrumb"><a [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a></nav>
+  <h1>User directory</h1>
+  @switch (phase()) {
+    @case ('ready') {
+      @if (canInvite()) {
+        <section class="panel invite-panel" aria-labelledby="invite-heading">
+          <h2 id="invite-heading">Invite a learner</h2>
+          <form class="invite-form" (submit)="invite($event)">
+            <div><label for="invite-name">Learner name</label><input id="invite-name" name="name" autocomplete="off" maxlength="100" required /></div>
+            <div><label for="invite-email">Email address</label><input id="invite-email" name="email" type="email" autocomplete="off" maxlength="254" required /></div>
+            <button type="submit" [disabled]="saving()">Create invitation</button>
+          </form>
+          @if (inviteError()) { <p class="notice error" role="alert">{{ inviteError() }}</p> }
+          @if (invitation(); as receipt) {
+            <div class="invite-receipt">
+              <p role="status">Invitation created for {{ receipt.email }}. Share the link with the learner before {{ receipt.expiresAt | date:'medium' }}.</p>
+              <label for="invite-link">Invitation link</label>
+              <input id="invite-link" [value]="inviteLink()" readonly />
+              <button class="secondary" type="button" (click)="copy()">Copy link</button>
+              @if (copyNotice()) { <p role="status">{{ copyNotice() }}</p> }
+            </div>
+          }
+        </section>
+      }
+      <section aria-labelledby="learners-heading">
+        <h2 id="learners-heading">Learners and invitations</h2>
+        <form class="directory-search" (submit)="search($event)">
+          <div><label for="user-search">Name, email or learner ID</label><input id="user-search" name="search" type="search" maxlength="254" /></div>
+          <button class="secondary" type="submit">Search</button>
+        </form>
+        @if (page(); as result) {
+          <ul class="panel directory-list">
+            @for (user of result.items; track user.id) {
+              <li>
+                <div>
+                  <strong>{{ user.name || 'Preview learner' }}</strong>
+                  <span class="muted">{{ user.email || user.id }}</span>
+                </div>
+                <span class="attempt-status">{{ labels[user.status] }}</span>
+                @if (user.expiresAt && user.status === 'invited') {
+                  <span class="muted">Expires {{ user.expiresAt | date:'mediumDate' }}</span>
+                }
+              </li>
+            } @empty {
+              <li>No matching learners or invitations.</li>
+            }
+          </ul>
+          @if (result.before) { <button class="secondary" type="button" [disabled]="loading()" (click)="more()">Load more</button> }
+        }
+        @if (loading()) { <p role="status">Loading users…</p> }
+        @if (loadError()) {
+          <p class="notice error" role="alert">{{ loadError() }}</p>
+          <button class="secondary" type="button" (click)="reload()">Try again</button>
+        }
+      </section>
+    }
+    @case ('signed-out') {
+      <p>Staff sign-in is required.</p>
+      <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Staff sign-in</a>
+    }
+    @case ('forbidden') { <p class="notice" role="status">Admin access is required.</p> }
+    @case ('checking') { <p role="status">Checking access…</p> }
+    @default { <p class="notice error" role="alert">Could not check access. Reload the page to try again.</p> }
+  }
+</main>
