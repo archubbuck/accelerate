@@ -41,5 +41,6 @@ The app attempts delivery after commit. The staff queue can retry one pending em
 
 ## Learner feedback
 
+Apply `db/010-feedback-context.sql` to an existing Preview database before deploying contextual feedback. Learners can report a question from a scored review or submit feedback on a generated readiness report. Both actions use the same form as the Feedback page and keep the linked context in submission history.
 
-Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam-link ownership, retry deduplication, and pagination.
+Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam, question, and readiness context ownership, retry deduplication, and pagination.

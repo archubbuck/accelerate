@@ -53,8 +53,8 @@ for (const tenant of ['trial-lab', 'basic-lab']) {
   await request(feedbackPath(tenant), { status: 401 });
 }
 assert.deepEqual(await (await request('/api/health')).json(), { status: 'ok' });
-const [trial, basic, anotherTrial] = await Promise.all([
-  learner('trial-lab'), learner('basic-lab'), learner('trial-lab')
+const [trial, basic, anotherTrial, anotherBasic] = await Promise.all([
+  learner('trial-lab'), learner('basic-lab'), learner('trial-lab'), learner('basic-lab')
 ]);
 const [trialExam, basicExam] = await Promise.all([scoredExam(trial), scoredExam(basic)]);
 const report = {
@@ -97,3 +97,39 @@ assert.ok(page.before);
 assert.deepEqual((await trial.send(`feedback?before=${page.before}`)).items, [created]);
 assert.deepEqual((await basic.send(`feedback?before=${page.before}`)).items, []);
 console.log('Verified feedback deep links, scoped history and scored exam links, retry deduplication, and pagination.');
+
+const scoredAttempt = await trial.send(`attempt?id=${trialExam}`);
+const questionFeedback = {
+  type: 'question', comment: 'Synthetic review question feedback', submissionKey: randomUUID(),
+  attemptId: trialExam, questionId: scoredAttempt.review[1].id
+};
+await trial.send('feedback', { body: { ...questionFeedback, questionId: null }, status: 400 });
+await trial.send('feedback', { body: { ...questionFeedback, questionId: 'absent-from-this-exam' }, status: 404 });
+await anotherTrial.send('feedback', { body: questionFeedback, status: 404 });
+await basic.send('feedback', { body: questionFeedback, status: 404 });
+const linkedQuestion = await trial.send('feedback', { body: questionFeedback });
+assert.deepEqual(linkedQuestion.question, { id: scoredAttempt.review[1].id, position: 2 });
+assert.deepEqual(await trial.send('feedback', { body: questionFeedback }), linkedQuestion);
+await trial.send('feedback', { body: { ...questionFeedback, questionId: scoredAttempt.review[0].id }, status: 409 });
+
+const { required } = await basic.send('readiness');
+for (let attempt = 1; attempt < required; attempt++) await scoredExam(basic);
+const { reports: [readinessReport] } = await basic.send('readiness');
+assert.ok(readinessReport, 'A qualifying readiness report was generated');
+const readinessFeedback = {
+  type: 'readiness', comment: 'Synthetic readiness feedback', submissionKey: randomUUID(),
+  readinessReportId: readinessReport.id
+};
+await basic.send('feedback', { body: { ...readinessFeedback, readinessReportId: null }, status: 400 });
+await basic.send('feedback', { body: { ...readinessFeedback, readinessReportId: randomUUID() }, status: 404 });
+await anotherBasic.send('feedback', { body: readinessFeedback, status: 404 });
+await trial.send('feedback', { body: readinessFeedback, status: 404 });
+const linkedReport = await basic.send('feedback', { body: readinessFeedback });
+assert.deepEqual(linkedReport.readinessReport, {
+  id: readinessReport.id, track: readinessReport.track, createdAt: readinessReport.createdAt
+});
+assert.deepEqual(await basic.send('feedback', { body: readinessFeedback }), linkedReport);
+assert.deepEqual((await basic.send('feedback')).items, [linkedReport, otherFeedback]);
+assert.deepEqual((await trial.send('feedback')).items[0], linkedQuestion);
+assert.deepEqual((await anotherBasic.send('feedback')).items, []);
+console.log('Verified question and readiness context, saved question ordering, replay, and learner and tenant isolation.');
