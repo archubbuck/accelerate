@@ -12,6 +12,8 @@
     { "source": "/t/:tenant/support/:ticketId", "destination": "/index.html" },
     { "source": "/t/:tenant/support-queue", "destination": "/index.html" },
     { "source": "/t/:tenant/support-queue/:ticketId", "destination": "/index.html" },
+    { "source": "/t/:tenant/feedback-queue", "destination": "/index.html" },
+    { "source": "/t/:tenant/feedback-queue/:feedbackId", "destination": "/index.html" },
     { "source": "/t/:tenant/feedback", "destination": "/index.html" },
     { "source": "/api/v1/tenants/:tenant/:action", "destination": "/api/simulator?tenant=:tenant&action=:action" },
     { "source": "/api/(.*)", "destination": "/api/404" }

@@ -1,5 +1,5 @@
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
-import { createFeedback, listFeedback } from '../server/feedback.mjs';
+import { createFeedback, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
 import { scoped } from '../server/database.mjs';
 import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffSession } from '../server/session.mjs';
 import { loadExamReport, renderExamPdf, reportFilename } from '../server/exam-report.mjs';
@@ -48,13 +48,17 @@ export default async function handler(req, res) {
         return res.json({ signedIn: !signOut });
       }
     }
-    if (action === 'support-queue' || action === 'support-staff-ticket' || action === 'support-mail-retry') {
+    if (['support-queue', 'support-staff-ticket', 'support-mail-retry', 'feedback-queue', 'feedback-staff-item'].includes(action)) {
       const staff = readStaffSession(req.headers.cookie, tenant);
       if (!staff) throw new RequestError(403, 'Staff access is required for this tenant.');
       if (req.method === 'POST' && action === 'support-mail-retry') {
         return res.json(await deliverSupportMail(tenant, '', { staff }));
       }
       const result = await scoped(tenant, '', client => {
+        if (req.method === 'GET' && action === 'feedback-queue') return staffFeedbackQueue(client, req.query);
+        if (action === 'feedback-staff-item' && ['GET', 'POST'].includes(req.method)) {
+          return staffFeedbackItem(client, req.query.id, req.method === 'POST' ? staff : undefined);
+        }
         if (req.method === 'GET' && action === 'support-queue') return supportQueue(client, req.query);
         if (req.method === 'GET' && action === 'support-staff-ticket') {
           return loadSupportTicket(client, req.query.id, { staff: true });

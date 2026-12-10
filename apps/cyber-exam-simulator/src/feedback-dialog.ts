@@ -11,7 +11,7 @@ export interface FeedbackEntry {
   comment: string;
   createdAt: string;
   exam: ScoredExam | null;
-  question?: { id: string; position: number };
+  question?: { id: string; position: number; prompt?: string };
   readinessReport?: { id: string; track: string; createdAt: string };
   studyResource?: { id: string; title: string; url: string };
   supportTicket?: { id: string; reference: string; subject: string };

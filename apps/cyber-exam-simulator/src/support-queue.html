@@ -10,6 +10,7 @@
       } @else {
         <h1>Support queue</h1>
       }
+      <a class="secondary-link" [routerLink]="['/t', tenant(), 'feedback-queue']">Feedback queue</a>
       <button class="secondary" type="button" [disabled]="sessionBusy()" (click)="changeSession()">Sign out</button>
     </div>
     @if (ticketId()) {

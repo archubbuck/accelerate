@@ -168,3 +168,59 @@ export async function createFeedback(client, tenant, learner, body) {
     resource?.url ?? null, supportTicketId]);
   return findSubmission();
 }
+
+export async function staffFeedbackQueue(client, { before, review = 'unreviewed' }) {
+  if (before !== undefined && (typeof before !== 'string' || !uuid.test(before))) {
+    throw new RequestError(400, 'Invalid feedback page.');
+  }
+  if (!['unreviewed', 'reviewed', 'all'].includes(review)) throw new RequestError(400, 'Invalid review filter.');
+  const { rows } = await client.query(`
+    SELECT feedback.id, feedback.type, left(feedback.comment, 160) AS excerpt,
+      feedback.created_at AS "createdAt", marker.reviewed_at AS "reviewedAt"
+    FROM simulator_feedback AS feedback
+    LEFT JOIN simulator_feedback_review AS marker
+      ON (marker.tenant, marker.feedback_id) = (feedback.tenant, feedback.id)
+    WHERE ($1::uuid IS NULL OR (feedback.created_at, feedback.id) < (
+      SELECT created_at, id FROM simulator_feedback WHERE id = $1
+    ))
+      AND ($2 = 'all' OR (marker.reviewed_at IS NOT NULL) = ($2 = 'reviewed'))
+    ORDER BY feedback.created_at DESC, feedback.id DESC LIMIT $3
+  `, [before ?? null, review, pageSize + 1]);
+  const items = rows.slice(0, pageSize);
+  return { items, before: rows.length > pageSize ? items.at(-1).id : null };
+}
+
+export async function staffFeedbackItem(client, id, reviewer) {
+  if (typeof id !== 'string' || !uuid.test(id)) throw new RequestError(404, 'Feedback unavailable.');
+  const { rows: [owner] } = await client.query('SELECT tenant, learner FROM simulator_feedback WHERE id = $1', [id]);
+  if (!owner) throw new RequestError(404, 'Feedback unavailable.');
+
+  if (reviewer) {
+    await client.query(`
+      INSERT INTO simulator_feedback_review (tenant, feedback_id, reviewer)
+      VALUES ($1, $2, $3)
+      ON CONFLICT (tenant, feedback_id) DO NOTHING
+    `, [owner.tenant, id, reviewer]);
+  }
+
+  // Resolve only the linked context for the authorized submission using its owner's existing read policies.
+  await client.query("SELECT set_config('exam.learner', $1, true)", [owner.learner]);
+  const { rows: [item] } = await client.query(`
+    SELECT ${fields}, marker.reviewed_at AS "reviewedAt"
+    FROM simulator_feedback AS feedback
+    ${joins}
+    LEFT JOIN simulator_feedback_review AS marker
+      ON (marker.tenant, marker.feedback_id) = (feedback.tenant, feedback.id)
+    WHERE feedback.id = $1
+  `, [id]);
+  const result = summary(item);
+  if (result.question && result.exam) {
+    const { rows: [question] } = await client.query(`
+      SELECT value->>'prompt' AS prompt FROM simulator_attempt
+      CROSS JOIN LATERAL jsonb_array_elements(questions) AS question(value)
+      WHERE id = $1 AND value->>'id' = $2
+    `, [result.exam.id, result.question.id]);
+    result.question.prompt = question?.prompt;
+  }
+  return result;
+}

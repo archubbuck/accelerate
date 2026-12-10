@@ -4,6 +4,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
 import { answerLabel } from '../shared/answer-label.mjs';
 import { QuestionTimer } from '../shared/question-timer.mjs';
+import { FeedbackQueue } from './feedback-queue';
 import { FeedbackDialog, type FeedbackEntry } from './feedback-dialog';
 import { FeedbackPage } from './feedback-page';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
@@ -378,6 +379,8 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/support-queue', component: SupportQueue, title: 'Support Queue | Certification Practice' },
   { path: 't/:tenant/support/:ticketId', component: Simulator, data: { view: 'support' }, title: 'Support Ticket | Certification Practice' },
   { path: 't/:tenant/support', component: Simulator, data: { view: 'support' }, title: 'Support | Certification Practice' },
+  { path: 't/:tenant/feedback-queue/:feedbackId', component: FeedbackQueue, title: 'Feedback Detail | Certification Practice' },
+  { path: 't/:tenant/feedback-queue', component: FeedbackQueue, title: 'Feedback Queue | Certification Practice' },
   { path: 't/:tenant/feedback', component: Simulator, data: { view: 'feedback' }, title: 'Feedback | Certification Practice' },
   { path: 't/:tenant', component: Simulator, runGuardsAndResolvers: 'always', title: 'Certification Practice' },
   { path: '**', redirectTo: '' }

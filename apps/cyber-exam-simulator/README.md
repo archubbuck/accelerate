@@ -12,7 +12,7 @@ Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` w
 
 The Vercel project root is `apps/cyber-exam-simulator`. Set runtime variables only in Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
 
-Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all eight tenant data tables.
+Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all nine tenant data tables.
 
 
 ## Exam report delivery
@@ -46,3 +46,9 @@ Apply `db/010-feedback-context.sql` to an existing Preview database before deplo
 Apply `db/012-feedback-resource-ticket.sql` after the question and readiness migration. A learner can give feedback on a study resource shown for a missed question or from their own ticket detail. The source stays open, and feedback on a ticket leaves its status and conversation intact.
 
 Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam, question, readiness, study resource, and ticket context ownership, retry deduplication, and pagination.
+
+### Staff feedback queue
+
+Apply `db/013-feedback-staff-queue.sql` before deploying the feedback queue. Staff use `/t/:tenant/feedback-queue` with the same tenant-specific sign-in as the support queue. Feedback details show the linked context. Marking a submission as reviewed records the first reviewer and timestamp in an insert-only record.
+
+Run `npm run verify:feedback-queue` against protected Preview with the same staff test tokens and access cookie as support triage. Use capture mode for support email when running this test, which creates a synthetic ticket.

@@ -1,0 +1,22 @@
+@let item = entry();
+<dl class="submission-details">
+  @if (item.rating !== null) { <div><dt>Satisfaction</dt><dd>{{ item.rating }} / 5</dd></div> }
+  @if (item.recommendation !== null) { <div><dt>Likelihood to recommend</dt><dd>{{ item.recommendation }} / 10</dd></div> }
+  @if (item.classification; as classification) { <div><dt>Issue</dt><dd>{{ classificationName(classification) }}</dd></div> }
+  @if (item.exam; as exam) {
+    <div><dt>{{ item.question ? 'Linked question' : 'Linked exam' }}</dt><dd>{{ tracksById().get(exam.track) ?? exam.track }} @if (exam.finishedAt) { · {{ exam.finishedAt | date:'medium' }} } @if (item.question; as question) { · Question {{ question.position }} }</dd></div>
+  }
+  @if (item.studyResource; as resource) {
+    <div><dt>Linked study resource</dt><dd><a [href]="resource.url" target="_blank" rel="noopener noreferrer">{{ resource.title }}</a></dd></div>
+  }
+  @if (item.supportTicket; as ticket) {
+    <div><dt>Linked support ticket</dt><dd>{{ ticket.reference }} · {{ ticket.subject }}</dd></div>
+  }
+  @if (item.readinessReport; as report) {
+    <div><dt>Linked readiness report</dt><dd>{{ tracksById().get(report.track) ?? report.track }} · {{ report.createdAt | date:'medium' }}</dd></div>
+  }
+</dl>
+@if (item.question?.prompt; as prompt) {
+  <p class="question-prompt">{{ prompt }}</p>
+}
+@if (item.comment) { <p class="submission-comment">{{ item.comment }}</p> }

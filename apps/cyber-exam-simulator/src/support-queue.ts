@@ -106,6 +106,9 @@ export class SupportQueue {
       this.queue.set(null);
       this.ticket.set(null);
       this.signedIn.set(session.signedIn);
+      if (session.signedIn && this.queryParams().get('workspace') === 'feedback') {
+        await this.router.navigate(['/t', tenant, 'feedback-queue']);
+      }
     } catch (error) {
       this.sessionError.set(this.message(error, 'Could not update staff access.'));
     } finally {
