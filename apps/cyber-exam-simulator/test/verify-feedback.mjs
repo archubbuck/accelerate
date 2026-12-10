@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+
+assert.ok(process.env.PREVIEW_ORIGIN, 'Set PREVIEW_ORIGIN to the deployment origin.');
+const origin = new URL(process.env.PREVIEW_ORIGIN).origin;
+const access = process.env.PREVIEW_ACCESS_COOKIE;
+const feedbackPath = tenant => `/api/v1/tenants/${tenant}/feedback`;
+
+async function request(path, { cookie, body, status = 200 } = {}) {
+  const cookies = [access, cookie].filter(Boolean).join('; ');
+  const response = await fetch(origin + path, {
+    redirect: 'manual',
+    headers: {
+      ...(cookies && { cookie: cookies }),
+      ...(body && { Origin: origin, 'Content-Type': 'application/json' })
+    },
+    ...(body && { method: 'POST', body: JSON.stringify(body) })
+  });
+  assert.equal(response.status, status, path);
+  return response;
+}
+
+async function learner(tenant) {
+  const base = `/api/v1/tenants/${tenant}`;
+  const session = await request(`${base}/session`, { body: {} });
+  const cookie = session.headers.getSetCookie().find(value => value.startsWith('exam_'))?.split(';')[0];
+  assert.ok(cookie, 'Synthetic learner cookie issued');
+  const send = async (action, options) => {
+    const response = await request(`${base}/${action}`, { cookie, ...options });
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+    return response.json();
+  };
+  return { cookie, send };
+}
+
+async function scoredExam({ send }) {
+  let exam = await send('start', { body: { mode: 'exam', track: 'comptia-cloud' } });
+  const change = (operation, value) => send('attempt', {
+    body: { id: exam.id, revision: exam.revision, operation, value }
+  });
+  for (let index = 0; index < exam.count; index++) {
+    exam = await change('answer', 0);
+    if (index + 1 < exam.count) exam = await change('move', index + 1);
+  }
+  exam = await change('submit');
+  assert.equal(exam.status, 'submitted');
+  return exam.id;
+}
+
+for (const tenant of ['trial-lab', 'basic-lab']) {
+  const deepLink = await request(`/t/${tenant}/feedback`);
+  assert.match(await deepLink.text(), /<exam-root>/);
+  await request(feedbackPath(tenant), { status: 401 });
+}
+assert.deepEqual(await (await request('/api/health')).json(), { status: 'ok' });
+const [trial, basic, anotherTrial] = await Promise.all([
+  learner('trial-lab'), learner('basic-lab'), learner('trial-lab')
+]);
+const [trialExam, basicExam] = await Promise.all([scoredExam(trial), scoredExam(basic)]);
+const report = {
+  type: 'exam', comment: 'Synthetic Preview verification exam feedback', submissionKey: randomUUID(), attemptId: trialExam
+};
+const platform = { type: 'platform', rating: 4, recommendation: 0, submissionKey: randomUUID() };
+assert.deepEqual((await trial.send('feedback')).exams.map(exam => exam.id), [trialExam]);
+assert.deepEqual((await basic.send('feedback')).exams.map(exam => exam.id), [basicExam]);
+await basic.send('feedback', { body: report, status: 404 });
+await anotherTrial.send('feedback', { body: report, status: 404 });
+await trial.send('feedback', { body: { ...report, attemptId: basicExam }, status: 404 });
+await trial.send('feedback', { body: { ...platform, rating: 0 }, status: 400 });
+await trial.send('feedback', { body: { ...report, comment: '  ' }, status: 400 });
+const active = await trial.send('start', { body: { mode: 'exam' } });
+await trial.send('feedback', { body: { ...report, attemptId: active.id }, status: 404 });
+const [created, replay] = await Promise.all([
+  trial.send('feedback', { body: report }),
+  trial.send('feedback', { body: report })
+]);
+assert.deepEqual(replay, created);
+assert.equal(created.exam.id, trialExam);
+await trial.send('feedback', { body: { ...report, comment: 'Changed feedback' }, status: 409 });
+const recommendation = await trial.send('feedback', { body: platform });
+assert.equal(recommendation.recommendation, 0);
+const otherFeedback = await basic.send('feedback', { body: { ...report, attemptId: basicExam } });
+assert.notEqual(otherFeedback.id, created.id);
+assert.deepEqual((await trial.send('feedback')).items, [recommendation, created]);
+assert.deepEqual((await basic.send('feedback')).items, [otherFeedback]);
+assert.deepEqual(await anotherTrial.send('feedback'), { items: [], before: null, exams: [] });
+await request(feedbackPath('basic-lab'), { cookie: trial.cookie, status: 401 });
+await request(feedbackPath('trial-lab'), { cookie: basic.cookie, status: 401 });
+await trial.send('attempt', { body: { id: active.id, revision: active.revision, operation: 'abandon' } });
+
+for (let index = 0; index < 19; index++) {
+  await trial.send('feedback', { body: { ...platform, submissionKey: randomUUID() } });
+}
+const page = await trial.send('feedback');
+assert.equal(page.items.length, 20);
+assert.ok(page.before);
+assert.deepEqual((await trial.send(`feedback?before=${page.before}`)).items, [created]);
+assert.deepEqual((await basic.send(`feedback?before=${page.before}`)).items, []);
+console.log('Verified feedback deep links, scoped history and scored exam links, retry deduplication, and pagination.');

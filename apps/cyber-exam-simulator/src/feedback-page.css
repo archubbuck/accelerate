@@ -1,0 +1,56 @@
+:host { display: block; }
+.feedback-header, .submission-heading, .feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: .75rem 1rem;
+}
+.feedback-header h1, .submission-heading h3, .feedback-dialog h2 { margin-top: 0; }
+.feedback-list { padding: 0; list-style: none; display: grid; gap: .75rem; }
+.submission-heading h3, .submission-details, .submission-details dd { margin: 0; }
+.submission-heading time, .submission-details dt { color: var(--acc-muted); }
+.submission-details { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+.submission-details:not(:empty) { margin-top: .75rem; }
+.submission-comment { overflow-wrap: anywhere; white-space: pre-wrap; margin-bottom: 0; }
+
+.feedback-dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  color: var(--acc-text);
+  padding: clamp(1rem, 4vw, 1.75rem);
+  margin: auto;
+}
+.feedback-dialog::backdrop { background: rgb(0 0 0 / .7); }
+.form-fields, .rating-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.form-fields { display: grid; gap: .45rem; }
+.form-fields > label:not(:first-child), .rating-field { margin-top: .5rem; }
+.form-fields label, legend { font-weight: 600; }
+.form-fields select, .form-fields input[type=number], .form-fields textarea {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--acc-control-border);
+  border-radius: .5rem;
+  color: var(--acc-text);
+  background: var(--acc-surface);
+  font: inherit;
+}
+.form-fields textarea { resize: vertical; }
+.rating-options { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
+.rating-options label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  border: 1px solid var(--acc-control-border);
+  border-radius: .5rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: .25rem .4rem;
+  cursor: pointer;
+}
+.rating-options input { margin: 0; accent-color: var(--acc-primary); }
+.feedback-actions { justify-content: end; margin-top: 1rem; }
