@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 const nist = (title, publication) => ({ title, url: `https://csrc.nist.gov/pubs/${publication}/final` });
 const microsoft = (title, article) => ({ title, url: `https://learn.microsoft.com/en-us/${article}` });
 const risk = nist('NIST guide to risk assessments', 'sp/800/30/r1');
@@ -66,10 +68,17 @@ const resources = {
   }
 };
 
-export function studyResourceFor(track, { domain, reference }) {
+function studyResourceFor(track, { domain, reference }) {
   const domains = Object.hasOwn(resources, track) ? resources[track] : null;
   if (domains && Object.hasOwn(domains, domain)) return domains[domain];
   if (reference && URL.canParse(reference) && new URL(reference).protocol === 'https:') {
     return { title: `${domain} reference`, url: reference };
   }
+}
+
+export function reviewStudyResource(track, question, selected) {
+  if (selected === question.correct) return undefined;
+  const resource = studyResourceFor(track, question);
+  if (!resource) return undefined;
+  return { id: createHash('sha256').update(resource.url).digest('hex'), ...resource };
 }

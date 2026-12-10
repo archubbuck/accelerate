@@ -5,13 +5,17 @@
     <fieldset class="form-fields" [disabled]="saving()">
       @if (context(); as linked) {
         <div class="notice linked-context">
-          <strong>{{ linked.type === 'question' ? 'Question feedback' : 'Readiness report feedback' }}</strong>
-          <span>
-            {{ linked.trackName }}
-            @if (linked.type === 'question') { · Question {{ linked.position }} }
-            @else { · {{ linked.date | date:'mediumDate' }} }
-          </span>
+          <strong>{{ typeLabels[linked.type] }} feedback</strong>
+          @switch (linked.type) {
+            @case ('question') { <span>{{ linked.trackName }} · Question {{ linked.position }}</span> }
+            @case ('readiness') { <span>{{ linked.trackName }} · {{ linked.date | date:'mediumDate' }}</span> }
+            @case ('resource') { <span>{{ linked.title }}</span> }
+            @case ('ticket') { <span>{{ linked.reference }} · {{ linked.subject }}</span> }
+          }
         </div>
+        @if (linked.type === 'ticket') {
+          <p class="muted">Use the ticket conversation if you need a reply from support.</p>
+        }
       } @else {
         <label for="feedback-type">Feedback type</label>
         <select #typeControl id="feedback-type" name="type" (change)="setType(typeControl.value); comment.setCustomValidity('')" autofocus>

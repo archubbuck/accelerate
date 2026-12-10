@@ -48,7 +48,7 @@ interface Question {
 interface ReviewQuestion extends Question {
   correct: number;
   explanation: string;
-  studyResource?: { title: string; url: string };
+  studyResource?: { id: string; title: string; url: string };
 }
 interface Attempt {
   id: string; track: string; mode: 'study' | 'exam'; status: 'active' | 'submitted' | 'abandoned' | 'expired';

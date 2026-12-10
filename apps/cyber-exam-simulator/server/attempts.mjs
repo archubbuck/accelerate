@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { questions } from './questions.mjs';
 import { trackQuestions } from './track-questions.mjs';
 import { trackPolicy } from './catalog.mjs';
-import { studyResourceFor } from './study-resources.mjs';
+import { reviewStudyResource } from './study-resources.mjs';
 
 export class RequestError extends Error {
   constructor(status, message) {
@@ -53,7 +53,7 @@ export function present(attempt) {
     ...(review === null ? {} : {
       review: attempt.questions.map(item => {
         const selected = attempt.answers[item.id] ?? null;
-        const resource = selected !== item.correct ? studyResourceFor(track, item) : undefined;
+        const resource = reviewStudyResource(track, item, selected);
         return {
           id: item.id, prompt: item.prompt, domain: item.domain, options: item.options,
           selected, ...answer(item), ...(resource && { studyResource: resource })

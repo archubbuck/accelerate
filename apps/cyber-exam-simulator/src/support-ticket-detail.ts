@@ -1,13 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { afterNextRender, Component, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { supportCategories, supportLimits, supportPriorities, supportStatuses } from '../shared/support-options.mjs';
-import { simulatorRequest } from './simulator-api';
+import { FeedbackDialog } from './feedback-dialog';
+import { simulatorEndpoint, simulatorRequest } from './simulator-api';
 import type { SupportStatus, Ticket } from './support-model';
 
 @Component({
   selector: 'exam-support-ticket-detail',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, FeedbackDialog],
   templateUrl: './support-ticket-detail.html',
   styleUrl: './support-ticket-detail.css'
 })
@@ -24,6 +25,8 @@ export class SupportTicketDetail {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly feedbackReceipt = signal<string | null>(null);
+  readonly endpoint = simulatorEndpoint;
   readonly draft = signal('');
   readonly selectedStatus = signal<SupportStatus | ''>('');
   readonly statuses = supportStatuses;

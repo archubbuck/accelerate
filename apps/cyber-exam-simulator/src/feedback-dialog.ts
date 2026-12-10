@@ -13,6 +13,8 @@ export interface FeedbackEntry {
   exam: ScoredExam | null;
   question?: { id: string; position: number };
   readinessReport?: { id: string; track: string; createdAt: string };
+  studyResource?: { id: string; title: string; url: string };
+  supportTicket?: { id: string; reference: string; subject: string };
 }
 export const feedbackTypes = {
   platform: 'Platform satisfaction',
@@ -20,7 +22,9 @@ export const feedbackTypes = {
   feature: 'Feature request',
   bug: 'Bug report',
   question: 'Question',
-  readiness: 'Readiness report'
+  readiness: 'Readiness report',
+  resource: 'Study resource',
+  ticket: 'Support ticket'
 };
 export const feedbackClassifications = {
   general: 'General',
@@ -41,7 +45,9 @@ export async function readFeedbackResponse<T>(response: Response): Promise<T> {
 
 export type FeedbackContext =
   | { type: 'question'; attemptId: string; questionId: string; position: number; trackName: string }
-  | { type: 'readiness'; reportId: string; date: string; trackName: string };
+  | { type: 'readiness'; reportId: string; date: string; trackName: string }
+  | { type: 'resource'; attemptId: string; questionId: string; resourceId: string; title: string }
+  | { type: 'ticket'; ticketId: string; reference: string; subject: string };
 
 @Component({
   selector: 'exam-feedback-dialog',
@@ -58,8 +64,9 @@ export class FeedbackDialog {
   readonly exams = input<readonly ScoredExam[]>([]);
   readonly tracksById = input<ReadonlyMap<string, string>>(new Map());
   readonly saved = output<FeedbackEntry>();
-  readonly types = Object.entries(feedbackTypes).filter(([type]) => type !== 'question' && type !== 'readiness');
+  readonly types = Object.entries(feedbackTypes).filter(([type]) => ['platform', 'exam', 'feature', 'bug'].includes(type));
   readonly classifications = Object.entries(feedbackClassifications);
+  readonly typeLabels = feedbackTypes;
   readonly ratings = [1, 2, 3, 4, 5];
   readonly selectedType = signal<FeedbackType>('platform');
   readonly context = signal<FeedbackContext | null>(null);
@@ -114,9 +121,11 @@ export class FeedbackDialog {
       rating: data.get('rating') ? Number(data.get('rating')) : null,
       recommendation: data.get('recommendation') ? Number(data.get('recommendation')) : null,
       classification: data.get('classification') || null,
-      attemptId: context?.type === 'question' ? context.attemptId : data.get('attempt') || null,
-      questionId: context?.type === 'question' ? context.questionId : null,
-      readinessReportId: context?.type === 'readiness' ? context.reportId : null
+      attemptId: context?.type === 'question' || context?.type === 'resource' ? context.attemptId : data.get('attempt') || null,
+      questionId: context?.type === 'question' || context?.type === 'resource' ? context.questionId : null,
+      readinessReportId: context?.type === 'readiness' ? context.reportId : null,
+      studyResourceId: context?.type === 'resource' ? context.resourceId : null,
+      supportTicketId: context?.type === 'ticket' ? context.ticketId : null
     };
     const serialized = JSON.stringify(payload);
     if (this.pending?.payload !== serialized) this.pending = { key: crypto.randomUUID(), payload: serialized };
