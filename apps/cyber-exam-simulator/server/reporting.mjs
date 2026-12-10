@@ -46,9 +46,10 @@ export function summarize(rows) {
       if (row.answers[q.id] === q.correct) domain.correct++;
       else {
         if (!Object.hasOwn(row.answers, q.id)) domain.unanswered++;
-        const item = missed.get(q.id) ?? { id: q.id, prompt: q.prompt, count: 0, attempt: row.id };
+        const key = `${row.track}:${q.id}`;
+        const item = missed.get(key) ?? { id: q.id, track: row.track, prompt: q.prompt, count: 0, attempt: row.id };
         item.count++;
-        missed.set(q.id, item);
+        missed.set(key, item);
       }
       domains.set(q.domain, domain);
     }

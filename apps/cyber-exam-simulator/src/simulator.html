@@ -178,11 +178,13 @@
             <p role="status">Loading exam history…</p>
           }
         } @else if (view === 'progress') {
-          <h1>My progress</h1>
+          <h1 #progressHeading tabindex="-1">My progress</h1>
           <label for="track-filter">Certification</label>
-          <select #filterInput id="track-filter" [value]="filter()" (change)="filter.set(filterInput.value)">
-            <option value="">All certifications</option>
-            @for (track of organization.tracks; track track.id) { <option [value]="track.id">{{ track.name }}</option> }
+          <select #filterInput id="track-filter" (change)="filter.set(filterInput.value)">
+            <option value="" [selected]="!filter()">All certifications</option>
+            @for (track of organization.tracks; track track.id) {
+              <option [value]="track.id" [selected]="filter() === track.id">{{ track.name }}</option>
+            }
           </select>
           @if (stats(); as data) {
             @if (data.completed) {
@@ -267,9 +269,16 @@
                 </section>
                 <section class="panel">
                   <h2>Frequently missed questions</h2>
-                  @for (item of data.missed; track item.id) {
-                    <div class="history-row"><span>{{ item.prompt }} <span class="muted">· {{ item.count }} missed</span></span>
-                      <button class="secondary" (click)="openAttempt(item.attempt)" [disabled]="busy()">Review</button></div>
+                  @for (item of data.missed; track item.track + ':' + item.id) {
+                    <div class="history-row">
+                      <div>
+                        {{ item.prompt }}
+                        <div class="muted">{{ item.count }} missed @if (!filter()) { · {{ trackName(item.track) }} }</div>
+                      </div>
+                      <button #missedReviewButton type="button" class="secondary"
+                        [attr.aria-label]="'Review missed question · ' + item.prompt"
+                        (click)="openAttempt(item.attempt, item.id)" [disabled]="busy()">Review</button>
+                    </div>
                   } @empty { <p class="muted">No missed questions.</p> }
                 </section>
               </div>
@@ -439,8 +448,8 @@
           <section class="history">
             <h2>Question review</h2>
             @for (item of current.review; track item.id) {
-              <details class="review">
-                <summary>{{ $index + 1 }}. {{ item.selected === item.correct ? 'Correct' : item.selected === null ? 'Unanswered' : 'Incorrect' }} · {{ item.domain }}</summary>
+              <details class="review" [open]="item.id === reviewQuestionId()">
+                <summary #reviewSummary>{{ $index + 1 }}. {{ item.selected === item.correct ? 'Correct' : item.selected === null ? 'Unanswered' : 'Incorrect' }} · {{ item.domain }}</summary>
                 <p>{{ item.prompt }}</p>
                 @if (item.selected === null) { <p class="muted">No answer selected.</p> }
                 <ul class="review-choices" role="list" aria-label="Answer choices">
@@ -473,7 +482,13 @@
             }
           </section>
         } @else { <p>This attempt is {{ current.status }} and has no score.</p> }
-        <button (click)="leave()" [disabled]="busy()">{{ view === 'history' ? 'Return to exam history' : 'Return to catalog' }}</button>
+        <button (click)="leave()" [disabled]="busy()">
+          @switch (view) {
+            @case ('history') { Return to exam history }
+            @case ('progress') { Return to progress }
+            @default { Return to catalog }
+          }
+        </button>
       }
     }
     }

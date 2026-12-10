@@ -1,5 +1,5 @@
 import { DatePipe, DOCUMENT, PercentPipe } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild, viewChildren } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
 import { answerLabel } from '../shared/answer-label.mjs';
@@ -24,7 +24,7 @@ interface ProgressSummary {
   attempts: ProgressAttempt[];
   months: ProgressMonth[];
   domains: Domain[];
-  missed: { id: string; prompt: string; count: number; attempt: string }[];
+  missed: { id: string; track: string; prompt: string; count: number; attempt: string }[];
   timing: {
     questionsTimed: number; totalMilliseconds: number; averageMilliseconds: number;
     slowest: { id: string; track: string; domain: string; prompt: string; count: number; averageMilliseconds: number }[];
@@ -96,10 +96,14 @@ class Simulator {
   private readonly certificationsHeading = viewChild<ElementRef<HTMLElement>>('certificationsHeading');
   private readonly questionHeading = viewChild<ElementRef<HTMLElement>>('questionHeading');
   private readonly historyHeading = viewChild<ElementRef<HTMLElement>>('historyHeading');
+  private readonly progressHeading = viewChild<ElementRef<HTMLElement>>('progressHeading');
+  private readonly reviewSummaries = viewChildren<ElementRef<HTMLElement>>('reviewSummary');
+  private readonly missedReviewButtons = viewChildren<ElementRef<HTMLButtonElement>>('missedReviewButton');
   readonly tenant = this.route.snapshot.paramMap.get('tenant') ?? '';
   readonly view: LearnerView = this.route.snapshot.data['view'] ?? 'home';
   readonly catalog = signal<Catalog | null>(null);
   readonly attempt = signal<Attempt | null>(null);
+  readonly reviewQuestionId = signal<string | null>(null);
   readonly history = signal<History[] | null>(null);
   readonly historyStatusLabels: Record<History['status'], string> = {
     active: 'In progress',
@@ -283,6 +287,7 @@ class Simulator {
     this.emailReceipt.set(null);
     this.now.set(Date.now());
     this.attempt.set(attempt);
+    this.reviewQuestionId.set(null);
     this.editingAnswer.set(false);
   }
 
@@ -297,9 +302,22 @@ class Simulator {
     if (first !== undefined) return this.update('move', first);
   }
 
-  openAttempt(id: string) {
+  openAttempt(id: string, questionId?: string) {
     return this.run(async () => {
-      this.showAttempt(await this.request<Attempt>('attempt', undefined, id));
+      const attempt = await this.request<Attempt>('attempt', undefined, id);
+      const index = questionId === undefined ? -1 : attempt.review?.findIndex(item => item.id === questionId) ?? -1;
+      if (questionId !== undefined && (attempt.score === null || index < 0)) {
+        throw new Error('This question is unavailable in the saved exam review.');
+      }
+      this.showAttempt(attempt);
+      if (questionId !== undefined) {
+        this.reviewQuestionId.set(questionId);
+        afterNextRender(() => {
+          const summary = this.reviewSummaries()[index]?.nativeElement;
+          summary?.focus({ preventScroll: true });
+          summary?.scrollIntoView({ block: 'start' });
+        }, { injector: this.injector });
+      }
     });
   }
 
@@ -326,15 +344,24 @@ class Simulator {
   leave() {
     return this.run(async () => {
       const current = this.attempt();
+      const reviewQuestionId = this.reviewQuestionId();
       if (current?.mode === 'exam') {
         if (current.status === 'active') await this.saveAttemptAction(current, 'save');
         if (this.view === 'home') this.clearSetup();
       }
       this.questionTimer.reset();
       this.attempt.set(null);
+      this.reviewQuestionId.set(null);
       this.emailReceipt.set(null);
       this.confirmation.set(null);
       await this.refresh();
+      if (this.view === 'progress' && reviewQuestionId !== null) {
+        const index = this.stats()?.missed.findIndex(item => item.id === reviewQuestionId && item.attempt === current?.id) ?? -1;
+        afterNextRender(() => {
+          const target = this.missedReviewButtons()[index] ?? this.progressHeading();
+          target?.nativeElement.focus();
+        }, { injector: this.injector });
+      }
     });
   }
 }

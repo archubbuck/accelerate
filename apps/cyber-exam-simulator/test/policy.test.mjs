@@ -157,3 +157,21 @@ test('question timing aggregates recorded observations without counting older un
     questionsTimed: 0, totalMilliseconds: 0, averageMilliseconds: 0, slowest: []
   });
 });
+
+test('frequently missed questions point to the latest miss for each certification', () => {
+  const [question] = questions;
+  const row = {
+    mode: 'exam', started_at: new Date('2026-12-09T00:00:00Z'), finished_at: new Date('2026-12-10T00:00:00Z'),
+    questions: [question], flags: []
+  };
+  const { missed } = summarize([
+    { ...row, id: 'latest-correct', status: 'submitted', track: 'isc2-cc', answers: { [question.id]: question.correct } },
+    { ...row, id: 'latest-miss', status: 'expired', track: 'isc2-cc', answers: {} },
+    { ...row, id: 'older-miss', status: 'submitted', track: 'isc2-cc', answers: { [question.id]: (question.correct + 1) % 4 } },
+    { ...row, id: 'other-track', status: 'expired', track: 'comptia-cloud', answers: {} }
+  ]);
+  assert.deepEqual(missed.map(({ id, track, count, attempt }) => [id, track, count, attempt]), [
+    [question.id, 'isc2-cc', 2, 'latest-miss'],
+    [question.id, 'comptia-cloud', 1, 'other-track']
+  ]);
+});
