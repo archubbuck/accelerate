@@ -169,13 +169,20 @@ export async function createFeedback(client, tenant, learner, body) {
   return findSubmission();
 }
 
-export async function staffFeedbackQueue(client, { before, review = 'unreviewed' }) {
+export async function staffFeedbackQueue(client, { before, review = 'unreviewed', q = '', type = '', classification = '' }) {
   if (before !== undefined && (typeof before !== 'string' || !uuid.test(before))) {
     throw new RequestError(400, 'Invalid feedback page.');
   }
   if (!['unreviewed', 'reviewed', 'all'].includes(review)) throw new RequestError(400, 'Invalid review filter.');
+  if (typeof q !== 'string' || q.length > 120 || q.includes('\0')) {
+    throw new RequestError(400, 'Search must be text and at most 120 characters.');
+  }
+  if (type !== '' && !types.includes(type)) throw new RequestError(400, 'Invalid feedback type filter.');
+  if (classification !== '' && classification !== 'none' && !classifications.includes(classification)) {
+    throw new RequestError(400, 'Invalid issue classification filter.');
+  }
   const { rows } = await client.query(`
-    SELECT feedback.id, feedback.type, left(feedback.comment, 160) AS excerpt,
+    SELECT feedback.id, feedback.type, feedback.classification, left(feedback.comment, 160) AS excerpt,
       feedback.created_at AS "createdAt", marker.reviewed_at AS "reviewedAt"
     FROM simulator_feedback AS feedback
     LEFT JOIN simulator_feedback_review AS marker
@@ -184,8 +191,11 @@ export async function staffFeedbackQueue(client, { before, review = 'unreviewed'
       SELECT created_at, id FROM simulator_feedback WHERE id = $1
     ))
       AND ($2 = 'all' OR (marker.reviewed_at IS NOT NULL) = ($2 = 'reviewed'))
-    ORDER BY feedback.created_at DESC, feedback.id DESC LIMIT $3
-  `, [before ?? null, review, pageSize + 1]);
+      AND ($3 = '' OR strpos(lower(feedback.comment), lower($3)) > 0)
+      AND ($4 = '' OR feedback.type = $4)
+      AND ($5 = '' OR ($5 = 'none' AND feedback.classification IS NULL) OR feedback.classification = $5)
+    ORDER BY feedback.created_at DESC, feedback.id DESC LIMIT $6
+  `, [before ?? null, review, q.trim(), type, classification, pageSize + 1]);
   const items = rows.slice(0, pageSize);
   return { items, before: rows.length > pageSize ? items.at(-1).id : null };
 }
