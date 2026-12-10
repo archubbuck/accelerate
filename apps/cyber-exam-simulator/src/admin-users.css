@@ -1,0 +1,11 @@
+.invite-panel { margin: 1rem 0 1.5rem; }
+.invite-form, .directory-search { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+.invite-form div, .directory-search div { flex: 1 1 13rem; min-width: 0; }
+.invite-form input, .directory-search input, .invite-receipt input { display: block; width: 100%; }
+.invite-receipt { margin-top: 1rem; overflow-wrap: anywhere; }
+.invite-receipt input { margin-bottom: .6rem; }
+.directory-list { list-style: none; display: grid; gap: .7rem; }
+.directory-list li { display: flex; flex-wrap: wrap; gap: .45rem 1rem; align-items: center; overflow-wrap: anywhere; }
+.directory-list li + li { border-top: 1px solid var(--acc-border); padding-top: .7rem; }
+.directory-list li div { flex: 1 1 13rem; min-width: 0; }
+.directory-list li div span { display: block; }
