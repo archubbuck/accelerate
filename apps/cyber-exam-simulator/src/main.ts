@@ -18,9 +18,9 @@ interface Policy {
 }
 interface Track {
   id: string; name: string; summary: string; exam: boolean; study: boolean;
-  examCount: number; examMinutes: number; studyLimit: number; sample: boolean;
+  examCount: number; examMinutes: number; studyLimit: number; sample: boolean; locked?: boolean;
 }
-interface Catalog { name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[] }
+interface Catalog { name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[]; billingAvailable: boolean }
 interface Domain { domain: string; total: number; correct: number; accuracy: number }
 interface ProgressSummary {
   completed: number; passed: number; average: number; best: number; latest: number;
@@ -59,7 +59,16 @@ type EmailReceipt =
   | { status: 'captured'; recipient: string; filename: string }
   | { status: 'accepted' };
 interface History { id: string; track: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
-type LearnerView = 'home' | 'history' | 'progress' | 'readiness' | 'support' | 'feedback';
+interface BillingStatus {
+  available: boolean;
+  hasPaidAccess: boolean;
+  canManage: boolean;
+  subscribed: boolean;
+  paidThrough: string | null;
+  status: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+type LearnerView = 'home' | 'history' | 'progress' | 'readiness' | 'support' | 'feedback' | 'billing';
 
 @Component({
   standalone: true,
@@ -106,6 +115,8 @@ class Simulator {
   readonly tenant = this.route.snapshot.paramMap.get('tenant') ?? '';
   readonly view: LearnerView = this.route.snapshot.data['view'] ?? 'home';
   readonly catalog = signal<Catalog | null>(null);
+  readonly billing = signal<BillingStatus | null>(null);
+  readonly checkoutResult = this.route.snapshot.queryParamMap.get('checkout');
   readonly attempt = signal<Attempt | null>(null);
   readonly reviewQuestionId = signal<string | null>(null);
   readonly history = signal<History[] | null>(null);
@@ -245,6 +256,23 @@ class Simulator {
     this.restartExamId.set(null);
   }
 
+  openBilling(action: 'billing-checkout' | 'billing-portal') {
+    return this.run(async () => {
+      const { url } = await this.request<{ url: string }>(action, {});
+      this.document.location.assign(url);
+    });
+  }
+
+  refreshBilling() {
+    return this.run(async () => {
+      await this.loadBilling();
+    });
+  }
+
+  private async loadBilling() {
+    this.billing.set(await this.request<BillingStatus>('billing-status'));
+  }
+
   private async refresh() {
     const catalog = await this.request<Catalog>('catalog');
     this.catalog.set(catalog);
@@ -256,6 +284,7 @@ class Simulator {
     if (this.view === 'home' || this.view === 'progress') {
       this.progressData.set(await this.request('progress'));
     }
+    if (this.view === 'billing') await this.loadBilling();
     if (this.view === 'readiness') {
       this.readinessData.set(await this.request('readiness'));
     }
@@ -370,6 +399,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: '', component: Landing, title: 'Certification Practice' },
   { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
   { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
+  { path: 't/:tenant/billing', component: Simulator, data: { view: 'billing' }, title: 'Billing | Certification Practice' },
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
   { path: 't/:tenant/support-queue/:ticketId', component: SupportQueue, title: 'Staff Ticket | Certification Practice' },
   { path: 't/:tenant/support-queue', component: SupportQueue, title: 'Support Queue | Certification Practice' },

@@ -34,3 +34,18 @@ Run `npm run verify:support-triage` with the same Preview origin and optional ac
 ## Learner feedback
 
 Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam-link ownership, retry deduplication, and pagination.
+
+## Stripe sandbox subscriptions
+
+Apply `db/008-preview-billing.sql` to the Preview database before deploying this change. Add the native Stripe Marketplace integration to the simulator's Preview environment and use its test-mode `STRIPE_SECRET_KEY`. Configure these additional Preview variables on the billing branch:
+
+| Variable | Value |
+| --- | --- |
+| `EXAM_STRIPE_PRICE` | Sandbox recurring monthly Price ID |
+| `EXAM_STRIPE_PAID_TRACK` | A fixture certification to unlock, such as `comptia-cloud` |
+| `EXAM_STRIPE_RETURN_ORIGIN` | Stable HTTPS Preview origin, without a trailing slash |
+| `EXAM_STRIPE_WEBHOOK_SECRET` | Signing secret for the sandbox's webhook endpoint |
+
+Enable invoice history, payment method updates, and cancellation at period end in the sandbox's Customer Portal. Register the sandbox webhook at `/api/stripe-webhook` on the stable Preview origin for `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, and `customer.subscription.deleted`. For a protected Preview, use Vercel's documented automation bypass for the callback. Keep both secrets out of logs.
+
+Verify using three independent browser contexts. Enter `trial-lab` twice and `basic-lab` once. Confirm the configured certification is locked in all three, then complete Stripe Checkout with a sandbox test card in the first learner's browser. Once the webhook arrives, check that Billing reports access and can open the portal. Start the paid exam as that learner and confirm the other two still see the lock and receive HTTP 403 from a direct paid exam start. Confirm a free certification remains available. The Stripe customer belongs to the tenant's synthetic learner cookie, which expires after eight hours. Run the complete verification within that session.

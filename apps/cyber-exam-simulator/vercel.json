@@ -13,7 +13,9 @@
     { "source": "/t/:tenant/support-queue", "destination": "/index.html" },
     { "source": "/t/:tenant/support-queue/:ticketId", "destination": "/index.html" },
     { "source": "/t/:tenant/feedback", "destination": "/index.html" },
+    { "source": "/t/:tenant/billing", "destination": "/index.html" },
     { "source": "/api/v1/tenants/:tenant/:action", "destination": "/api/simulator?tenant=:tenant&action=:action" },
+    { "source": "/api/stripe-webhook", "destination": "/api/stripe-webhook" },
     { "source": "/api/(.*)", "destination": "/api/404" }
   ],
   "headers": [

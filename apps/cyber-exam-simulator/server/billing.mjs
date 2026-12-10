@@ -1,0 +1,165 @@
+import Stripe from 'stripe';
+import { tenants, tracks } from './catalog.mjs';
+import { scoped } from './database.mjs';
+
+const watchedEvents = new Set([
+  'checkout.session.completed', 'invoice.paid', 'invoice.payment_failed',
+  'customer.subscription.updated', 'customer.subscription.deleted'
+]);
+const ended = new Set(['canceled', 'incomplete_expired']);
+
+export function paidTrack() {
+  const track = process.env.EXAM_STRIPE_PAID_TRACK;
+  return process.env.VERCEL_ENV !== 'production'
+    && Object.hasOwn(tracks, track) && track !== 'comptia-network' ? track : null;
+}
+
+function config() {
+  const key = process.env.STRIPE_SECRET_KEY;
+  const price = process.env.EXAM_STRIPE_PRICE;
+  const secret = process.env.EXAM_STRIPE_WEBHOOK_SECRET;
+  const origin = process.env.EXAM_STRIPE_RETURN_ORIGIN;
+  if (!paidTrack() || !/^(sk|rk)_test_/.test(key ?? '')
+    || !price?.startsWith('price_') || !secret?.startsWith('whsec_')) return null;
+  try {
+    const url = new URL(origin);
+    if (url.origin !== origin || (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1'))) return null;
+  } catch {
+    return null;
+  }
+  return { key, price, secret, origin };
+}
+
+export function billingAvailable() {
+  return Boolean(config());
+}
+
+const stripeFor = settings => new Stripe(settings.key, { timeout: 5000, maxNetworkRetries: 1 });
+const billingReturn = (settings, tenant) => new URL('/t/' + tenant + '/billing', settings.origin);
+const lockLearner = (client, tenant, learner) =>
+  client.query("SELECT pg_advisory_xact_lock(hashtextextended('billing:' || $1 || ':' || $2, 0))", [tenant, learner]);
+
+async function billingRow(client) {
+  const { rows: [record] } = await client.query('SELECT * FROM simulator_billing');
+  return record;
+}
+
+export async function hasPaidAccess(client) {
+  const { rows: [record] } = await client.query('SELECT paid_through > clock_timestamp() AS active FROM simulator_billing');
+  return record?.active === true;
+}
+
+export async function billingStatus(client) {
+  const record = await billingRow(client);
+  return {
+    available: billingAvailable(),
+    canManage: Boolean(record),
+    subscribed: Boolean(record?.stripe_subscription && !ended.has(record.subscription_status)),
+    hasPaidAccess: Boolean(record?.paid_through && record.paid_through.getTime() > Date.now()),
+    paidThrough: record?.paid_through ?? null,
+    status: record?.subscription_status ?? null,
+    cancelAtPeriodEnd: record?.cancel_at_period_end ?? false
+  };
+}
+
+export async function startBilling(client, tenant, learner, action) {
+  const settings = config();
+  if (!settings) return { status: 503, error: 'Sandbox billing is unavailable.' };
+  const stripe = stripeFor(settings);
+  const returnUrl = billingReturn(settings, tenant);
+  await lockLearner(client, tenant, learner);
+  let record = await billingRow(client);
+
+  if (action === 'billing-portal') {
+    if (!record) return { status: 404, error: 'Start checkout before opening the billing portal.' };
+    const session = await stripe.billingPortal.sessions.create({
+      customer: record.stripe_customer, return_url: returnUrl.href
+    });
+    return { url: session.url };
+  }
+
+  if (!record) {
+    const customer = await stripe.customers.create({
+      metadata: { simulator_tenant: tenant, simulator_learner: learner }
+    }, { idempotencyKey: 'exam-customer:' + tenant + ':' + learner });
+    await client.query('INSERT INTO simulator_billing (tenant, learner, stripe_customer) VALUES ($1, $2, $3)',
+      [tenant, learner, customer.id]);
+    record = { stripe_customer: customer.id };
+  }
+
+  const customer = record.stripe_customer;
+  const subscriptions = stripe.subscriptions.list({ customer, status: 'all', limit: 20 });
+  for await (const subscription of subscriptions) {
+    if (!ended.has(subscription.status)) {
+      return { status: 409, error: 'A subscription already exists. Open Manage billing to view it.' };
+    }
+  }
+
+  const sessions = stripe.checkout.sessions.list({ customer, status: 'open', limit: 10 });
+  for await (const session of sessions) {
+    if (session.mode === 'subscription' && session.url) return { url: session.url };
+  }
+
+  returnUrl.searchParams.set('checkout', 'success');
+  const successUrl = returnUrl.href;
+  returnUrl.searchParams.set('checkout', 'canceled');
+  const session = await stripe.checkout.sessions.create({
+    mode: 'subscription',
+    customer,
+    line_items: [{ price: settings.price, quantity: 1 }],
+    success_url: successUrl,
+    cancel_url: returnUrl.href
+  });
+  if (!session.url) throw new Error('Stripe did not return a hosted checkout URL');
+  return { url: session.url };
+}
+
+export function verifyStripeEvent(rawBody, signature) {
+  const settings = config();
+  if (!settings) return null;
+  return stripeFor(settings).webhooks.constructEvent(rawBody, signature, settings.secret);
+}
+
+function subscriptionId(event) {
+  const object = event.data.object;
+  if (event.type.startsWith('customer.subscription.')) return object.id;
+  if (event.type === 'checkout.session.completed') return object.subscription;
+  return object.parent?.subscription_details?.subscription ?? object.subscription;
+}
+
+export async function syncStripeEvent(event) {
+  const settings = config();
+  if (!settings || event.livemode !== false || !watchedEvents.has(event.type)) return;
+  const customerId = event.data.object.customer;
+  const id = subscriptionId(event);
+  if (typeof customerId !== 'string' || typeof id !== 'string') return;
+  const stripe = stripeFor(settings);
+  const customer = await stripe.customers.retrieve(customerId);
+  const tenant = customer.metadata?.simulator_tenant;
+  const learner = customer.metadata?.simulator_learner;
+  if (typeof tenant !== 'string' || !Object.hasOwn(tenants, tenant)
+    || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(learner ?? '')) return;
+
+  await scoped(tenant, learner, async client => {
+    await lockLearner(client, tenant, learner);
+    const record = await billingRow(client);
+    if (record?.stripe_customer !== customerId) return;
+    const subscription = await stripe.subscriptions.retrieve(id, { expand: ['latest_invoice'] });
+    if (subscription.customer !== customerId || subscription.livemode !== false) return;
+
+    const item = subscription.items.data.find(entry => entry.price.id === settings.price);
+    const sameSubscription = record.stripe_subscription === subscription.id;
+    if (!item && !sameSubscription) return;
+    if (!sameSubscription && record.stripe_subscription && ended.has(subscription.status)) return;
+
+    let paidThrough = sameSubscription ? record.paid_through : null;
+    if (!item || ended.has(subscription.status) || ['unpaid', 'paused'].includes(subscription.status)) {
+      paidThrough = null;
+    } else if (subscription.status === 'active' && subscription.latest_invoice?.status === 'paid') {
+      paidThrough = new Date(item.current_period_end * 1000);
+    }
+    await client.query(`UPDATE simulator_billing SET stripe_subscription = $1, subscription_status = $2,
+      paid_through = $3, cancel_at_period_end = $4 WHERE stripe_customer = $5`,
+    [subscription.id, subscription.status, paidThrough, subscription.cancel_at_period_end, customerId]);
+  });
+}

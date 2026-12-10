@@ -9,6 +9,9 @@
         <a [routerLink]="['/t', tenant, 'readiness']" [attr.aria-current]="view === 'readiness' ? 'page' : null">Readiness reports</a>
         <a [routerLink]="['/t', tenant, 'support']" [attr.aria-current]="view === 'support' ? 'page' : null">Support</a>
         <a [routerLink]="['/t', tenant, 'feedback']" [attr.aria-current]="view === 'feedback' ? 'page' : null">Feedback</a>
+        @if (organization.billingAvailable) {
+          <a [routerLink]="['/t', tenant, 'billing']" [attr.aria-current]="view === 'billing' ? 'page' : null">Billing</a>
+        }
       </nav>
     }
     <span class="masthead-tenant">{{ organization.name }}</span>
@@ -123,6 +126,9 @@
                     </div>
                     @if (track.sample) { <p class="muted sample-label">Preview question set</p> }
                     <div class="track-actions">
+                      @if (track.locked && organization.billingAvailable) {
+                        <a [routerLink]="['/t', tenant, 'billing']">View subscription</a>
+                      }
                       @if (activeExam(); as active) {
                         @if (active.track === track.id) {
                           <button type="button" (click)="openAttempt(active.id)"
@@ -144,6 +150,42 @@
                   </article>
                 }
               </div>
+            </section>
+          }
+        } @else if (view === 'billing') {
+          <h1>Billing</h1>
+          @if (billing(); as current) {
+            <section class="panel session-setup" aria-labelledby="subscription-heading">
+              <h2 id="subscription-heading">Exam subscription</h2>
+              @if (current.hasPaidAccess) {
+                <p role="status">Paid exams are unlocked.</p>
+                @if (current.paidThrough) {
+                  <p>{{ current.cancelAtPeriodEnd ? 'Access ends' : 'Current paid period ends' }}
+                    {{ current.paidThrough | date:'mediumDate' }}.</p>
+                }
+                <a class="secondary-link" [routerLink]="['/t', tenant]">Browse exams</a>
+              } @else if (checkoutResult === 'success') {
+                <p role="status">Confirming your subscription. Check again in a moment.</p>
+                <button type="button" class="secondary" (click)="refreshBilling()" [disabled]="busy()">Check access</button>
+              } @else {
+                @if (checkoutResult === 'canceled') { <p>Checkout was canceled.</p> }
+                <p>Subscribe to unlock paid exam and study sessions. Stripe Checkout shows the monthly price before you confirm.</p>
+              }
+              @if (current.status === 'past_due' || current.status === 'unpaid') {
+                <p>There is a payment issue. Update your payment method in Manage billing.</p>
+              }
+              @if (current.available) {
+                <div class="controls">
+                  @if (!current.subscribed && checkoutResult !== 'success') {
+                    <button type="button" (click)="openBilling('billing-checkout')" [disabled]="busy()">Subscribe with Stripe</button>
+                  }
+                  @if (current.canManage) {
+                    <button type="button" class="secondary" (click)="openBilling('billing-portal')" [disabled]="busy()">Manage billing</button>
+                  }
+                </div>
+              } @else {
+                <p>Sandbox billing is unavailable.</p>
+              }
             </section>
           }
         } @else if (view === 'history') {
