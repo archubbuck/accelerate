@@ -43,6 +43,7 @@ type EmailReceipt =
   | { status: 'captured'; recipient: string; filename: string }
   | { status: 'accepted' };
 interface History { id: string; track: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
+type LearnerView = 'home' | 'history' | 'progress' | 'readiness';
 
 @Component({
   standalone: true,
@@ -80,16 +81,23 @@ class Simulator {
   private readonly setupHeading = viewChild<ElementRef<HTMLElement>>('setupHeading');
   private readonly certificationsHeading = viewChild<ElementRef<HTMLElement>>('certificationsHeading');
   private readonly questionHeading = viewChild<ElementRef<HTMLElement>>('questionHeading');
+  private readonly historyHeading = viewChild<ElementRef<HTMLElement>>('historyHeading');
   readonly tenant = this.route.snapshot.paramMap.get('tenant') ?? '';
+  readonly view: LearnerView = this.route.snapshot.data['view'] ?? 'home';
   readonly catalog = signal<Catalog | null>(null);
   readonly attempt = signal<Attempt | null>(null);
-  readonly history = signal<History[]>([]);
+  readonly history = signal<History[] | null>(null);
+  readonly historyStatusLabels: Record<History['status'], string> = {
+    active: 'In progress',
+    submitted: 'Completed',
+    expired: 'Expired',
+    abandoned: 'Abandoned'
+  };
   readonly busy = signal(false);
   readonly error = signal('');
   readonly emailReceipt = signal<EmailReceipt | null>(null);
   readonly studyCount = signal(2);
   readonly now = signal(Date.now());
-  readonly view = signal<'home' | 'progress' | 'readiness'>('home');
   readonly setup = signal<{ track: Track; mode: Attempt['mode'] } | null>(null);
   readonly progressData = signal<{ all: ProgressSummary; byTrack: Record<string, ProgressSummary> } | null>(null);
   readonly filter = signal('');
@@ -100,7 +108,7 @@ class Simulator {
   readonly readinessData = signal<Readiness | null>(null);
   readonly editingAnswer = signal(false);
   readonly restartExamId = signal<string | null>(null);
-  readonly activeExam = computed(() => this.history().find(item => item.status === 'active'));
+  readonly activeExam = computed(() => this.history()?.find(item => item.status === 'active'));
   readonly elapsed = computed(() => {
     const attempt = this.attempt();
     if (!attempt?.finishedAt) return '';
@@ -194,24 +202,22 @@ class Simulator {
     this.restartExamId.set(null);
   }
 
-  showView(view: 'home' | 'progress' | 'readiness') {
-    this.view.set(view);
-    if (view === 'home') {
-      this.clearSetup();
-      return;
-    }
-    return this.run(async () => {
-      if (view === 'progress') this.progressData.set(await this.request('progress'));
-      else this.readinessData.set(await this.request('readiness'));
-    });
-  }
-
   private async refresh() {
     const catalog = await this.request<Catalog>('catalog');
     this.catalog.set(catalog);
-    if (catalog.signedIn) {
+    if (!catalog.signedIn) return;
+
+    if (this.view === 'home' || this.view === 'history') {
       this.history.set(await this.request<History[]>('history'));
+    }
+    if (this.view === 'home' || this.view === 'progress') {
       this.progressData.set(await this.request('progress'));
+    }
+    if (this.view === 'readiness') {
+      this.readinessData.set(await this.request('readiness'));
+    }
+    if (this.view === 'history') {
+      afterNextRender(() => this.historyHeading()?.nativeElement.focus(), { injector: this.injector });
     }
   }
 
@@ -277,7 +283,7 @@ class Simulator {
   }
 
   leave() {
-    if (this.attempt()?.mode === 'exam' && this.view() === 'home') this.clearSetup();
+    if (this.attempt()?.mode === 'exam' && this.view === 'home') this.clearSetup();
     this.attempt.set(null);
     this.emailReceipt.set(null);
     this.confirmation.set(null);
@@ -290,6 +296,9 @@ class Root {}
 
 bootstrapApplication(Root, { providers: [provideRouter([
   { path: '', component: Landing },
+  { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
+  { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' } },
+  { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' } },
   { path: 't/:tenant', component: Simulator, runGuardsAndResolvers: 'always' },
   { path: '**', redirectTo: '' }
 ])] }).catch(console.error);

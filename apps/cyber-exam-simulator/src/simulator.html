@@ -3,9 +3,10 @@
   @if (catalog(); as organization) {
     @if (organization.signedIn && !attempt()) {
       <nav class="learner-nav" aria-label="Learner sections">
-        <button type="button" [attr.aria-current]="view() === 'home' ? 'page' : null" (click)="showView('home')" [disabled]="busy()">Home</button>
-        <button type="button" [attr.aria-current]="view() === 'progress' ? 'page' : null" (click)="showView('progress')" [disabled]="busy()">Progress</button>
-        <button type="button" [attr.aria-current]="view() === 'readiness' ? 'page' : null" (click)="showView('readiness')" [disabled]="busy()">Readiness reports</button>
+        <a [routerLink]="['/t', tenant]" [attr.aria-current]="view === 'home' ? 'page' : null">Home</a>
+        <a [routerLink]="['/t', tenant, 'exam-history']" [attr.aria-current]="view === 'history' ? 'page' : null">Exam History</a>
+        <a [routerLink]="['/t', tenant, 'progress']" [attr.aria-current]="view === 'progress' ? 'page' : null">Progress</a>
+        <a [routerLink]="['/t', tenant, 'readiness']" [attr.aria-current]="view === 'readiness' ? 'page' : null">Readiness reports</a>
       </nav>
     }
     <span class="masthead-tenant">{{ organization.name }}</span>
@@ -31,7 +32,7 @@
         </div>
         <button (click)="enter()" [disabled]="busy()">Enter preview</button>
       } @else {
-        @if (view() === 'home') {
+        @if (view === 'home') {
           @if (setup(); as session) {
             @let track = session.track;
             <button type="button" class="secondary" (click)="backToCatalog()" [disabled]="busy()">Back to certifications</button>
@@ -96,7 +97,7 @@
                 } @else {
                   <p class="muted" role="status">{{ busy() ? 'Loading progress…' : 'Progress is temporarily unavailable.' }}</p>
                 }
-                <button type="button" class="secondary" (click)="showView('progress')" [disabled]="busy()">View progress</button>
+                <a class="secondary-link" [routerLink]="['/t', tenant, 'progress']">View progress</a>
               </section>
             </div>
             <section class="home-catalog" aria-labelledby="certifications-heading">
@@ -140,21 +141,43 @@
               </div>
             </section>
           }
-          <section class="history">
-            <h2>Exam history</h2>
-            @for (item of history(); track item.id) {
-              <div class="history-row">
-                <div><strong>{{ trackName(item.track) }}</strong>
-                  <div class="muted">{{ item.startedAt | date:'medium' }}</div>
-                  <div class="muted">{{ item.status }} @if (item.score !== null) { · {{ item.score }}/{{ item.count }} }</div>
-                </div>
-                @if (item.status !== 'abandoned') {
-                  <button class="secondary" (click)="openAttempt(item.id)" [disabled]="busy()">{{ item.status === 'active' ? 'Resume' : 'View results' }}</button>
+        } @else if (view === 'history') {
+          <h1 #historyHeading tabindex="-1">Exam History</h1>
+          @if (history(); as items) {
+            @if (items.length) {
+              <ul class="panel exam-history-list" role="list">
+                @for (item of items; track item.id) {
+                  <li class="exam-history-attempt">
+                    <div>
+                      <h2>{{ trackName(item.track) }}</h2>
+                      <div class="exam-history-meta">
+                        <span class="attempt-status" [attr.data-status]="item.status">{{ historyStatusLabels[item.status] }}</span>
+                        <span>Started <time [attr.datetime]="item.startedAt">{{ item.startedAt | date:'medium' }}</time></span>
+                        @if (item.score !== null) {
+                          <strong>Score {{ item.score }}/{{ item.count }} ({{ item.score / item.count | percent:'1.0-1' }})</strong>
+                        } @else if (item.status === 'abandoned') {
+                          <span>Unscored</span>
+                        }
+                      </div>
+                    </div>
+                    @if (item.status === 'active') {
+                      <button type="button" (click)="openAttempt(item.id)" [disabled]="busy()">Resume exam</button>
+                    } @else if (item.score !== null) {
+                      <button type="button" class="secondary" (click)="openAttempt(item.id)" [disabled]="busy()">View results</button>
+                    }
+                  </li>
                 }
-              </div>
-            } @empty { <p class="muted">No exam attempts yet.</p> }
-          </section>
-        } @else if (view() === 'progress') {
+              </ul>
+            } @else {
+              <section class="panel exam-history-list">
+                <p>No exam attempts yet.</p>
+                <a class="secondary-link" [routerLink]="['/t', tenant]">Browse certifications</a>
+              </section>
+            }
+          } @else if (busy()) {
+            <p role="status">Loading exam history…</p>
+          }
+        } @else if (view === 'progress') {
           <h1>My progress</h1>
           <label for="track-filter">Certification</label>
           <select #filterInput id="track-filter" [value]="filter()" (change)="filter.set(filterInput.value)">
@@ -220,7 +243,7 @@
               </div>
             } @else { <p class="notice">Complete a timed exam to see your progress.</p> }
           } @else if (!busy()) { <p class="notice">No completed exams for this certification yet.</p> }
-        } @else if (view() === 'readiness') {
+        } @else if (view === 'readiness') {
           <h1>Readiness reports</h1>
           @if (readinessData(); as data) {
             @if (data.eligible) {
@@ -394,7 +417,7 @@
             }
           </section>
         } @else { <p>This attempt is {{ current.status }} and has no score.</p> }
-        <button (click)="leave()" [disabled]="busy()">Return to catalog</button>
+        <button (click)="leave()" [disabled]="busy()">{{ view === 'history' ? 'Return to exam history' : 'Return to catalog' }}</button>
       }
     }
     }

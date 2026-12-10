@@ -35,9 +35,12 @@ assert.deepEqual(await json('/api/smoke-unknown', { status: 404 }), { error: 'En
 
 async function openTenant(slug, name, count) {
   const api = `/api/v1/tenants/${slug}`;
-  const shell = await request(`/t/${slug}`);
-  assert.match(shell.headers.get('content-type') ?? '', /^text\/html/);
-  assert.match(await shell.text(), /<exam-root>/);
+  for (const section of ['', '/exam-history', '/progress', '/readiness']) {
+    const path = `/t/${slug}${section}`;
+    const shell = await request(path);
+    assert.match(shell.headers.get('content-type') ?? '', /^text\/html/, path);
+    assert.match(await shell.text(), /<exam-root>/, path);
+  }
   const catalog = await json(`${api}/catalog`);
   assert.equal(catalog.name, name);
   assert.equal(catalog.policy.examCount, count);
