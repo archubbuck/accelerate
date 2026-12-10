@@ -1,0 +1,78 @@
+<header class="masthead">
+  <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
+  <span class="masthead-tenant">{{ catalog()?.name }}</span>
+</header>
+<main class="content">
+  <div class="queue-header">
+    <h1>{{ id() ? 'Feedback detail' : 'Feedback queue' }}</h1>
+    @if (signedIn()) {
+      <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Support queue</a>
+    }
+  </div>
+  @if (signedIn() === false) {
+    <section class="panel">
+      <p>Sign in with your staff access token to review feedback for this tenant.</p>
+      <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']"
+        [queryParams]="{ workspace: 'feedback' }">Staff sign-in</a>
+    </section>
+  } @else if (signedIn()) {
+    @if (id()) {
+      <p><a [routerLink]="['/t', tenant(), 'feedback-queue']" queryParamsHandling="preserve">Back to feedback queue</a></p>
+      @if (item(); as selected) {
+        <article class="panel">
+          <div class="queue-header">
+            <div>
+              <h2>{{ typeName(selected.type) }}</h2>
+              <time [attr.datetime]="selected.createdAt">{{ selected.createdAt | date:'medium' }}</time>
+            </div>
+            @if (selected.reviewedAt; as reviewedAt) {
+              <span class="attempt-status">Reviewed {{ reviewedAt | date:'medium' }}</span>
+            } @else {
+              <button type="button" [disabled]="marking()" (click)="markReviewed()">Mark as reviewed</button>
+            }
+          </div>
+          <p class="muted" role="status">{{ receipt() }}</p>
+          <exam-feedback-details [item]="selected" [tracksById]="tracksById()" />
+          @if (selected.supportTicket; as ticket) {
+            <p><a [routerLink]="['/t', tenant(), 'support-queue', ticket.id]">Open linked ticket</a></p>
+          }
+        </article>
+      }
+    } @else {
+      <nav class="review-filters" aria-label="Feedback review status">
+        @for (view of views; track view.value) {
+          <a class="secondary-link" [routerLink]="[]" [queryParams]="{ review: view.value }"
+            [attr.aria-current]="review() === view.value ? 'page' : null">{{ view.label }}</a>
+        }
+      </nav>
+      @if (queue(); as page) {
+        <section class="panel" aria-label="Feedback submissions">
+          <ul class="queue-items" role="list">
+            @for (entry of page.items; track entry.id) {
+              <li>
+                <div class="queue-header">
+                  <a [routerLink]="['/t', tenant(), 'feedback-queue', entry.id]" queryParamsHandling="preserve">
+                    {{ typeName(entry.type) }} · {{ entry.createdAt | date:'medium' }}
+                  </a>
+                  <span class="attempt-status">{{ entry.reviewedAt ? 'Reviewed' : 'Needs review' }}</span>
+                </div>
+                @if (entry.excerpt) { <p>{{ entry.excerpt }}</p> }
+              </li>
+            } @empty {
+              <li class="muted">No feedback matches this view.</li>
+            }
+          </ul>
+          @if (page.before) {
+            <button type="button" class="secondary" (click)="loadMore()" [disabled]="loadingMore()">Load more</button>
+          }
+        </section>
+      }
+    }
+  }
+  @if (busy()) { <p class="notice" role="status">Loading feedback…</p> }
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+    <button type="button" class="secondary" (click)="reload()">Try again</button>
+  }
+  @if (actionError()) { <p class="notice error" role="alert">{{ actionError() }}</p> }
+</main>

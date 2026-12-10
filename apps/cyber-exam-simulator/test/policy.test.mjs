@@ -5,7 +5,7 @@ import { catalogFor, policyFor, tenants } from '../server/catalog.mjs';
 import { present, sampleQuestions } from '../server/attempts.mjs';
 import { questions } from '../server/questions.mjs';
 import { summarize } from '../server/reporting.mjs';
-import { newSession, newStaffSession, previewEnabled, readSession, readStaffSession } from '../server/session.mjs';
+import { newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal, readStaffSession } from '../server/session.mjs';
 import { QuestionTimer } from '../shared/question-timer.mjs';
 
 test('trial and overlapping grants resolve independent study and exam limits', () => {
@@ -95,6 +95,14 @@ test('staff sessions are separate from learner sessions and expire on account ro
   const cookie = newStaffSession('trial-lab', token, true);
   assert.match(cookie, /HttpOnly; SameSite=Strict; Max-Age=28800; Secure$/);
   assert.equal(readStaffSession(cookie, 'trial-lab'), id);
+  assert.deepEqual(readStaffPrincipal(cookie, 'trial-lab').permissions, ['support.read', 'support.update', 'feedback.review']);
+  process.env.EXAM_SUPPORT_STAFF_PREVIEW = JSON.stringify({ 'trial-lab': [{ id, tokenHash: tokenHash(token), role: 'admin' }] });
+  assert.equal(readStaffPrincipal(cookie, 'trial-lab'), null);
+  const adminCookie = newStaffSession('trial-lab', token, true);
+  assert.deepEqual(readStaffPrincipal(adminCookie, 'trial-lab').permissions, ['admin.dashboard.read', 'support.read', 'support.update', 'feedback.review']);
+  process.env.EXAM_SUPPORT_STAFF_PREVIEW = JSON.stringify({ 'trial-lab': [{ id, tokenHash: tokenHash(token) }] });
+  assert.equal(readStaffPrincipal(adminCookie, 'trial-lab'), null);
+
   assert.equal(readStaffSession(cookie.replace('support_staff_trial_lab', 'support_staff_basic_lab'), 'basic-lab'), null);
   assert.equal(readSession(cookie.replace('support_staff_trial_lab', 'exam_trial_lab'), 'trial-lab'), null);
   assert.equal(newStaffSession('basic-lab', token, true), null);

@@ -2,7 +2,7 @@
 
 This Angular and Vercel Functions app verifies ISC2 Certified in Cybersecurity workflows for two synthetic tenant portals. Fieldstone Training has Trial access with a ten-question study cap and a ten-question, 20-minute exam. Northline Security has Basic plus Trial with a 100-question study cap and a 100-question, 120-minute exam.
 
-The preview uses original development questions based on 25 concepts in four settings. Use a separately reviewed question bank for production publication. Preview entry creates a session-specific synthetic learner and signed tenant cookie. All eight reference catalog entries are listed. ISC2 CC keeps both verified blueprints. The other tracks use original five-question previews, with Network+ study available to Basic + Trial and its timed exam locked in both tenants. The preview generates a practice readiness report after three submitted exams for an eligible learner on one track. This is the preview's rule. Real identity enrollment and tenant administration are outside this slice.
+The preview uses original development questions based on 25 concepts in four settings. Use a separately reviewed question bank for production publication. Preview entry creates a session-specific synthetic learner and signed tenant cookie. All eight reference catalog entries are listed. ISC2 CC keeps both verified blueprints. The other tracks use original five-question previews, with Network+ study available to Basic + Trial and its timed exam locked in both tenants. The preview generates a practice readiness report after three submitted exams for an eligible learner on one track. This is the preview's rule. Real identity enrollment and production tenant administration are outside Preview.
 
 ## Develop and verify
 
@@ -10,13 +10,13 @@ Install with `npm ci`. Apply the numbered migrations in `db/` in order to a dedi
 
 Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` with `PREVIEW_ORIGIN` set to the deployed origin and `PREVIEW_ACCESS_COOKIE` supplied through the environment when Vercel Deployment Protection requires one. The hosted verification completes both exam lengths, checks answer reveal and repair of stale state via reload, and checks cross-learner authorization.
 
-The Vercel project root is `apps/cyber-exam-simulator`. Set runtime variables only in Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
+The Vercel project root is `apps/cyber-exam-simulator`. Scope synthetic session variables to Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
 
-Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all nine tenant data tables.
+Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on the tenant data tables and confirms that the dashboard read policies exist.
 
 ## Production sign-in
 
-Apply `db/013-production-identity.sql` to an isolated production database using the schema owner. Use a non-owner `exam_runtime` role for the app. Configure a live Clerk instance and associate its frontend and hosted sign-in with the app’s canonical HTTPS origin. In Vercel Production only, set `DATABASE_URL`, `CLERK_PUBLISHABLE_KEY`, sensitive `CLERK_SECRET_KEY`, and `EXAM_PRODUCTION_AUTH_ORIGIN` with the exact HTTPS origin and no trailing slash. Set `EXAM_PRODUCTION_AUTH_ENABLED=1` when those are ready. Production ignores the synthetic Preview sessions and staff tokens.
+Apply the numbered migrations in order through `db/017-production-identity.sql` to an isolated production database using the schema owner. Use a non-owner `exam_runtime` role for the app. Configure a live Clerk instance and associate its frontend and hosted sign-in with the app’s canonical HTTPS origin. In Vercel Production only, set `DATABASE_URL`, `CLERK_PUBLISHABLE_KEY`, sensitive `CLERK_SECRET_KEY`, and `EXAM_PRODUCTION_AUTH_ORIGIN` with the exact HTTPS origin and no trailing slash. Set `EXAM_PRODUCTION_AUTH_ENABLED=1` when those are ready. Production ignores the synthetic Preview sessions and staff tokens.
 
 Provision a row in `simulator_production_access` for each approved Clerk user ID and tenant. For learner access, first provision a new application UUID in `simulator_membership` for that tenant. Set the transaction-local `exam.tenant` and `exam.learner` when inserting that row as the schema owner. Link the UUID in `learner_id`. For staff access, set `support_staff_id` to an independent UUID. An account that needs both roles can have both columns populated. The runtime role only reads grants. Set `revoked_at` to revoke the grant, which takes effect on subsequent requests. Retain existing UUIDs when updating a grant so ticket and exam ownership remain stable.
 
@@ -56,3 +56,38 @@ Apply `db/010-feedback-context.sql` to an existing Preview database before deplo
 Apply `db/012-feedback-resource-ticket.sql` after the question and readiness migration. A learner can give feedback on a study resource shown for a missed question or from their own ticket detail. The source stays open, and feedback on a ticket leaves its status and conversation intact.
 
 Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam, question, readiness, study resource, and ticket context ownership, retry deduplication, and pagination.
+
+### Staff feedback queue
+
+Apply `db/014-feedback-staff-queue.sql` before deploying the feedback queue. A Preview database with the same schema from the earlier 013 feedback migration already meets this requirement. Staff use `/t/:tenant/feedback-queue` with the same tenant-specific sign-in as the support queue. Feedback details show the linked context. Marking a submission as reviewed records the first reviewer and timestamp in an insert-only record.
+
+Run `npm run verify:feedback-queue` against protected Preview with the same staff test tokens and access cookie as support triage. Use capture mode for support email when running this test, which creates a synthetic ticket.
+
+## Tenant admin dashboard
+
+Apply `db/013-admin-dashboard.sql` as the schema owner on the verified Preview database after the support-triage migration. The migration installs the three tenant-scoped dashboard read policies and can also run on Preview databases that already received those policies.
+
+Staff configured in `EXAM_SUPPORT_STAFF_PREVIEW` can sign in through their tenant's support queue. An account entry with `"role":"admin"` can also open `/t/:tenant/admin`. An omitted role or `"role":"support"` grants support access. Existing support sessions remain valid. Changing or removing an admin grant invalidates the old admin session. Use separate synthetic accounts for each tenant and role.
+
+Run `npm run verify:admin` with the protected Preview origin and its optional access cookie. Provide `EXAM_ADMIN_TEST_TRIAL_TOKEN`, `EXAM_ADMIN_TEST_BASIC_TOKEN`, `EXAM_SUPPORT_TEST_TRIAL_TOKEN`, and `EXAM_SUPPORT_TEST_BASIC_TOKEN` in the verification client. The dashboard counts synthetic learner enrollments, submitted timed exams and tickets in the Open status. The endpoint is read-only and all metrics are tenant-scoped.
+
+### Ticket assignment
+
+Apply `db/015-support-assignment.sql` before deploying. Staff can assign or unassign tickets within their tenant and filter by **Assigned to me** or **Unassigned**. The roster comes from the existing tenant staff configuration and supports an optional `displayName`. Changes record the acting staff member and time. Assignment details are available to staff only.
+
+Run `npm run verify:staff-operations` with the same four staff test tokens and Preview access cookie as `verify:admin`. Run with support email in capture mode.
+
+## Stripe sandbox subscriptions
+
+Apply `db/008-preview-billing.sql` to the Preview database before deploying this change. Add the native Stripe Marketplace integration to the simulator's Preview environment and use its test-mode `STRIPE_SECRET_KEY`. Configure these additional Preview variables on the billing branch:
+
+| Variable | Value |
+| --- | --- |
+| `EXAM_STRIPE_PRICE` | Sandbox recurring monthly Price ID |
+| `EXAM_STRIPE_PAID_TRACK` | A fixture certification to unlock, such as `comptia-cloud` |
+| `EXAM_STRIPE_RETURN_ORIGIN` | Stable HTTPS Preview origin, without a trailing slash |
+| `EXAM_STRIPE_WEBHOOK_SECRET` | Signing secret for the sandbox's webhook endpoint |
+
+Enable invoice history, payment method updates, and cancellation at period end in the sandbox's Customer Portal. Register the sandbox webhook at `/api/stripe-webhook` on the stable Preview origin for `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, and `customer.subscription.deleted`. For a protected Preview, use Vercel's documented automation bypass for the callback. Keep both secrets out of logs.
+
+Verify using three independent browser contexts. Enter `trial-lab` twice and `basic-lab` once. Confirm the configured certification is locked in all three, then complete Stripe Checkout with a sandbox test card in the first learner's browser. Once the webhook arrives, check that Billing reports access and can open the portal. Start the paid exam as that learner and confirm the other two still see the lock and receive HTTP 403 from a direct paid exam start. Confirm a free certification remains available. The Stripe customer belongs to the tenant's synthetic learner cookie, which expires after eight hours. Run the complete verification within that session.

@@ -23,25 +23,32 @@ export async function supportHistory(client) {
   return rows.map(ticketSummary);
 }
 
-export async function supportQueue(client, query) {
+export async function supportQueue(client, query, staff) {
   const status = filterValue(query.status, supportStatuses);
   const category = filterValue(query.category, supportCategories);
   const priority = filterValue(query.priority, supportPriorities);
   const activity = filterValue(query.activity, supportActivity);
+  const assignment = filterValue(query.assignment, { mine: true, unassigned: true });
   const before = query.before ?? null;
   if (before !== null && !isId(before)) throw new RequestError(400, 'Invalid queue page.');
   const days = activity === null ? null : Number.parseInt(activity, 10);
   const { rows } = await client.query(`
-    SELECT ${summaryFields} FROM simulator_support_ticket
+    SELECT ${summaryFields}, assignment.assignee FROM simulator_support_ticket AS ticket
+    LEFT JOIN LATERAL (
+      SELECT assignee FROM simulator_support_assignment
+      WHERE (tenant, ticket_id) = (ticket.tenant, ticket.id) ORDER BY id DESC LIMIT 1
+    ) assignment ON true
     WHERE ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR category = $2)
       AND ($3::text IS NULL OR priority = $3)
       AND ($4::int IS NULL OR updated_at >= now() - make_interval(days => $4))
       AND ($5::uuid IS NULL OR (updated_at, reference) < (
         SELECT updated_at, reference FROM simulator_support_ticket WHERE id = $5
       ))
+      AND ($7::text IS NULL OR ($7 = 'unassigned' AND assignment.assignee IS NULL)
+        OR ($7 = 'mine' AND assignment.assignee = $8::uuid))
     ORDER BY updated_at DESC, reference DESC LIMIT $6
-  `, [status, category, priority, days, before, queuePageSize + 1]);
-  const items = rows.slice(0, queuePageSize).map(ticketSummary);
+  `, [status, category, priority, days, before, queuePageSize + 1, assignment, staff]);
+  const items = rows.slice(0, queuePageSize).map(row => ({ ...ticketSummary(row), assignee: row.assignee }));
   return { items, before: rows.length > queuePageSize ? items.at(-1).id : null };
 }
 

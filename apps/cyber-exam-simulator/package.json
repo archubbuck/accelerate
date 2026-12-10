@@ -11,9 +11,12 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
     "verify": "node test/verify-preview.mjs",
+    "verify:feedback-queue": "node test/verify-feedback-queue.mjs",
     "verify:feedback": "node test/verify-feedback.mjs",
     "verify:smoke": "node test/smoke-preview.mjs",
     "verify:production-identity": "node test/verify-production-identity.mjs",
+    "verify:staff-operations": "node test/verify-staff-operations.mjs",
+    "verify:admin": "node test/verify-admin.mjs",
     "verify:support-mail": "node test/verify-support-mail.mjs",
     "verify:support-triage": "node test/verify-support-triage.mjs",
     "dev:api": "node --env-file-if-exists=.env.local server/dev.mjs"
@@ -30,6 +33,7 @@
     "pdf-lib": "1.17.1",
     "pg": "^8.16.3",
     "rxjs": "^7.8.2",
+    "stripe": "23.3.0",
     "tslib": "^2.8.1",
     "zone.js": "~0.15.0"
   },

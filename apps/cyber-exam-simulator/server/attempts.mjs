@@ -1,3 +1,4 @@
+import { hasPaidAccess, paidTrack } from './billing.mjs';
 import { randomInt, randomUUID } from 'node:crypto';
 import { questions } from './questions.mjs';
 import { trackQuestions } from './track-questions.mjs';
@@ -74,6 +75,8 @@ export async function startAttempt(client, tenant, learner, policy, body) {
   const rules = trackPolicy(policy, track);
   if (!rules) throw new RequestError(404, 'Certification unavailable.');
   if (mode !== 'exam' && mode !== 'study') throw new RequestError(400, 'Invalid mode.');
+  const requiresSubscription = track === paidTrack();
+  if (requiresSubscription) await requireSubscription(client);
   if (!rules[mode]) throw new RequestError(403, 'This practice mode is unavailable for your membership.');
   if (mode === 'study' && (!Number.isInteger(count) || count < 1 || count > rules.studyLimit)) {
     throw new RequestError(400, `Choose between 1 and ${rules.studyLimit} questions.`);
@@ -86,6 +89,7 @@ export async function startAttempt(client, tenant, learner, policy, body) {
     );
     if (active && active.id !== replaceId) {
       if (active.track !== track) throw new RequestError(409, 'Resume or abandon your active exam in its certification before starting this one.');
+      if (active.requires_subscription) await requireSubscription(client);
       return present(active);
     }
     if (active) {
@@ -97,20 +101,25 @@ export async function startAttempt(client, tenant, learner, policy, body) {
 
   const selected = sampleQuestions(mode === 'exam' ? rules.examCount : count, track);
   const { rows } = await client.query(`INSERT INTO simulator_attempt
-      (id, tenant, learner, mode, status, deadline, questions, track)
-    VALUES ($1, $2, $3, $4, 'active', CASE WHEN $4 = 'exam' THEN now() + make_interval(mins => $5) END, $6, $7)
+      (id, tenant, learner, mode, status, deadline, questions, track, requires_subscription)
+    VALUES ($1, $2, $3, $4, 'active', CASE WHEN $4 = 'exam' THEN now() + make_interval(mins => $5) END, $6, $7, $8)
     RETURNING *`,
-    [randomUUID(), tenant, learner, mode, rules.examMinutes, JSON.stringify(selected), track]);
+    [randomUUID(), tenant, learner, mode, rules.examMinutes, JSON.stringify(selected), track, requiresSubscription]);
   return present(rows[0]);
 }
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+async function requireSubscription(client) {
+  if (!await hasPaidAccess(client)) throw new RequestError(403, 'A subscription is required for this certification.');
+}
 
 export async function loadAttempt(client, id) {
   if (typeof id !== 'string' || !uuid.test(id)) throw new RequestError(404, 'Attempt unavailable.');
   const { rows } = await client.query('SELECT * FROM simulator_attempt WHERE id = $1 FOR UPDATE', [id]);
   if (!rows.length) throw new RequestError(404, 'Attempt unavailable.');
   const attempt = rows[0];
+  if (attempt.requires_subscription || attempt.track === paidTrack()) await requireSubscription(client);
   if (attempt.status === 'active' && attempt.deadline && attempt.deadline.getTime() <= Date.now()) {
     const result = await client.query(`UPDATE simulator_attempt SET status = 'expired', finished_at = now(),
       revision = revision + 1 WHERE id = $1 RETURNING *`, [id]);

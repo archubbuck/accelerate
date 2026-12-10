@@ -4,10 +4,18 @@ export default async function handler(_req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const { rows } = await database().query(`
-      SELECT count(*) = 9 AND bool_and(
+      SELECT count(*) = 12 AND bool_and(
         relation.relforcerowsecurity
         AND row_security_active(relation.oid)
         AND NOT pg_has_role(relation.relowner, 'USAGE')
+      ) AND (
+        SELECT count(*) = 3
+        FROM pg_policy
+        WHERE (polrelid, polname) IN (
+          (to_regclass('public.simulator_membership'), 'simulator_membership_dashboard'),
+          (to_regclass('public.simulator_attempt'), 'simulator_attempt_dashboard'),
+          (to_regclass('public.simulator_support_ticket'), 'simulator_support_ticket_dashboard')
+        )
       ) AS ready
       FROM pg_class AS relation
       WHERE relation.oid IN (
@@ -18,7 +26,10 @@ export default async function handler(_req, res) {
         to_regclass('public.simulator_feedback'),
         to_regclass('public.simulator_support_ticket'),
         to_regclass('public.simulator_support_event'),
+        to_regclass('public.simulator_billing'),
         to_regclass('public.simulator_support_mail'),
+        to_regclass('public.simulator_feedback_review'),
+        to_regclass('public.simulator_support_assignment'),
         to_regclass('public.simulator_production_access')
       )
     `);

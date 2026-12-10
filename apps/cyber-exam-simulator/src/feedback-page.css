@@ -9,7 +9,4 @@
 .feedback-header h1, .submission-heading h3 { margin-top: 0; }
 .feedback-list { padding: 0; list-style: none; display: grid; gap: .75rem; }
 .submission-heading h3, .submission-details, .submission-details dd { margin: 0; }
-.submission-heading time, .submission-details dt { color: var(--acc-muted); }
-.submission-details { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
-.submission-details:not(:empty) { margin-top: .75rem; }
-.submission-comment { overflow-wrap: anywhere; white-space: pre-wrap; margin-bottom: 0; }
+.submission-heading time { color: var(--acc-muted); }
