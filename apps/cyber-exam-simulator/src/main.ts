@@ -3,6 +3,7 @@ import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, I
 import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
 import { answerLabel } from '../shared/answer-label.mjs';
+import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
 
 interface Policy {
   examCount: number;
@@ -19,8 +20,8 @@ interface Domain { domain: string; total: number; correct: number; accuracy: num
 interface ProgressSummary {
   completed: number; passed: number; average: number; best: number; latest: number;
   questions: number; answered: number; correct: number; accuracy: number; flags: number; averageSeconds: number;
-  attempts: { id: string; track: string; finishedAt: string; score: number }[];
-  months: { month: string; count: number }[];
+  attempts: ProgressAttempt[];
+  months: ProgressMonth[];
   domains: Domain[];
   missed: { id: string; prompt: string; count: number; attempt: string }[];
 }
@@ -77,7 +78,7 @@ class Landing {}
 
 @Component({
   standalone: true,
-  imports: [RouterLink, DatePipe, PercentPipe],
+  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart],
   templateUrl: './simulator.html'
 })
 class Simulator {
@@ -111,6 +112,8 @@ class Simulator {
     const data = this.progressData();
     return this.filter() ? data?.byTrack[this.filter()] : data?.all;
   });
+  readonly trendChart = computed(() => trendOptions(this.stats()?.attempts ?? []));
+  readonly monthlyChart = computed(() => monthlyOptions(this.stats()?.months ?? []));
   readonly readinessData = signal<Readiness | null>(null);
   readonly editingAnswer = signal(false);
   readonly restartExamId = signal<string | null>(null);

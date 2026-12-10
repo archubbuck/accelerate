@@ -103,8 +103,13 @@ test('progress separates answered and correct totals, with scored misses and ela
   assert.equal(report.answered, 1);
   assert.equal(report.correct, 1);
   assert.equal(report.accuracy, 50);
+  assert.equal(report.attempts[0].score, 50);
+  assert.equal(report.attempts[0].accuracy, 100);
   assert.equal(report.averageSeconds, 60);
   assert.equal(report.passed, 0);
   assert.equal(report.missed[0].id, set[1].id);
+  const unanswered = summarize([{ ...row, answers: {} }]).attempts[0];
+  assert.equal(unanswered.score, 0);
+  assert.equal(unanswered.accuracy, null);
   assert.equal(summarize([]).completed, 0);
 });

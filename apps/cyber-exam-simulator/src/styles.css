@@ -272,9 +272,23 @@ button.secondary, button.answer { color: var(--acc-text); }
 .sample-label { font-size: .9rem; }
 select { font: inherit; color: var(--acc-text); background: var(--acc-surface); border: 1px solid var(--acc-control-border); border-radius: .5rem; padding: .45rem .6rem; }
 .reporting { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
-.chart-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(3rem, .45fr) 3rem; align-items: center; gap: .45rem; margin-block: .65rem; }
-.chart-row meter { width: 100%; }
-.chart-row strong { text-align: right; }
+.progress-charts { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.progress-charts h2 { margin-bottom: .4rem; }
+.progress-charts p { margin-bottom: .75rem; }
+.progress-charts .progress-chart-scale { margin: 0 0 .25rem; text-align: end; font-size: .85rem; }
+.progress-charts app-progress-chart { display: block; --acc-chart-2: #a1d6ff; }
+.progress-charts .acc-chart-plot svg text { font-size: 1.05rem; fill: var(--acc-muted); }
+.progress-charts .acc-chart-legend { list-style: none; padding-inline-start: 0; margin-block: .6rem .75rem; }
+.progress-charts .acc-chart-legend li { display: inline-flex; align-items: center; gap: .45rem; }
+.progress-charts .acc-chart-legend li::before { content: ""; inline-size: .9rem; border-top: 2px solid var(--_acc-chart-color); }
+.progress-trend .acc-chart-series-2 .acc-chart-line { stroke-dasharray: 6 4; }
+.progress-trend .acc-chart-legend .acc-chart-series-2::before { border-top-style: dashed; }
+.acc-theme .progress-trend .acc-chart-series-2 circle { fill: none; stroke: var(--acc-chart-2); stroke-width: 2; r: 6; }
+.progress-charts .acc-chart-plot summary { padding-block: .3rem; }
+.progress-charts .acc-table caption { text-align: left; color: var(--acc-muted); padding: .35rem 0; }
+@media (max-width: 52rem) {
+  .progress-charts { grid-template-columns: minmax(0, 1fr); }
+}
 .history-row > strong { flex-shrink: 0; }
 
 .exam-history-list { margin: 1.25rem 0 0; list-style: none; }

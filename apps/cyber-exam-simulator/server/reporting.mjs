@@ -55,7 +55,11 @@ export function summarize(rows) {
     accuracy: percent(correct, total),
     flags: attempts.reduce((sum, row) => sum + row.flags, 0),
     averageSeconds: attempts.length ? Math.round(attempts.reduce((sum, row) => sum + row.seconds, 0) / attempts.length) : 0,
-    attempts: attempts.slice(0, 12).map(row => ({ ...row, score: percent(row.correct, row.total) })),
+    attempts: attempts.slice(0, 12).map(row => ({
+      ...row,
+      score: percent(row.correct, row.total),
+      accuracy: row.answered ? percent(row.correct, row.answered) : null
+    })),
     months: [...months].reverse().map(([month, count]) => ({ month, count })),
     domains: [...domains.values()].map(domain => ({
       ...domain, accuracy: percent(domain.correct, domain.total)

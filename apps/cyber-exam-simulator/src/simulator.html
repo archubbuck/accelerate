@@ -194,27 +194,26 @@
                 <div><dt>Most recent score</dt><dd>{{ data.latest }}%</dd></div>
                 <div><dt>Questions answered</dt><dd>{{ data.answered }} of {{ data.questions }}</dd></div>
                 <div><dt>Correct responses</dt><dd>{{ data.correct }}</dd></div>
-                <div><dt>Accuracy</dt><dd>{{ data.accuracy }}%</dd></div>
+                <div><dt>All-question accuracy</dt><dd>{{ data.accuracy }}%</dd></div>
                 <div><dt>Flagged questions</dt><dd>{{ data.flags }}</dd></div>
                 <div><dt>Average completion time</dt><dd>{{ data.averageSeconds }} seconds</dd></div>
               </dl>
+              <div class="grid progress-charts">
+                <section class="panel" aria-labelledby="trend-title">
+                  <h2 id="trend-title">Score and accuracy over time</h2>
+                  <p class="muted">
+                    @if (data.completed > data.attempts.length) { Last {{ data.attempts.length }} scored exams. }
+                    Score uses all questions. Answer accuracy uses answered questions.
+                  </p>
+                  <app-progress-chart class="progress-trend" unit="%" [options]="trendChart()" />
+                </section>
+                <section class="panel" aria-labelledby="monthly-title">
+                  <h2 id="monthly-title">Exam attempts by month</h2>
+                  <p class="muted">Submitted and expired exams by month (UTC).</p>
+                  <app-progress-chart class="progress-monthly" [options]="monthlyChart()" />
+                </section>
+              </div>
               <div class="grid reporting">
-                <section class="panel">
-                  <h2>Recent performance</h2>
-                  @for (item of data.attempts; track item.id) {
-                    <div class="chart-row">
-                      <span>{{ item.finishedAt | date:'MMM d' }} · {{ trackName(item.track) }}</span>
-                      <meter min="0" max="100" [value]="item.score" [attr.aria-label]="trackName(item.track) + ' score'"></meter>
-                      <strong>{{ item.score }}%</strong>
-                    </div>
-                  }
-                </section>
-                <section class="panel">
-                  <h2>Exams by month</h2>
-                  @for (item of data.months; track item.month) {
-                    <div class="history-row"><span>{{ item.month + '-01' | date:'MMM yyyy':'UTC' }}</span><strong>{{ item.count }}</strong></div>
-                  }
-                </section>
                 <section class="panel">
                   <h2>Domain performance</h2>
                   @for (item of data.domains; track item.domain) {
