@@ -4,6 +4,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
 import { answerLabel } from '../shared/answer-label.mjs';
 import { QuestionTimer } from '../shared/question-timer.mjs';
+import { FeedbackDialog, type FeedbackEntry } from './feedback-dialog';
 import { FeedbackPage } from './feedback-page';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
 import { simulatorEndpoint, simulatorRequest } from './simulator-api';
@@ -20,7 +21,7 @@ interface Track {
   id: string; name: string; summary: string; exam: boolean; study: boolean;
   examCount: number; examMinutes: number; studyLimit: number; sample: boolean; locked?: boolean;
 }
-interface Catalog { name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[]; billingAvailable: boolean }
+interface Catalog { adminWorkspace: boolean; name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[]; billingAvailable: boolean }
 interface Domain { domain: string; total: number; correct: number; accuracy: number }
 interface ProgressSummary {
   completed: number; passed: number; average: number; best: number; latest: number;
@@ -47,7 +48,7 @@ interface Question {
 interface ReviewQuestion extends Question {
   correct: number;
   explanation: string;
-  studyResource?: { title: string; url: string };
+  studyResource?: { id: string; title: string; url: string };
 }
 interface Attempt {
   id: string; track: string; mode: 'study' | 'exam'; status: 'active' | 'submitted' | 'abandoned' | 'expired';
@@ -96,7 +97,7 @@ class Landing {}
 
 @Component({
   standalone: true,
-  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support, FeedbackPage],
+  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support, FeedbackPage, FeedbackDialog],
   templateUrl: './simulator.html'
 })
 class Simulator {
@@ -141,6 +142,8 @@ class Simulator {
   readonly trendChart = computed(() => trendOptions(this.stats()?.attempts ?? []));
   readonly monthlyChart = computed(() => monthlyOptions(this.stats()?.months ?? []));
   readonly readinessData = signal<Readiness | null>(null);
+  readonly feedbackReceipt = signal<FeedbackEntry | null>(null);
+  readonly contextFeedback = viewChild(FeedbackDialog);
   readonly editingAnswer = signal(false);
   readonly restartExamId = signal<string | null>(null);
   readonly activeExam = computed(() => this.history()?.find(item => item.status === 'active'));
@@ -401,6 +404,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
   { path: 't/:tenant/billing', component: Simulator, data: { view: 'billing' }, title: 'Billing | Certification Practice' },
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
+  { path: 't/:tenant/admin', loadComponent: () => import('./admin-workspace').then(module => module.AdminWorkspace), title: 'Admin workspace | Certification Practice' },
   { path: 't/:tenant/support-queue/:ticketId', component: SupportQueue, title: 'Staff Ticket | Certification Practice' },
   { path: 't/:tenant/support-queue', component: SupportQueue, title: 'Support Queue | Certification Practice' },
   { path: 't/:tenant/support/:ticketId', component: Simulator, data: { view: 'support' }, title: 'Support Ticket | Certification Practice' },

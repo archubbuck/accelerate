@@ -9,6 +9,12 @@ export function previewEnabled() {
 }
 
 const cookieName = tenant => `exam_${tenant.replaceAll('-', '_')}`;
+const supportPermissions = Object.freeze(['support.read', 'support.update']);
+const staffPermissions = Object.freeze({
+  support: supportPermissions,
+  admin: Object.freeze(['admin.dashboard.read', ...supportPermissions])
+});
+
 const staffCookieName = tenant => `support_staff_${tenant.replaceAll('-', '_')}`;
 const signature = value => createHmac('sha256', process.env.EXAM_SESSION_SECRET).update(value).digest('base64url');
 
@@ -50,6 +56,7 @@ function staffAccounts(tenant) {
     return Array.isArray(accounts) ? accounts.filter(account =>
       typeof account?.id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(account.id) &&
       typeof account.tokenHash === 'string' && /^[0-9a-f]{64}$/.test(account.tokenHash)
+      && (account.role === undefined || account.role === 'support' || account.role === 'admin')
     ) : [];
   } catch {
     return [];
@@ -57,7 +64,9 @@ function staffAccounts(tenant) {
 }
 
 // Separate the staff signature from learner cookies and invalidate sessions after token rotation.
-const staffSignature = (value, tokenHash) => signature(`support-staff:${value}:${tokenHash}`);
+const staffSignature = (value, account) => signature(
+  `support-staff:${value}:${account.tokenHash}${account.role === 'admin' ? ':admin' : ''}`
+);
 
 export function newStaffSession(tenant, token, secure) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
@@ -65,14 +74,22 @@ export function newStaffSession(tenant, token, secure) {
   const account = staffAccounts(tenant).find(({ tokenHash }) => timingSafeEqual(digest, Buffer.from(tokenHash, 'hex')));
   if (!account) return null;
   return signInCookie(tenant, account.id, staffCookieName(tenant),
-    value => staffSignature(value, account.tokenHash), secure);
+    value => staffSignature(value, account), secure);
+}
+
+export function readStaffPrincipal(header, tenant) {
+  const accounts = staffAccounts(tenant);
+  const id = readSignedSession(header, tenant, staffCookieName(tenant), (value, actor) => {
+    const account = accounts.find(candidate => candidate.id === actor);
+    return account ? staffSignature(value, account) : null;
+  });
+  if (!id) return null;
+  const account = accounts.find(candidate => candidate.id === id);
+  return { id, permissions: staffPermissions[account.role ?? 'support'] };
 }
 
 export function readStaffSession(header, tenant) {
-  return readSignedSession(header, tenant, staffCookieName(tenant), (value, id) => {
-    const account = staffAccounts(tenant).find(account => account.id === id);
-    return account ? staffSignature(value, account.tokenHash) : null;
-  });
+  return readStaffPrincipal(header, tenant)?.id ?? null;
 }
 
 export function clearStaffSession(tenant, secure) {

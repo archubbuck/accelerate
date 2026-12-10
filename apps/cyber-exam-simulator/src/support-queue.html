@@ -1,6 +1,11 @@
 <header class="masthead">
   <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
-  <span class="masthead-tenant">{{ catalog()?.name }}</span>
+  <div class="masthead-tenant">
+    <span>{{ catalog()?.name }}</span>
+    @if (canViewAdmin()) {
+      <a class="admin-entry" [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a>
+    }
+  </div>
 </header>
 <main class="content">
   @if (signedIn()) {
@@ -18,6 +23,8 @@
           [staff]="true" (updated)="ticket.set($event)" />
       }
     } @else {
+      <button class="secondary" type="button" [disabled]="retryingMail()" (click)="retryMail()">Retry pending email</button>
+      @if (mailNotice()) { <p class="notice" role="status">{{ mailNotice() }}</p> }
       <div class="queue-filters" aria-label="Ticket filters" role="group">
         @for (filter of filters; track filter.field) {
           <div>

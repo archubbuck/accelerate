@@ -17,6 +17,8 @@ export interface TicketContext {
   id: string;
   track: string;
   date: string;
+  question?: string;
+  questionNumber?: number;
 }
 
 export interface Ticket extends TicketSummary {

@@ -13,9 +13,19 @@
   <p class="message">{{ item.description }}</p>
   @if (item.context; as context) {
     <h2>Linked context</h2>
-    <p>{{ context.type === 'exam' ? 'Exam attempt' : 'Readiness report' }} · {{ trackName(context.track) }} · {{ context.date | date:'medium' }}</p>
+    <p>{{ context.type === 'exam' ? 'Exam attempt' : 'Readiness report' }} · {{ trackName(context.track) }} · {{ context.date | date:'medium' }}@if (context.questionNumber) { · Question {{ context.questionNumber }} }</p>
   }
-  @if (staff()) {
+  @if (!staff()) {
+    <div class="context-feedback">
+      <button #ticketFeedback type="button" class="secondary"
+        (click)="feedbackReceipt.set(null); feedback.open(ticketFeedback, {
+          type: 'ticket', ticketId: item.id, reference: item.reference, subject: item.subject
+        })">Give ticket feedback</button>
+      <span role="status">@if (feedbackReceipt() === item.id) { Feedback submitted. }</span>
+    </div>
+    <exam-feedback-dialog #feedback [endpoint]="endpoint(tenant(), 'feedback')"
+      (saved)="feedbackReceipt.set($event.supportTicket?.id ?? null)" />
+  } @else {
     <form class="ticket-status" (submit)="changeStatus($event)">
       <div>
         <label for="ticket-new-status">Change status</label>

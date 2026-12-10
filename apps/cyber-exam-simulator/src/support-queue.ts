@@ -15,7 +15,7 @@ const queueFilters = [
 ] as const;
 type QueueField = typeof queueFilters[number]['field'];
 interface QueuePage { items: TicketSummary[]; before: string | null }
-interface StaffSession { signedIn: boolean }
+interface StaffSession { signedIn: boolean; permissions: string[] }
 interface TenantCatalog { name: string; tracks: { id: string; name: string }[] }
 
 @Component({
@@ -42,12 +42,15 @@ export class SupportQueue {
   readonly statuses = supportStatuses;
   readonly catalog = signal<TenantCatalog | null>(null);
   readonly signedIn = signal<boolean | null>(null);
+  readonly canViewAdmin = signal(false);
   readonly sessionError = signal('');
   readonly sessionBusy = signal(false);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly loadMoreError = signal('');
   readonly loadingMore = signal(false);
+  readonly retryingMail = signal(false);
+  readonly mailNotice = signal('');
   readonly queue = signal<QueuePage | null>(null);
   readonly ticket = signal<Ticket | null>(null);
   private readonly refresh = signal(0);
@@ -73,6 +76,8 @@ export class SupportQueue {
 
   private async loadSession(tenant: string, signal: AbortSignal) {
     this.signedIn.set(null);
+    this.catalog.set(null);
+    this.canViewAdmin.set(false);
     this.sessionError.set('');
     try {
       const [catalog, session] = await Promise.all([
@@ -81,6 +86,7 @@ export class SupportQueue {
       ]);
       if (signal.aborted) return;
       this.catalog.set(catalog);
+      this.canViewAdmin.set(session.permissions.includes('admin.dashboard.read'));
       this.signedIn.set(session.signedIn);
     } catch (error) {
       if (!signal.aborted) this.sessionError.set(this.message(error, 'Could not check staff access.'));
@@ -103,6 +109,7 @@ export class SupportQueue {
       if (form instanceof HTMLFormElement) form.reset();
       this.queue.set(null);
       this.ticket.set(null);
+      this.canViewAdmin.set(session.permissions.includes('admin.dashboard.read'));
       this.signedIn.set(session.signedIn);
     } catch (error) {
       this.sessionError.set(this.message(error, 'Could not update staff access.'));
@@ -121,6 +128,22 @@ export class SupportQueue {
 
   reload() {
     this.refresh.update(value => value + 1);
+  }
+
+  async retryMail() {
+    if (this.retryingMail()) return;
+    this.retryingMail.set(true);
+    this.mailNotice.set('');
+    try {
+      const { status } = await simulatorRequest<{ status: string }>(this.tenant(), 'support-mail-retry', { body: {} });
+      this.mailNotice.set(status === 'pending' ? 'Delivery is still pending.'
+        : status === 'none' ? 'No notifications are ready to retry.'
+        : status === 'captured' ? 'Notification captured.' : 'Notification accepted for delivery.');
+    } catch {
+      this.mailNotice.set('Could not retry notifications. Try again.');
+    } finally {
+      this.retryingMail.set(false);
+    }
   }
 
   private async load(tenant: string, id: string | null, query: Record<string, string>, signal: AbortSignal) {
