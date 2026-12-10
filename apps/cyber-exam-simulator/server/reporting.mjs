@@ -1,3 +1,4 @@
+import { hasPaidAccess, paidTrack } from './billing.mjs';
 import { expireAttempts, score } from './attempts.mjs';
 
 const attemptLimit = 200;
@@ -92,9 +93,12 @@ export function summarize(rows) {
 
 export async function progress(client) {
   await expireAttempts(client);
+  const track = paidTrack();
+  const entitled = await hasPaidAccess(client);
   const { rows } = await client.query(`SELECT * FROM simulator_attempt
     WHERE mode = 'exam' AND status IN ('submitted', 'expired')
-    ORDER BY finished_at DESC, id DESC LIMIT $1`, [attemptLimit]);
+      AND ($2 OR (NOT requires_subscription AND track IS DISTINCT FROM $3))
+    ORDER BY finished_at DESC, id DESC LIMIT $1`, [attemptLimit, entitled, track]);
   const tracks = [...new Set(rows.map(row => row.track))];
   return { all: summarize(rows), byTrack: Object.fromEntries(tracks.map(track => [
     track, summarize(rows.filter(row => row.track === track))
