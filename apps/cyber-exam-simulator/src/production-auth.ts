@@ -8,9 +8,9 @@ export interface ProductionCatalog {
 let ready: Promise<Clerk> | undefined;
 
 export function loadProductionAuth(key: string) {
-  ready ??= import('@clerk/clerk-js').then(async ({ Clerk: ClerkClient }) => {
+  ready ??= Promise.all([import('@clerk/clerk-js'), import('@clerk/ui')]).then(async ([{ Clerk: ClerkClient }, { ui }]) => {
     const clerk = new ClerkClient(key);
-    await clerk.load();
+    await clerk.load({ ui });
     return clerk;
   }).catch(error => {
     ready = undefined;
