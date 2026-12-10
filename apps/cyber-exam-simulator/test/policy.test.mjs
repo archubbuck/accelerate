@@ -95,11 +95,11 @@ test('staff sessions are separate from learner sessions and expire on account ro
   const cookie = newStaffSession('trial-lab', token, true);
   assert.match(cookie, /HttpOnly; SameSite=Strict; Max-Age=28800; Secure$/);
   assert.equal(readStaffSession(cookie, 'trial-lab'), id);
-  assert.deepEqual(readStaffPrincipal(cookie, 'trial-lab').permissions, ['support.read', 'support.update']);
+  assert.deepEqual(readStaffPrincipal(cookie, 'trial-lab').permissions, ['support.read', 'support.update', 'feedback.review']);
   process.env.EXAM_SUPPORT_STAFF_PREVIEW = JSON.stringify({ 'trial-lab': [{ id, tokenHash: tokenHash(token), role: 'admin' }] });
   assert.equal(readStaffPrincipal(cookie, 'trial-lab'), null);
   const adminCookie = newStaffSession('trial-lab', token, true);
-  assert.deepEqual(readStaffPrincipal(adminCookie, 'trial-lab').permissions, ['admin.dashboard.read', 'support.read', 'support.update']);
+  assert.deepEqual(readStaffPrincipal(adminCookie, 'trial-lab').permissions, ['admin.dashboard.read', 'support.read', 'support.update', 'feedback.review']);
   process.env.EXAM_SUPPORT_STAFF_PREVIEW = JSON.stringify({ 'trial-lab': [{ id, tokenHash: tokenHash(token) }] });
   assert.equal(readStaffPrincipal(adminCookie, 'trial-lab'), null);
 

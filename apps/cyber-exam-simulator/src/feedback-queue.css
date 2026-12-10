@@ -1,0 +1,8 @@
+.queue-header, .review-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.queue-header { justify-content: space-between; }
+.review-filters { margin-block: .75rem 1rem; }
+.review-filters [aria-current] { border-color: var(--acc-primary); background: var(--acc-selected); }
+.queue-items { list-style: none; margin: 0; padding: 0; }
+.queue-items li { padding-block: .75rem; }
+.queue-items li + li { border-top: 1px solid var(--acc-control-border); }
+.queue-items p { margin: .35rem 0 0; overflow-wrap: anywhere; }

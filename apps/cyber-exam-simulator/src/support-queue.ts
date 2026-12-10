@@ -11,10 +11,18 @@ const queueFilters = [
   { field: 'status', label: 'Status', values: supportStatuses },
   { field: 'category', label: 'Category', values: supportCategories },
   { field: 'priority', label: 'Priority', values: supportPriorities },
-  { field: 'activity', label: 'Updated', values: supportActivity }
+  { field: 'activity', label: 'Updated', values: supportActivity },
+  { field: 'assignment', label: 'Assignment', values: { mine: 'Assigned to me', unassigned: 'Unassigned' } }
 ] as const;
 type QueueField = typeof queueFilters[number]['field'];
-interface QueuePage { items: TicketSummary[]; before: string | null }
+interface StaffAccount { id: string; name: string }
+interface Assignment { assignee: string | null; assignedAt: string | null }
+interface StaffTicket extends Ticket, Assignment { roster: StaffAccount[] }
+interface QueuePage {
+  items: (TicketSummary & { assignee: string | null })[];
+  before: string | null;
+  roster: StaffAccount[];
+}
 interface StaffSession { signedIn: boolean; permissions: string[] }
 interface TenantCatalog { name: string; tracks: { id: string; name: string }[] }
 
@@ -43,6 +51,11 @@ export class SupportQueue {
   readonly catalog = signal<TenantCatalog | null>(null);
   readonly signedIn = signal<boolean | null>(null);
   readonly canViewAdmin = signal(false);
+  readonly canReviewFeedback = signal(false);
+  readonly assigning = signal(false);
+  readonly assignmentError = signal('');
+  readonly assignmentNotice = signal('');
+  private pendingAssignment?: { id: string; assignee: string | null; submissionKey: string };
   readonly sessionError = signal('');
   readonly sessionBusy = signal(false);
   readonly loading = signal(false);
@@ -52,7 +65,7 @@ export class SupportQueue {
   readonly retryingMail = signal(false);
   readonly mailNotice = signal('');
   readonly queue = signal<QueuePage | null>(null);
-  readonly ticket = signal<Ticket | null>(null);
+  readonly ticket = signal<StaffTicket | null>(null);
   private readonly refresh = signal(0);
 
   constructor() {
@@ -78,6 +91,7 @@ export class SupportQueue {
     this.signedIn.set(null);
     this.catalog.set(null);
     this.canViewAdmin.set(false);
+    this.canReviewFeedback.set(false);
     this.sessionError.set('');
     try {
       const [catalog, session] = await Promise.all([
@@ -87,6 +101,7 @@ export class SupportQueue {
       if (signal.aborted) return;
       this.catalog.set(catalog);
       this.canViewAdmin.set(session.permissions.includes('admin.dashboard.read'));
+      this.canReviewFeedback.set(session.permissions.includes('feedback.review'));
       this.signedIn.set(session.signedIn);
     } catch (error) {
       if (!signal.aborted) this.sessionError.set(this.message(error, 'Could not check staff access.'));
@@ -110,7 +125,11 @@ export class SupportQueue {
       this.queue.set(null);
       this.ticket.set(null);
       this.canViewAdmin.set(session.permissions.includes('admin.dashboard.read'));
+      this.canReviewFeedback.set(session.permissions.includes('feedback.review'));
       this.signedIn.set(session.signedIn);
+      if (session.signedIn && this.queryParams().get('workspace') === 'feedback') {
+        await this.router.navigate(['/t', tenant, 'feedback-queue']);
+      }
     } catch (error) {
       this.sessionError.set(this.message(error, 'Could not update staff access.'));
     } finally {
@@ -150,11 +169,14 @@ export class SupportQueue {
     this.loading.set(true);
     this.error.set('');
     this.loadMoreError.set('');
+    this.assignmentError.set('');
+    this.assignmentNotice.set('');
+    this.pendingAssignment = undefined;
     this.queue.set(null);
     this.ticket.set(null);
     try {
       if (id) {
-        const ticket = await simulatorRequest<Ticket>(tenant, 'support-staff-ticket', { id, signal });
+        const ticket = await simulatorRequest<StaffTicket>(tenant, 'support-staff-ticket', { id, signal });
         if (!signal.aborted) this.ticket.set(ticket);
       } else {
         const queue = await simulatorRequest<QueuePage>(tenant, 'support-queue', { query, signal });
@@ -178,11 +200,51 @@ export class SupportQueue {
       });
       if (this.queue() !== current) return;
       const existing = new Set(current.items.map(item => item.id));
-      this.queue.set({ items: [...current.items, ...page.items.filter(item => !existing.has(item.id))], before: page.before });
+      this.queue.set({ roster: page.roster, items: [...current.items, ...page.items.filter(item => !existing.has(item.id))], before: page.before });
     } catch (error) {
       if (this.queue() === current) this.loadMoreError.set(this.message(error, 'Could not load more tickets.'));
     } finally {
       this.loadingMore.set(false);
+    }
+  }
+
+  assigneeName(roster: StaffAccount[], assignee: string | null) {
+    return assignee ? roster.find(account => account.id === assignee)?.name ?? 'Former staff member' : 'Unassigned';
+  }
+
+  updateTicket(updated: Ticket) {
+    const current = this.ticket();
+    if (current?.id === updated.id) this.ticket.set({ ...current, ...updated });
+  }
+
+  async assign(event: Event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const ticket = this.ticket();
+    if (!(form instanceof HTMLFormElement) || !ticket || this.assigning()) return;
+    const assignee = String(new FormData(form).get('assignee') ?? '') || null;
+    if (assignee === ticket.assignee) return;
+    const tenant = this.tenant();
+    this.assigning.set(true);
+    this.assignmentError.set('');
+    this.assignmentNotice.set('');
+    if (this.pendingAssignment?.id !== ticket.id || this.pendingAssignment.assignee !== assignee) {
+      this.pendingAssignment = { id: ticket.id, assignee, submissionKey: crypto.randomUUID() };
+    }
+    try {
+      const assignment = await simulatorRequest<Assignment>(tenant, 'support-assignment', { body: this.pendingAssignment });
+      const current = this.ticket();
+      if (this.tenant() === tenant && current?.id === ticket.id) {
+        this.ticket.set({ ...current, ...assignment });
+        this.assignmentNotice.set('Assignment saved.');
+        this.pendingAssignment = undefined;
+      }
+    } catch (error) {
+      if (this.tenant() === tenant && this.ticket()?.id === ticket.id) {
+        this.assignmentError.set(this.message(error, 'Could not save the assignment.'));
+      }
+    } finally {
+      this.assigning.set(false);
     }
   }
 

@@ -9,7 +9,7 @@ export function previewEnabled() {
 }
 
 const cookieName = tenant => `exam_${tenant.replaceAll('-', '_')}`;
-const supportPermissions = Object.freeze(['support.read', 'support.update']);
+const supportPermissions = Object.freeze(['support.read', 'support.update', 'feedback.review']);
 const staffPermissions = Object.freeze({
   support: supportPermissions,
   admin: Object.freeze(['admin.dashboard.read', ...supportPermissions])
@@ -67,6 +67,15 @@ function staffAccounts(tenant) {
 const staffSignature = (value, account) => signature(
   `support-staff:${value}:${account.tokenHash}${account.role === 'admin' ? ':admin' : ''}`
 );
+
+export function staffRoster(tenant) {
+  return staffAccounts(tenant).map(({ id, displayName }) => ({
+    id,
+    name: typeof displayName === 'string' && displayName.trim()
+      ? displayName.trim().slice(0, 80)
+      : `Staff ${id.slice(0, 8)}`
+  }));
+}
 
 export function newStaffSession(tenant, token, secure) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
