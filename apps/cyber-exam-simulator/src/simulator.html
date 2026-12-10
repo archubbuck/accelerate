@@ -12,66 +12,205 @@
   }
   @if (catalog(); as organization) {
     @if (!attempt()) {
-      <div class="intro">
-        <p class="organization">{{ organization.name }}</p>
-        <h1>ISC2 Certified in Cybersecurity</h1>
-        <p class="lede">Practice the fundamentals in study mode or take a timed exam.</p>
-        <div class="badges" aria-label="Membership grants">
-          @for (grant of organization.grants; track grant) { <span>{{ grant }}</span> }
-        </div>
-      </div>
       @if (!organization.signedIn) {
+        <div class="intro">
+          <p class="organization">{{ organization.name }}</p>
+          <h1>Certification practice</h1>
+          <div class="badges" aria-label="Membership grants">
+            @for (grant of organization.grants; track grant) { <span>{{ grant }}</span> }
+          </div>
+        </div>
         <button (click)="enter()" [disabled]="busy()">Enter preview</button>
       } @else {
-        <div class="grid">
-          <section class="panel">
-            <h2>Study mode</h2>
-            <p>Reveal answers and explanations as you practice.</p>
-            <label for="count">Questions per session</label>
-            <input #countInput id="count" type="number" min="1" [max]="organization.policy.studyLimit" [value]="studyCount()"
-              (input)="studyCount.set(countInput.valueAsNumber)" />
-            <p class="muted">Up to {{ organization.policy.studyLimit }} questions</p>
-            <button class="secondary" (click)="start('study')" [disabled]="busy() || !studyCount() || studyCount() < 1 || studyCount() > organization.policy.studyLimit">Start studying</button>
-          </section>
-          <section class="panel exam-panel">
-            <h2>Timed exam</h2>
-            <p>{{ organization.policy.examCount }} questions · {{ organization.policy.examMinutes }} minutes</p>
-            <button (click)="start('exam')" [disabled]="busy()">
-              {{ activeExam() ? 'Resume exam' : 'Start exam' }}
-            </button>
-            @if (activeExam(); as active) {
-              <button class="secondary" (click)="restartExamId.set(active.id)" [disabled]="busy()">Start new exam</button>
-            }
-            @if (restartExamId(); as id) {
-              <div class="notice" aria-label="Confirm starting a new exam">
-                <p>Your current exam will be marked abandoned and will have no score.</p>
-                <div class="controls">
-                  <button (click)="start('exam', studyCount(), id)" [disabled]="busy()">Abandon and start new exam</button>
-                  <button class="secondary" (click)="restartExamId.set(null)" [disabled]="busy()">Cancel</button>
-                </div>
+        <nav class="controls section-nav" aria-label="Learner sections">
+          <button class="secondary" [attr.aria-current]="view() === 'catalog' ? 'page' : null" (click)="showView('catalog')" [disabled]="busy()">Certifications</button>
+          <button class="secondary" [attr.aria-current]="view() === 'progress' ? 'page' : null" (click)="showView('progress')" [disabled]="busy()">Progress</button>
+          <button class="secondary" [attr.aria-current]="view() === 'readiness' ? 'page' : null" (click)="showView('readiness')" [disabled]="busy()">Readiness reports</button>
+        </nav>
+        @if (view() === 'catalog') {
+          @if (selectedTrack(); as track) {
+            <button class="secondary" (click)="chooseTrack(null)" [disabled]="busy()">Back to certifications</button>
+            <div class="intro track-intro">
+              <h1>{{ track.name }}</h1>
+              <p class="lede">{{ track.summary }}</p>
+              @if (track.sample) { <p class="muted">Preview question set</p> }
+            </div>
+            <div class="grid">
+              <section class="panel">
+                <h2>Study mode</h2>
+                @if (track.study) {
+                  <p>Reveal answers and explanations as you practice.</p>
+                  <label for="count">Questions per session</label>
+                  <input #countInput id="count" type="number" min="1" [max]="track.studyLimit" [value]="studyCount()"
+                    (input)="studyCount.set(countInput.valueAsNumber)" />
+                  <p class="muted">Up to {{ track.studyLimit }} questions</p>
+                  <button class="secondary" (click)="start('study')" [disabled]="busy() || !studyCount() || studyCount() < 1 || studyCount() > track.studyLimit">Start studying</button>
+                } @else { <p class="muted">Study mode requires an eligible membership.</p> }
+              </section>
+              <section class="panel exam-panel">
+                <h2>Timed exam</h2>
+                @if (track.exam) {
+                  <p>{{ track.examCount }} questions · {{ track.examMinutes }} minutes</p>
+                  @if (activeExam(); as active) {
+                    <button (click)="openAttempt(active.id)" [disabled]="busy()">
+                      {{ active.track === track.id ? 'Resume exam' : 'Resume ' + trackName(active.track) + ' exam' }}
+                    </button>
+                    <button class="secondary" (click)="restartExamId.set(active.id)" [disabled]="busy()">Start new exam</button>
+                  } @else {
+                    <button (click)="start('exam')" [disabled]="busy()">Start exam</button>
+                  }
+                  @if (restartExamId(); as id) {
+                    <div class="notice" aria-label="Confirm starting a new exam">
+                      <p>Your current exam will be marked abandoned and will have no score.</p>
+                      <div class="controls">
+                        <button (click)="start('exam', studyCount(), id)" [disabled]="busy()">Abandon and start new exam</button>
+                        <button class="secondary" (click)="restartExamId.set(null)" [disabled]="busy()">Cancel</button>
+                      </div>
+                    </div>
+                  }
+                } @else { <p class="muted">Timed exam is locked for this membership.</p> }
+              </section>
+            </div>
+          } @else {
+            <div class="intro">
+              <h1>Choose your certification</h1>
+              <div class="badges" aria-label="Membership grants">
+                @for (grant of organization.grants; track grant) { <span>{{ grant }}</span> }
               </div>
-            }
-          </section>
-        </div>
-        <section class="history">
-          <h2>Exam history</h2>
-          @for (item of history(); track item.id) {
-            <div class="history-row">
-              <div><strong>{{ item.startedAt | date:'medium' }}</strong>
-                <div class="muted">{{ item.status }} @if (item.score !== null) { · {{ item.score }}/{{ item.count }} }</div>
-              </div>
-              @if (item.status !== 'abandoned') {
-                <button class="secondary" (click)="openAttempt(item.id)" [disabled]="busy()">{{ item.status === 'active' ? 'Resume' : 'View results' }}</button>
+            </div>
+            <div class="grid catalog-grid">
+              @for (track of organization.tracks; track track.id) {
+                <article class="panel track-card">
+                  <h2>{{ track.name }}</h2>
+                  <p>{{ track.summary }}</p>
+                  <div class="badges">
+                    <span>{{ track.exam ? 'Exam available' : 'Exam locked' }}</span>
+                    <span>{{ track.study ? 'Study available' : 'Study locked' }}</span>
+                  </div>
+                  @if (track.sample) { <p class="muted sample-label">Preview question set</p> }
+                  <button class="secondary" (click)="chooseTrack(track)" [attr.aria-label]="'View ' + track.name">View certification</button>
+                </article>
               }
             </div>
-          } @empty { <p class="muted">No exam attempts yet.</p> }
-        </section>
+          }
+          <section class="history">
+            <h2>Exam history</h2>
+            @for (item of history(); track item.id) {
+              <div class="history-row">
+                <div><strong>{{ trackName(item.track) }}</strong>
+                  <div class="muted">{{ item.startedAt | date:'medium' }}</div>
+                  <div class="muted">{{ item.status }} @if (item.score !== null) { · {{ item.score }}/{{ item.count }} }</div>
+                </div>
+                @if (item.status !== 'abandoned') {
+                  <button class="secondary" (click)="openAttempt(item.id)" [disabled]="busy()">{{ item.status === 'active' ? 'Resume' : 'View results' }}</button>
+                }
+              </div>
+            } @empty { <p class="muted">No exam attempts yet.</p> }
+          </section>
+        } @else if (view() === 'progress') {
+          <h1>My progress</h1>
+          <label for="track-filter">Certification</label>
+          <select #filterInput id="track-filter" [value]="filter()" (change)="filter.set(filterInput.value)">
+            <option value="">All certifications</option>
+            @for (track of organization.tracks; track track.id) { <option [value]="track.id">{{ track.name }}</option> }
+          </select>
+          @if (stats(); as data) {
+            @if (data.completed) {
+              <dl class="result-stats">
+                <div><dt>Completed exams</dt><dd>{{ data.completed }}</dd></div>
+                <div><dt>Passed / below 70%</dt><dd>{{ data.passed }} / {{ data.completed - data.passed }}</dd></div>
+                <div><dt>Average score</dt><dd>{{ data.average }}%</dd></div>
+                <div><dt>Best score</dt><dd>{{ data.best }}%</dd></div>
+                <div><dt>Most recent score</dt><dd>{{ data.latest }}%</dd></div>
+                <div><dt>Questions answered</dt><dd>{{ data.answered }} of {{ data.questions }}</dd></div>
+                <div><dt>Correct responses</dt><dd>{{ data.correct }}</dd></div>
+                <div><dt>Accuracy</dt><dd>{{ data.accuracy }}%</dd></div>
+                <div><dt>Flagged questions</dt><dd>{{ data.flags }}</dd></div>
+                <div><dt>Average completion time</dt><dd>{{ data.averageSeconds }} seconds</dd></div>
+              </dl>
+              <div class="grid reporting">
+                <section class="panel">
+                  <h2>Recent performance</h2>
+                  @for (item of data.attempts; track item.id) {
+                    <div class="chart-row">
+                      <span>{{ item.finishedAt | date:'MMM d' }} · {{ trackName(item.track) }}</span>
+                      <meter min="0" max="100" [value]="item.score" [attr.aria-label]="trackName(item.track) + ' score'"></meter>
+                      <strong>{{ item.score }}%</strong>
+                    </div>
+                  }
+                </section>
+                <section class="panel">
+                  <h2>Exams by month</h2>
+                  @for (item of data.months; track item.month) {
+                    <div class="history-row"><span>{{ item.month + '-01' | date:'MMM yyyy':'UTC' }}</span><strong>{{ item.count }}</strong></div>
+                  }
+                </section>
+                <section class="panel">
+                  <h2>Domain performance</h2>
+                  @for (item of data.domains; track item.domain) {
+                    <div class="history-row"><span>{{ item.domain }}</span><strong>{{ item.correct }}/{{ item.total }} · {{ item.accuracy }}%</strong></div>
+                  }
+                </section>
+                <section class="panel">
+                  <h2>Study recommendations</h2>
+                  @if (data.domains[0]; as weakest) {
+                    @if (weakest.accuracy < 100) {
+                      <p>Start with {{ weakest.domain }}, your lowest-scoring domain.</p>
+                    } @else {
+                      <p>Try another practice session to expand your question coverage.</p>
+                    }
+                  }
+                  @if (data.missed.length) { <p>Review explanations for questions you missed before your next attempt.</p> }
+                  @if (data.completed < 3) { <p>Complete more exams to see how your scores change across attempts.</p> }
+                </section>
+                <section class="panel">
+                  <h2>Frequently missed questions</h2>
+                  @for (item of data.missed; track item.id) {
+                    <div class="history-row"><span>{{ item.prompt }} <span class="muted">· {{ item.count }} missed</span></span>
+                      <button class="secondary" (click)="openAttempt(item.attempt)" [disabled]="busy()">Review</button></div>
+                  } @empty { <p class="muted">No missed questions.</p> }
+                </section>
+              </div>
+            } @else { <p class="notice">Complete a timed exam to see your progress.</p> }
+          } @else if (!busy()) { <p class="notice">No completed exams for this certification yet.</p> }
+        } @else if (view() === 'readiness') {
+          <h1>Readiness reports</h1>
+          @if (readinessData(); as data) {
+            @if (data.eligible) {
+              <p class="notice">A preview report is generated after {{ data.required }} submitted exams for the same certification.</p>
+              <section class="panel">
+                <h2>Qualifying activity</h2>
+                @for (track of organization.tracks; track track.id) {
+                  @if (track.exam) {
+                    <div class="history-row"><span>{{ track.name }}</span><strong>{{ qualifyingCount(track.id) }} / {{ data.required }} submitted</strong></div>
+                  }
+                }
+              </section>
+            } @else {
+              <p class="notice">Your membership does not include new readiness reports. Previously generated reports remain available here.</p>
+            }
+            <section class="history">
+              <h2>Generated reports</h2>
+              @for (report of data.reports; track report.id) {
+                <details class="review panel">
+                  <summary>{{ trackName(report.track) }} · {{ report.createdAt | date:'mediumDate' }} · {{ report.snapshot.readiness }}</summary>
+                  @if (trackIsSample(report.track)) { <p class="muted">Based on short preview exams.</p> }
+                  <p>Average score {{ report.snapshot.average }}% across {{ report.snapshot.attemptCount }} submitted exams. Practice target {{ report.snapshot.threshold }}%.</p>
+                  <h3>Domain performance</h3>
+                  @for (domain of report.snapshot.domains; track domain.domain) {
+                    <div class="history-row"><span>{{ domain.domain }}</span><strong>{{ domain.accuracy }}%</strong></div>
+                  }
+                </details>
+              } @empty { <p class="muted">No readiness reports yet.</p> }
+            </section>
+          }
+        }
       }
     } @else {
       @if (attempt(); as current) {
       @if (current.status === 'active') {
         <div class="runner-heading">
-          <div><p class="organization">{{ current.mode === 'exam' ? 'Timed exam' : 'Study mode' }}</p><h1>ISC2 Certified in Cybersecurity</h1></div>
+          <div><p class="organization">{{ current.mode === 'exam' ? 'Timed exam' : 'Study mode' }}</p><h1>{{ trackName(current.track) }}</h1></div>
           @if (current.deadline) { <div class="timer" aria-label="Time remaining">{{ clock() }}</div> }
         </div>
         <div class="runner-meta">
@@ -110,7 +249,9 @@
           @if (current.question.correct !== undefined) {
             <div class="notice"><strong>{{ current.question.options[current.question.correct] }}</strong>
               <p>{{ current.question.explanation }}</p>
-              <a [href]="current.question.reference" target="_blank" rel="noopener noreferrer">Read the reference</a>
+              @if (current.question.reference) {
+                <a [href]="current.question.reference" target="_blank" rel="noopener noreferrer">Read the reference</a>
+              }
             </div>
           }
         </section>
@@ -169,7 +310,7 @@
                 <p>{{ item.prompt }}</p>
                 @if (item.selected !== null) { <p>Your answer: {{ item.options[item.selected] }}</p> }
                 @if (item.correct !== undefined) { <p>Correct answer: {{ item.options[item.correct] }}</p> }
-                <p>{{ item.explanation }} <a [href]="item.reference" target="_blank" rel="noopener noreferrer">Reference</a></p>
+                <p>{{ item.explanation }} @if (item.reference) { <a [href]="item.reference" target="_blank" rel="noopener noreferrer">Reference</a> }</p>
               </details>
             }
           </section>

@@ -1,6 +1,7 @@
-import { tenants, policyFor } from '../server/catalog.mjs';
+import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { scoped } from '../server/database.mjs';
 import { newSession, previewEnabled, readSession } from '../server/session.mjs';
+import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
 
 export default async function handler(req, res) {
@@ -12,7 +13,7 @@ export default async function handler(req, res) {
     const settings = tenants[tenant];
     const policy = policyFor(settings);
     const learner = readSession(req.headers.cookie, tenant);
-    if (req.method === 'GET' && action === 'catalog') return res.json({ ...settings, policy, signedIn: Boolean(learner) });
+    if (req.method === 'GET' && action === 'catalog') return res.json({ ...settings, policy, tracks: catalogFor(policy), signedIn: Boolean(learner) });
     if (req.method === 'POST') {
       const scheme = process.env.VERCEL ? 'https' : 'http';
       if (req.headers.origin !== `${scheme}://${req.headers.host}`) throw new RequestError(403, 'Request origin is unavailable.');
@@ -30,11 +31,19 @@ export default async function handler(req, res) {
     if (!learner) throw new RequestError(401, 'Enter the preview before continuing.');
     const result = await scoped(tenant, learner, async client => {
       if (req.method === 'GET' && action === 'history') return history(client);
+      if (req.method === 'GET' && action === 'progress') return progress(client);
+      if (req.method === 'GET' && action === 'readiness') return readiness(client, policy);
       if (req.method === 'GET' && action === 'attempt') return present(await loadAttempt(client, req.query.id));
       if (req.method === 'POST' && action === 'start') {
         return startAttempt(client, tenant, learner, policy, req.body ?? {});
       }
-      if (req.method === 'POST' && action === 'attempt') return changeAttempt(client, req.body ?? {});
+      if (req.method === 'POST' && action === 'attempt') {
+        const result = await changeAttempt(client, req.body ?? {});
+        if (policy.readiness && req.body?.operation === 'submit' && result.status === 'submitted') {
+          await saveReadiness(client, tenant, learner, result.track, result.id);
+        }
+        return result;
+      }
       throw new RequestError(404, 'Endpoint unavailable.');
     });
     return res.json(result);

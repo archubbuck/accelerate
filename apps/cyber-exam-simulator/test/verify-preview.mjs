@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { questions } from '../server/questions.mjs';
+import { trackQuestions } from '../server/track-questions.mjs';
 
 const origin = process.env.PREVIEW_ORIGIN;
 assert.ok(origin, 'Set PREVIEW_ORIGIN to the Preview deployment origin.');
 const access = process.env.PREVIEW_ACCESS_COOKIE;
-const keys = new Map(questions.map(question => [question.id, question.correct]));
+const keys = new Map([...questions, ...Object.values(trackQuestions).flat()].map(question => [question.id, question.correct]));
 
 function learner(tenant) {
   let cookie;
@@ -27,6 +28,9 @@ async function verify(tenant, count, minutes, grants) {
   const request = learner(tenant);
   const initial = await request('catalog');
   assert.deepEqual(initial.grants, grants);
+  assert.equal(initial.tracks.length, 8);
+  assert.equal(initial.tracks.filter(track => track.exam).length, 7);
+  assert.equal(initial.tracks.filter(track => track.study).length, grants.includes('Basic') ? 8 : 7);
   assert.equal(initial.policy.examCount, count);
   assert.equal(initial.policy.examMinutes, minutes);
   assert.equal(initial.policy.studyLimit, count);
@@ -86,7 +90,38 @@ async function verify(tenant, count, minutes, grants) {
   const ended = await change(replaced, 'abandon');
   assert.equal(ended.score, null);
   assert.equal((await request('history')).length, 3);
-  console.log(`${tenant}: ${count} questions, ${minutes} minutes, study/reveal, resume, scored review and abandonment verified`);
+  const analytics = await request('progress');
+  assert.equal(analytics.all.completed, 1);
+  assert.equal(analytics.byTrack['isc2-cc'].correct, count);
+  assert.equal(analytics.all.domains.reduce((sum, domain) => sum + domain.correct, 0), count);
+  await request('start', { body: { mode: 'exam', track: 'comptia-network' }, status: 403 });
+  const basic = grants.includes('Basic');
+  await request('start', { body: { mode: 'study', track: 'comptia-network', count: 1 }, status: basic ? 200 : 403 });
+  const initialReadiness = await request('readiness');
+  assert.equal(initialReadiness.eligible, basic);
+  assert.equal(initialReadiness.reports.length, 0);
+  for (let attempt = 1; attempt <= initialReadiness.required; attempt++) {
+    let sample = await request('start', { body: { mode: 'exam', track: 'comptia-cloud' } });
+    assert.equal(sample.count, 5);
+    for (let i = 0; i < sample.count; i++) {
+      sample = await change(sample, 'answer', keys.get(sample.question.id));
+      if (i + 1 < sample.count) sample = await change(sample, 'move', i + 1);
+    }
+    sample = await change(sample, 'submit');
+    assert.equal(sample.score, 5);
+    const readiness = await request('readiness');
+    assert.equal(readiness.counts.find(item => item.track === 'comptia-cloud').count, attempt);
+    assert.equal(readiness.reports.length, basic && attempt === initialReadiness.required ? 1 : 0);
+    if (readiness.reports.length) {
+      assert.equal(readiness.reports[0].track, 'comptia-cloud');
+      assert.equal(readiness.reports[0].snapshot.average, 100);
+    }
+  }
+  const dashboard = await request('progress');
+  assert.equal(dashboard.byTrack['comptia-cloud'].completed, initialReadiness.required);
+  assert.equal(dashboard.byTrack['isc2-cc'].completed, 1);
+  assert.equal(dashboard.all.completed, initialReadiness.required + 1);
+  console.log(`${tenant}: ${count} questions, ${minutes} minutes, study/reveal, resume, scored review, catalog locks, progress and readiness verified`);
   return { request, id: exam.id };
 }
 
@@ -115,4 +150,6 @@ await basic.request('attempt', { id: trial.id, status: 404 });
 const anotherTrialLearner = learner('trial-lab');
 await anotherTrialLearner('session', { body: {} });
 await anotherTrialLearner('attempt', { id: trial.id, status: 404 });
+assert.equal((await anotherTrialLearner('progress')).all.completed, 0);
+assert.equal((await anotherTrialLearner('readiness')).reports.length, 0);
 console.log('Cross-tenant and same-tenant cross-learner reads rejected');

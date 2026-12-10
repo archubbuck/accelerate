@@ -142,3 +142,18 @@ button.secondary, button.answer { color: var(--acc-text); }
 .result-stats dt { color: var(--acc-muted); font-size: .9rem; }
 .result-stats dd { margin: .25rem 0 0; font-weight: 650; }
 .exam-panel > button + button { margin-left: .55rem; }
+
+.section-nav { margin: 0 0 2rem; }
+.section-nav [aria-current] { border-color: var(--acc-primary); color: var(--acc-primary); }
+.track-intro { margin-top: 1.2rem; }
+.catalog-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr)); }
+.track-card { display: flex; flex-direction: column; align-items: flex-start; }
+.track-card .badges { margin-bottom: .8rem; }
+.track-card > button { margin-top: auto; }
+.sample-label { font-size: .9rem; }
+select { font: inherit; color: var(--acc-text); background: var(--acc-surface); border: 1px solid var(--acc-control-border); border-radius: .5rem; padding: .45rem .6rem; }
+.reporting { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.chart-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(3rem, .45fr) 3rem; align-items: center; gap: .45rem; margin-block: .65rem; }
+.chart-row meter { width: 100%; }
+.chart-row strong { text-align: right; }
+.history-row > strong { flex-shrink: 0; }

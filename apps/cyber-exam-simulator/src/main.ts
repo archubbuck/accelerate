@@ -9,18 +9,37 @@ interface Policy {
   studyLimit: number;
   readiness: boolean;
 }
-interface Catalog { name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean }
+interface Track {
+  id: string; name: string; summary: string; exam: boolean; study: boolean;
+  examCount: number; examMinutes: number; studyLimit: number; sample: boolean;
+}
+interface Catalog { name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[] }
+interface Domain { domain: string; total: number; correct: number; accuracy: number }
+interface ProgressSummary {
+  completed: number; passed: number; average: number; best: number; latest: number;
+  questions: number; answered: number; correct: number; accuracy: number; flags: number; averageSeconds: number;
+  attempts: { id: string; track: string; finishedAt: string; score: number }[];
+  months: { month: string; count: number }[];
+  domains: Domain[];
+  missed: { id: string; prompt: string; count: number; attempt: string }[];
+}
+interface Readiness {
+  eligible: boolean; required: number; counts: { track: string; count: number }[];
+  reports: { id: string; track: string; createdAt: string; snapshot: {
+    average: number; readiness: string; threshold: number; domains: Domain[]; attemptCount: number;
+  }}[];
+}
 interface Question {
   id: string; domain: string; prompt: string; options: string[]; selected: number | null;
   correct?: number; explanation?: string; reference?: string;
 }
 interface Attempt {
-  id: string; mode: 'study' | 'exam'; status: 'active' | 'submitted' | 'abandoned' | 'expired';
+  id: string; track: string; mode: 'study' | 'exam'; status: 'active' | 'submitted' | 'abandoned' | 'expired';
   count: number; cursor: number; deadline: string | null; answered: number; flagged: number[];
   question: Question; review?: Question[]; score: number | null; revision: number;
   startedAt: string; finishedAt: string | null;
 }
-interface History { id: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
+interface History { id: string; track: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
 
 @Component({
   standalone: true,
@@ -62,6 +81,15 @@ class Simulator {
   readonly error = signal('');
   readonly studyCount = signal(2);
   readonly now = signal(Date.now());
+  readonly view = signal<'catalog' | 'progress' | 'readiness'>('catalog');
+  readonly selectedTrack = signal<Track | null>(null);
+  readonly progressData = signal<{ all: ProgressSummary; byTrack: Record<string, ProgressSummary> } | null>(null);
+  readonly filter = signal('');
+  readonly stats = computed(() => {
+    const data = this.progressData();
+    return this.filter() ? data?.byTrack[this.filter()] : data?.all;
+  });
+  readonly readinessData = signal<Readiness | null>(null);
   readonly editingAnswer = signal(false);
   readonly restartExamId = signal<string | null>(null);
   readonly activeExam = computed(() => this.history().find(item => item.status === 'active'));
@@ -118,6 +146,36 @@ class Simulator {
     }
   }
 
+  trackName(id: string) {
+    return this.catalog()?.tracks.find(track => track.id === id)?.name ?? id;
+  }
+
+  trackIsSample(id: string) {
+    return this.catalog()?.tracks.find(track => track.id === id)?.sample ?? false;
+  }
+
+  qualifyingCount(id: string) {
+    return this.readinessData()?.counts.find(track => track.track === id)?.count ?? 0;
+  }
+
+  chooseTrack(track: Track | null) {
+    this.selectedTrack.set(track);
+    this.restartExamId.set(null);
+    if (track) this.studyCount.set(Math.min(2, track.studyLimit));
+  }
+
+  showView(view: 'catalog' | 'progress' | 'readiness') {
+    this.view.set(view);
+    if (view === 'catalog') {
+      this.chooseTrack(null);
+      return;
+    }
+    return this.run(async () => {
+      if (view === 'progress') this.progressData.set(await this.request('progress'));
+      else this.readinessData.set(await this.request('readiness'));
+    });
+  }
+
   private async refresh() {
     const catalog = await this.request<Catalog>('catalog');
     this.catalog.set(catalog);
@@ -133,7 +191,8 @@ class Simulator {
 
   start(mode: Attempt['mode'], count = this.studyCount(), replaceId?: string) {
     return this.run(async () => {
-      this.showAttempt(await this.request<Attempt>('start', { mode, count, replaceId }));
+      const track = this.attempt()?.track ?? this.selectedTrack()?.id;
+      this.showAttempt(await this.request<Attempt>('start', { mode, count, replaceId, track }));
       this.restartExamId.set(null);
     });
   }

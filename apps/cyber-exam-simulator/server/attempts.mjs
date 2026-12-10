@@ -1,5 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { questions } from './questions.mjs';
+import { trackQuestions } from './track-questions.mjs';
+import { trackPolicy } from './catalog.mjs';
 
 export class RequestError extends Error {
   constructor(status, message) {
@@ -8,8 +10,8 @@ export class RequestError extends Error {
   }
 }
 
-export function sampleQuestions(count) {
-  const pool = [...questions];
+export function sampleQuestions(count, track = 'isc2-cc') {
+  const pool = [...(track === 'isc2-cc' ? questions : trackQuestions[track])];
   for (let index = 0; index < count; index++) {
     const other = randomInt(index, pool.length);
     [pool[index], pool[other]] = [pool[other], pool[index]];
@@ -17,7 +19,7 @@ export function sampleQuestions(count) {
   return pool.slice(0, count);
 }
 
-function score(attempt) {
+export function score(attempt) {
   if (!['submitted', 'expired'].includes(attempt.status) || attempt.mode !== 'exam') return null;
   return attempt.questions.filter(question => attempt.answers[question.id] === question.correct).length;
 }
@@ -30,6 +32,7 @@ export function present(attempt) {
   return {
     id: attempt.id,
     mode: attempt.mode,
+    track: attempt.track ?? 'isc2-cc',
     status: attempt.status,
     cursor: attempt.cursor,
     count: attempt.questions.length,
@@ -60,10 +63,14 @@ export async function expireAttempts(client) {
 }
 
 export async function startAttempt(client, tenant, learner, policy, body) {
-  const { mode, count, replaceId } = body;
+  const { mode, count, replaceId, track = 'isc2-cc' } = body;
+  if (typeof track !== 'string') throw new RequestError(404, 'Certification unavailable.');
+  const rules = trackPolicy(policy, track);
+  if (!rules) throw new RequestError(404, 'Certification unavailable.');
   if (mode !== 'exam' && mode !== 'study') throw new RequestError(400, 'Invalid mode.');
-  if (mode === 'study' && (!Number.isInteger(count) || count < 1 || count > policy.studyLimit)) {
-    throw new RequestError(400, `Choose between 1 and ${policy.studyLimit} questions.`);
+  if (!rules[mode]) throw new RequestError(403, 'This practice mode is unavailable for your membership.');
+  if (mode === 'study' && (!Number.isInteger(count) || count < 1 || count > rules.studyLimit)) {
+    throw new RequestError(400, `Choose between 1 and ${rules.studyLimit} questions.`);
   }
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1 || chr(58) || $2, 0))", [tenant, learner]);
   await expireAttempts(client);
@@ -71,7 +78,10 @@ export async function startAttempt(client, tenant, learner, policy, body) {
     const { rows: [active] } = await client.query(
       "SELECT * FROM simulator_attempt WHERE mode = 'exam' AND status = 'active' FOR UPDATE"
     );
-    if (active && active.id !== replaceId) return present(active);
+    if (active && active.id !== replaceId) {
+      if (active.track !== track) throw new RequestError(409, 'Resume or abandon your active exam in its certification before starting this one.');
+      return present(active);
+    }
     if (active) {
       await client.query(`UPDATE simulator_attempt SET
         status = CASE WHEN deadline <= clock_timestamp() THEN 'expired' ELSE 'abandoned' END,
@@ -79,12 +89,12 @@ export async function startAttempt(client, tenant, learner, policy, body) {
     }
   }
 
-  const selected = sampleQuestions(mode === 'exam' ? policy.examCount : count);
+  const selected = sampleQuestions(mode === 'exam' ? rules.examCount : count, track);
   const { rows } = await client.query(`INSERT INTO simulator_attempt
-      (id, tenant, learner, mode, status, deadline, questions)
-    VALUES ($1, $2, $3, $4, 'active', CASE WHEN $4 = 'exam' THEN now() + make_interval(mins => $5) END, $6)
+      (id, tenant, learner, mode, status, deadline, questions, track)
+    VALUES ($1, $2, $3, $4, 'active', CASE WHEN $4 = 'exam' THEN now() + make_interval(mins => $5) END, $6, $7)
     RETURNING *`,
-    [randomUUID(), tenant, learner, mode, policy.examMinutes, JSON.stringify(selected)]);
+    [randomUUID(), tenant, learner, mode, rules.examMinutes, JSON.stringify(selected), track]);
   return present(rows[0]);
 }
 
@@ -180,6 +190,6 @@ export async function history(client) {
   await expireAttempts(client);
   const { rows } = await client.query("SELECT * FROM simulator_attempt WHERE mode = 'exam' ORDER BY started_at DESC LIMIT 50");
   return rows.map(row => ({
-    id: row.id, status: row.status, score: score(row), count: row.questions.length, startedAt: row.started_at
+    id: row.id, track: row.track, status: row.status, score: score(row), count: row.questions.length, startedAt: row.started_at
   }));
 }

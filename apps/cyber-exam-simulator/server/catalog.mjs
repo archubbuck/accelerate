@@ -14,3 +14,32 @@ export function policyFor(tenant) {
     networkExam: false
   };
 }
+
+export const tracks = {
+  'isc2-cc': { name: 'ISC2 Certified in Cybersecurity', summary: 'Security principles, access controls, operations, networking and incident response.' },
+  'comptia-cloud': { name: 'CompTIA Cloud+', summary: 'Cloud architecture, operations, deployments, security and cost management.' },
+  'isc2-cissp': { name: 'ISC2 CISSP', summary: 'Security management, architecture, engineering, operations and software security.' },
+  'isc2-cgrc': { name: 'ISC2 CGRC', summary: 'Governance, risk assessments, control selection, authorization and monitoring.' },
+  'isaca-cisa': { name: 'ISACA CISA', summary: 'Information systems audit, governance, operations and information asset protection.' },
+  'isaca-cism': { name: 'ISACA CISM', summary: 'Information security governance, risk, program management and incident response.' },
+  'comptia-security': { name: 'CompTIA Security+', summary: 'Threats, security architecture, operations, controls and governance.' },
+  'comptia-network': { name: 'CompTIA Network+', summary: 'Connectivity, routing, network operations, hardening and troubleshooting.' }
+};
+
+export function trackPolicy(policy, id) {
+  if (!Object.hasOwn(tracks, id)) return null;
+  const network = id === 'comptia-network';
+  const sample = id !== 'isc2-cc';
+  return {
+    exam: !network,
+    study: !network || policy.networkStudy,
+    examCount: sample ? 5 : policy.examCount,
+    examMinutes: sample ? 10 : policy.examMinutes,
+    studyLimit: sample ? Math.min(5, policy.studyLimit) : policy.studyLimit,
+    sample
+  };
+}
+
+export function catalogFor(policy) {
+  return Object.entries(tracks).map(([id, track]) => ({ id, ...track, ...trackPolicy(policy, id) }));
+}
