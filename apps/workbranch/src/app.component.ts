@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
+import { LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus } from '@lucide/angular';
 import { ActivatedRoute } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
 import { BoardStore } from './board-store';
@@ -30,6 +30,7 @@ export class AppComponent {
   private readonly store = inject(BoardStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
+  private readonly quickAddTool = viewChild<ElementRef<HTMLButtonElement>>('quickAddTool');
   private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');
   readonly showTable = inject(ActivatedRoute).snapshot.data['showTable'] === true;
   private gesture?: Gesture;
@@ -40,6 +41,13 @@ export class AppComponent {
   readonly dragging = signal(false);
   readonly preview = signal<(Point & { id: string }) | null>(null);
   readonly placing = signal(false);
+  readonly draft = signal<EditorSession | null>(null);
+  readonly draftAnchor = computed(() => {
+    const position = this.draft()?.position;
+    if (!position) return null;
+    const { x, y, scale } = this.view();
+    return { x: x + (position.x + CARD_WIDTH / 2) * scale, y: y + position.y * scale };
+  });
   readonly editor = signal<EditorSession | null>(null);
   readonly items = computed(() => this.store.board().items);
   readonly types = computed(() => this.store.board().types);
@@ -69,7 +77,7 @@ export class AppComponent {
       height: Math.max(...items.map(item => item.y)) + CARD_HEIGHT - y,
     };
   });
-  readonly icons = { Crosshair, GitBranch, Maximize, Minus, Plus, X };
+  readonly icons = { GitBranch, Maximize, Minus, Plus };
   readonly typeIcons = TYPE_ICONS;
   readonly displayId = displayId;
 
@@ -93,7 +101,7 @@ export class AppComponent {
     observer.observe(viewport);
     const wheel = (event: WheelEvent) => {
       const { deltaMode, deltaY } = event;
-      if (!deltaY) return;
+      if (!deltaY || (event.target instanceof Element && event.target.closest('.canvas-draft'))) return;
       event.preventDefault();
       const pixelsPerUnit = deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
         : deltaMode === WheelEvent.DOM_DELTA_PAGE ? viewport.clientHeight : 1;
@@ -143,8 +151,12 @@ export class AppComponent {
   }
 
   private placeAt(point: Point): void {
+    if (this.draft()) return;
     const { x, y, scale } = this.view();
-    this.newItem({ x: (point.x - x) / scale - CARD_WIDTH / 2, y: (point.y - y) / scale - CARD_HEIGHT / 2 });
+    this.draft.set(this.newItemSession({
+      x: (point.x - x) / scale - CARD_WIDTH / 2,
+      y: (point.y - y) / scale - CARD_HEIGHT / 2,
+    }));
   }
 
   placeInCenter(): void {
@@ -152,8 +164,26 @@ export class AppComponent {
   }
 
   togglePlacement(): void {
-    this.placing.update(placing => !placing);
-    if (this.placing()) this.viewport()!.nativeElement.focus({ preventScroll: true });
+    if (this.placing()) {
+      this.placing.set(false);
+      this.draft.set(null);
+      this.quickAddTool()?.nativeElement.focus({ preventScroll: true });
+    } else {
+      this.placing.set(true);
+      this.viewport()?.nativeElement.focus({ preventScroll: true });
+    }
+  }
+
+  closeDraft(): void {
+    this.draft.set(null);
+    this.viewport()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  saveDraft(fields: ItemFields): void {
+    const draft = this.draft();
+    if (!draft) return;
+    this.store.save(null, fields, draft.position);
+    this.closeDraft();
   }
 
   private openEditor(session: EditorSession): void {
@@ -162,18 +192,18 @@ export class AppComponent {
     this.editor.set(session);
   }
 
-  private newItem(position: Point, parentId = ''): void {
+  private newItemSession(position: Point, parentId = ''): EditorSession {
     const type = this.types().find(type => type.id === 'Task' && !type.archived)
       ?? this.types().find(type => !type.archived)!;
-    this.openEditor({
+    return {
       item: null,
       fields: { title: '', description: '', status: 'To do', priority: 'Medium', type: type.id, parentId, customValues: {} },
       position,
-    });
+    };
   }
 
   addFromTable(trigger: HTMLButtonElement): void {
-    this.newItem(this.tableItemPosition(''));
+    this.openEditor(this.newItemSession(this.tableItemPosition('')));
     this.focusBeforeEditor = trigger;
   }
 
@@ -187,14 +217,11 @@ export class AppComponent {
   }
 
   addChild(parent: WorkItem): void {
-    this.newItem(positionBelow(parent, this.items()), parent.id);
+    this.openEditor(this.newItemSession(positionBelow(parent, this.items()), parent.id));
   }
 
   edit(item: WorkItem): void {
-    if (this.placing()) {
-      this.addChild(item);
-      return;
-    }
+    if (this.placing()) return;
     this.openEditor({ item, fields: item, position: item });
   }
 
@@ -260,7 +287,7 @@ export class AppComponent {
       return;
     }
     const id = event.target.closest<HTMLElement>('[data-node-id]')?.dataset['nodeId'];
-    const item = this.items().find(candidate => candidate.id === id);
+    const item = this.placing() ? undefined : this.items().find(candidate => candidate.id === id);
     this.gesture = { pointerId: event.pointerId, start: point, view: this.view(), item, moved: false };
     if (!item) viewport.setPointerCapture(event.pointerId);
   }
@@ -279,7 +306,6 @@ export class AppComponent {
     const dx = point.x - gesture.start.x;
     const dy = point.y - gesture.start.y;
     if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
-    if (gesture.item && this.placing()) return;
     if (!gesture.moved) {
       this.viewport()!.nativeElement.setPointerCapture(event.pointerId);
       gesture.moved = true;
@@ -336,7 +362,9 @@ export class AppComponent {
 
   canvasKey(event: KeyboardEvent): void {
     if (event.key === 'Escape' && this.placing()) {
-      this.placing.set(false);
+      event.preventDefault();
+      if (this.draft()) this.closeDraft();
+      else this.togglePlacement();
       return;
     }
     if (event.target !== this.viewport()!.nativeElement) return;

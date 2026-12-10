@@ -1,29 +1,43 @@
-<dialog #dialog class="editor" aria-labelledby="editor-heading"
-  (cancel)="$event.preventDefault(); dismissed.emit()">
-  <form class="editor-form" (submit)="save($event)" novalidate>
+@if (inline()) {
+  <div class="inline-editor" [attr.data-type]="selectedType()?.color">
+    <ng-container [ngTemplateOutlet]="editorForm" />
+  </div>
+} @else {
+  <dialog #dialog class="editor" aria-labelledby="editor-heading"
+    (cancel)="$event.preventDefault(); dismissed.emit()">
+    <ng-container [ngTemplateOutlet]="editorForm" />
+  </dialog>
+}
+
+<ng-template #editorForm>
+  <form class="editor-form" aria-labelledby="editor-heading" (submit)="save($event)" novalidate>
     <header class="editor-heading">
       <div>
-        <span class="editor-id">{{ session().item ? displayId(session().item!) : 'CANVAS NODE' }}</span>
+        @if (!inline()) {
+          <span class="editor-id">{{ session().item ? displayId(session().item!) : 'CANVAS NODE' }}</span>
+        }
         <h2 id="editor-heading">{{ session().item ? 'Edit work item' : 'New work item' }}</h2>
       </div>
-      <button type="button" class="icon-button" aria-label="Close editor" (click)="dismissed.emit()">
-        <svg [lucideIcon]="icons.X" [size]="20" />
-      </button>
+      @if (!inline()) {
+        <button type="button" class="icon-button" aria-label="Close editor" (click)="dismissed.emit()">
+          <svg [lucideIcon]="icons.X" [size]="20" />
+        </button>
+      }
     </header>
 
     <div class="editor-body">
       <div class="acc-field">
         <label for="item-type">Work item type</label>
         <select id="item-type" class="acc-field-input" (change)="selectType($any($event.target).value)"
-          [attr.aria-describedby]="selectedType()?.description ? 'item-type-help' : null">
+          [attr.aria-describedby]="!inline() && selectedType()?.description ? 'item-type-help' : null">
           @for (type of availableTypes(); track type.id) {
             <option [value]="type.id" [selected]="type.id === form().values.type">
               {{ type.name }}{{ type.archived ? ' (Archived)' : '' }}
             </option>
           }
         </select>
-        @if (selectedType()?.description; as description) {
-          <small class="settings-help" id="item-type-help">{{ description }}</small>
+        @if (!inline() && selectedType()?.description) {
+          <small class="settings-help" id="item-type-help">{{ selectedType()?.description }}</small>
         }
       </div>
 
@@ -39,14 +53,16 @@
         }
       </div>
 
-      <div class="acc-field">
-        <label for="item-description">Description</label>
-        <textarea id="item-description" class="acc-field-input" rows="4" maxlength="3000"
-          placeholder="Add context, notes, or acceptance criteria" [value]="form().values.description"
-          (input)="set('description', $any($event.target).value)"></textarea>
-      </div>
+      @if (!inline()) {
+        <div class="acc-field">
+          <label for="item-description">Description</label>
+          <textarea id="item-description" class="acc-field-input" rows="4" maxlength="3000"
+            placeholder="Add context, notes, or acceptance criteria" [value]="form().values.description"
+            (input)="set('description', $any($event.target).value)"></textarea>
+        </div>
+      }
 
-      <div class="paired-fields">
+      <div [class.paired-fields]="!inline()">
         <div class="acc-field">
           <label for="item-status">Status</label>
           <select id="item-status" class="acc-field-input" [value]="form().values.status"
@@ -56,27 +72,31 @@
             }
           </select>
         </div>
+        @if (!inline()) {
+          <div class="acc-field">
+            <label for="item-priority">Priority</label>
+            <select id="item-priority" class="acc-field-input" [value]="form().values.priority"
+              (change)="set('priority', $any($event.target).value)">
+              @for (priority of priorities; track priority) {
+                <option [value]="priority" [selected]="form().values.priority === priority">{{ priority }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+
+      @if (!inline()) {
         <div class="acc-field">
-          <label for="item-priority">Priority</label>
-          <select id="item-priority" class="acc-field-input" [value]="form().values.priority"
-            (change)="set('priority', $any($event.target).value)">
-            @for (priority of priorities; track priority) {
-              <option [value]="priority" [selected]="form().values.priority === priority">{{ priority }}</option>
+          <label for="item-parent">Parent node</label>
+          <select id="item-parent" class="acc-field-input" [value]="form().values.parentId"
+            (change)="set('parentId', $any($event.target).value)">
+            <option value="">No parent</option>
+            @for (parent of parents(); track parent.id) {
+              <option [value]="parent.id" [selected]="form().values.parentId === parent.id">{{ displayId(parent) }} · {{ parent.title }}</option>
             }
           </select>
         </div>
-      </div>
-
-      <div class="acc-field">
-        <label for="item-parent">Parent node</label>
-        <select id="item-parent" class="acc-field-input" [value]="form().values.parentId"
-          (change)="set('parentId', $any($event.target).value)">
-          <option value="">No parent</option>
-          @for (parent of parents(); track parent.id) {
-            <option [value]="parent.id" [selected]="form().values.parentId === parent.id">{{ displayId(parent) }} · {{ parent.title }}</option>
-          }
-        </select>
-      </div>
+      }
 
       @if (customFields().length) {
         <fieldset class="custom-item-fields">
@@ -121,4 +141,4 @@
       <button type="submit" class="acc-button">{{ session().item ? 'Save changes' : 'Create work item' }}</button>
     </footer>
   </form>
-</dialog>
+</ng-template>
