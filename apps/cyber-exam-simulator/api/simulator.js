@@ -1,3 +1,4 @@
+import { billingAvailable, billingStatus, hasPaidAccess, paidTrack, startBilling } from '../server/billing.mjs';
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { createFeedback, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
 import { assignSupportTicket, latestAssignment } from '../server/support-assignment.mjs';
@@ -30,8 +31,13 @@ export default async function handler(req, res) {
     const policy = policyFor(settings);
     const learner = readSession(req.headers.cookie, tenant);
     if (req.method === 'GET' && action === 'catalog') {
+      const paid = paidTrack();
+      const entitled = paid && learner && await scoped(tenant, learner, hasPaidAccess);
+      const tracks = catalogFor(policy).map(track => track.id === paid
+        ? { ...track, locked: !entitled, exam: track.exam && Boolean(entitled), study: track.study && Boolean(entitled) }
+        : track);
       const staff = readStaffPrincipal(req.headers.cookie, tenant);
-      return res.json({ ...settings, policy, tracks: catalogFor(policy), signedIn: Boolean(learner),
+      return res.json({ ...settings, policy, tracks, signedIn: Boolean(learner), billingAvailable: billingAvailable(),
         adminWorkspace: staff?.permissions.includes('admin.dashboard.read') ?? false });
     }
     if (req.method === 'POST') {
@@ -109,6 +115,14 @@ export default async function handler(req, res) {
       return res.json(result);
     }
     if (!learner) throw new RequestError(401, 'Enter the preview before continuing.');
+    if (req.method === 'GET' && action === 'billing-status') {
+      return res.json(await scoped(tenant, learner, billingStatus));
+    }
+    if (req.method === 'POST' && ['billing-checkout', 'billing-portal'].includes(action)) {
+      const result = await scoped(tenant, learner, client => startBilling(client, tenant, learner, action));
+      if (result.error) throw new RequestError(result.status, result.error);
+      return res.json(result);
+    }
     if (req.method === 'POST' && action === 'report-email') {
       return res.json(await deliverReport(tenant, learner, req.body?.id, settings.name));
     }
