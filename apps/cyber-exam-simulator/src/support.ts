@@ -7,7 +7,7 @@ import { simulatorRequest } from './simulator-api';
 import type { Ticket, TicketContext, TicketSummary } from './support-model';
 import { SupportTicketDetail } from './support-ticket-detail';
 
-interface ContextOptions { attempts: TicketContext[]; reports: TicketContext[] }
+interface ContextOptions { attempts: TicketContext[]; reports: TicketContext[]; prefill?: TicketContext }
 
 @Component({
   selector: 'exam-support',
@@ -25,6 +25,13 @@ export class Support {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('newTicket');
   private readonly refresh = signal(0);
   private submission: { payload: string; key: string } | null = null;
+  private readonly reportLink = this.route.snapshot.queryParamMap;
+  private readonly contextQuery = Object.fromEntries(
+    ['type', 'id', 'question'].flatMap(key => {
+      const value = this.reportLink.get(key);
+      return value === null ? [] : [[key, value]];
+    })
+  );
 
   readonly tracks = input.required<readonly { id: string; name: string }[]>();
   readonly tenant = computed(() => this.params().get('tenant') ?? '');
@@ -38,6 +45,9 @@ export class Support {
   readonly contextOptions = signal<ContextOptions | null>(null);
   readonly contextLoading = signal(false);
   readonly contextError = signal(false);
+  readonly selectedContext = signal('');
+  readonly linkedQuestion = signal<TicketContext | null>(null);
+  readonly defaultCategory = signal('technical');
   readonly categories = supportCategories;
   readonly priorities = supportPriorities;
   readonly categoryKeys = Object.keys(supportCategories) as (keyof typeof supportCategories)[];
@@ -46,6 +56,7 @@ export class Support {
   readonly statusLabels = supportStatuses;
 
   constructor() {
+    if (Object.keys(this.contextQuery).length) afterNextRender(() => this.openTicketForm());
     effect(onCleanup => {
       const tenant = this.tenant();
       const id = this.ticketId();
@@ -98,12 +109,24 @@ export class Support {
     this.contextError.set(false);
     this.contextOptions.set(null);
     try {
-      this.contextOptions.set(await simulatorRequest<ContextOptions>(this.tenant(), 'support-context'));
+      const options = await simulatorRequest<ContextOptions>(this.tenant(), 'support-context', { query: this.contextQuery });
+      if (options.prefill) {
+        const { type, id, question } = options.prefill;
+        this.selectedContext.set(`${type}:${id}`);
+        this.defaultCategory.set(question ? 'question' : type);
+        this.linkedQuestion.set(question ? options.prefill : null);
+      }
+      this.contextOptions.set(options);
     } catch {
       this.contextError.set(true);
     } finally {
       this.contextLoading.set(false);
     }
+  }
+
+  selectContext(value: string) {
+    this.selectedContext.set(value);
+    this.linkedQuestion.set(null);
   }
 
   closeTicketForm(event?: Event) {
@@ -126,7 +149,7 @@ export class Support {
     const [type, id] = String(fields.get('context') ?? '').split(':');
     const body = {
       subject, description, category: fields.get('category'), priority: fields.get('priority'),
-      context: type && id ? { type, id } : null
+      context: type && id ? { type, id, question: this.linkedQuestion()?.question } : null
     };
     const payload = JSON.stringify(body);
     if (this.submission?.payload !== payload) this.submission = { payload, key: crypto.randomUUID() };

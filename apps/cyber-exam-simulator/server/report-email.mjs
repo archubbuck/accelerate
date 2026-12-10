@@ -1,4 +1,5 @@
 import { RequestError } from './attempts.mjs';
+import { sendResend } from './resend.mjs';
 import { scoped } from './database.mjs';
 import { loadExamReport, renderExamPdf, reportFilename } from './exam-report.mjs';
 
@@ -21,26 +22,13 @@ function mailConfig(tenant) {
 }
 
 export async function sendToProvider(message, send = fetch) {
-  const response = await send('https://api.resend.com/emails', {
-    method: 'POST',
-    signal: AbortSignal.timeout(8000),
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-      'Idempotency-Key': `exam-report/${message.attempt}`
-    },
-    body: JSON.stringify({
-      from: process.env.EXAM_REPORT_FROM,
-      to: [message.recipient],
-      subject: message.subject,
-      text: message.body,
-      attachments: [{ filename: reportFilename(message.attempt), content: message.attachment.toString('base64') }]
-    })
-  });
-  if (!response.ok) throw new Error('Mail provider rejected the request');
-  const data = await response.json();
-  if (!data.id) throw new Error('Mail provider did not return a receipt');
-  return data.id;
+  return sendResend({
+    from: process.env.EXAM_REPORT_FROM,
+    to: [message.recipient],
+    subject: message.subject,
+    text: message.body,
+    attachments: [{ filename: reportFilename(message.attempt), content: message.attachment.toString('base64') }]
+  }, 'exam-report/' + message.attempt, send);
 }
 
 const receipt = row => ({

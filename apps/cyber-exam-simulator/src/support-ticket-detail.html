@@ -13,7 +13,7 @@
   <p class="message">{{ item.description }}</p>
   @if (item.context; as context) {
     <h2>Linked context</h2>
-    <p>{{ context.type === 'exam' ? 'Exam attempt' : 'Readiness report' }} · {{ trackName(context.track) }} · {{ context.date | date:'medium' }}</p>
+    <p>{{ context.type === 'exam' ? 'Exam attempt' : 'Readiness report' }} · {{ trackName(context.track) }} · {{ context.date | date:'medium' }}@if (context.questionNumber) { · Question {{ context.questionNumber }} }</p>
   }
   @if (staff()) {
     <form class="ticket-status" (submit)="changeStatus($event)">

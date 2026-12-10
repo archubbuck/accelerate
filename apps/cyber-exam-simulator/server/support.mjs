@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { supportActivity, supportCategories, supportLimits, supportPriorities, supportStatuses } from '../shared/support-options.mjs';
+import { queueSupportMail } from './support-mail.mjs';
 import { RequestError } from './attempts.mjs';
 
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -56,7 +57,9 @@ function contextFromRow(type, row) {
   return { type, id: row.id, track: row.track, date: row.date };
 }
 
-export async function supportContext(client) {
+export async function supportContext(client, { type, id, question } = {}) {
+  const prefill = type != null || id != null || question != null
+    ? await requestedContext(client, { type, id, question }, true) : null;
   const { rows: attempts } = await client.query(`
     SELECT id, track, started_at AS date FROM simulator_attempt
     WHERE mode = 'exam' ORDER BY started_at DESC, id DESC LIMIT 10
@@ -66,22 +69,44 @@ export async function supportContext(client) {
     ORDER BY created_at DESC, source_attempt DESC LIMIT 10
   `);
   return {
-    attempts: attempts.map(row => contextFromRow('exam', row)),
-    reports: reports.map(row => contextFromRow('readiness', row))
+    attempts: withPrefill(attempts.map(row => contextFromRow('exam', row)), prefill, 'exam'),
+    reports: withPrefill(reports.map(row => contextFromRow('readiness', row)), prefill, 'readiness'),
+    ...(prefill && { prefill })
   };
 }
 
-async function loadContext(client, attempt, report) {
+function withPrefill(options, prefill, type) {
+  return prefill?.type === type && !options.some(option => option.id === prefill.id)
+    ? [prefill, ...options] : options;
+}
+
+function requestedContext(client, context, scored = false) {
+  if (!isId(context.id) || !['exam', 'readiness'].includes(context.type)
+    || (context.question != null && (context.type !== 'exam'
+      || typeof context.question !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(context.question)))) {
+    throw new RequestError(400, 'Select an exam or readiness report.');
+  }
+  return loadContext(client, context.type === 'exam' ? context.id : null,
+    context.type === 'readiness' ? context.id : null, context.question, scored);
+}
+
+async function loadContext(client, attempt, report, question, scored = false) {
   if (!attempt && !report) return null;
   const { rows: [row] } = attempt
     ? await client.query(`
-      SELECT id, track, started_at AS date FROM simulator_attempt WHERE id = $1 AND mode = 'exam'
-    `, [attempt])
+      SELECT id, track, started_at AS date, (
+        SELECT ordinality::int FROM jsonb_array_elements(questions) WITH ORDINALITY AS item(value, ordinality)
+        WHERE value->>'id' = $2 LIMIT 1
+      ) AS question_number
+      FROM simulator_attempt WHERE id = $1 AND mode = 'exam'
+        AND (NOT $3::boolean OR status IN ('submitted', 'expired'))
+    `, [attempt, question ?? null, scored || Boolean(question)])
     : await client.query(`
       SELECT source_attempt AS id, track, created_at AS date FROM simulator_readiness_report WHERE source_attempt = $1
     `, [report]);
-  if (!row) throw new RequestError(404, 'Linked context is unavailable.');
-  return contextFromRow(attempt ? 'exam' : 'readiness', row);
+  if (!row || (question && !row.question_number)) throw new RequestError(404, 'Linked context is unavailable.');
+  return { ...contextFromRow(attempt ? 'exam' : 'readiness', row),
+    ...(question && { question, questionNumber: row.question_number }) };
 }
 
 async function ticketDetail(client, row, { staff = false, linkedContext } = {}) {
@@ -95,7 +120,7 @@ async function ticketDetail(client, row, { staff = false, linkedContext } = {}) 
   }
   return {
     ...ticketSummary(row), description: row.description, createdAt: row.created_at,
-    context: linkedContext === undefined ? await loadContext(client, row.attempt, row.readiness_report) : linkedContext,
+    context: linkedContext === undefined ? await loadContext(client, row.attempt, row.readiness_report, row.question_id) : linkedContext,
     events
   };
 }
@@ -122,25 +147,26 @@ export async function createSupportTicket(client, tenant, learner, body) {
     throw new RequestError(400, 'Select a ticket priority.');
   }
   if (!isId(submissionKey)) throw new RequestError(400, 'The submission key is invalid.');
-  if (context != null && (!isId(context.id) || !['exam', 'readiness'].includes(context.type))) {
-    throw new RequestError(400, 'Select an exam or readiness report.');
-  }
-  const attempt = context?.type === 'exam' ? context.id.toLowerCase() : null;
-  const report = context?.type === 'readiness' ? context.id.toLowerCase() : null;
-  const linkedContext = await loadContext(client, attempt, report);
+  const linkedContext = context == null ? null : await requestedContext(client, context);
+  const attempt = linkedContext?.type === 'exam' ? linkedContext.id : null;
+  const report = linkedContext?.type === 'readiness' ? linkedContext.id : null;
+  const question = linkedContext?.question ?? null;
   const { rows: [inserted] } = await client.query(`
     INSERT INTO simulator_support_ticket
-      (id, tenant, learner, submission_key, subject, category, priority, description, attempt, readiness_report)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      (id, tenant, learner, submission_key, subject, category, priority, description, attempt, readiness_report, question_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
     ON CONFLICT (tenant, learner, submission_key) DO NOTHING RETURNING *
-  `, [randomUUID(), tenant, learner, submissionKey, subject, category, priority, description, attempt, report]);
-  if (inserted) return { ...ticketSummary(inserted), description, createdAt: inserted.created_at, context: linkedContext, events: [] };
+  `, [randomUUID(), tenant, learner, submissionKey, subject, category, priority, description, attempt, report, question]);
+  if (inserted) {
+    await queueSupportMail(client, inserted, 'new-ticket', inserted.id);
+    return { ...ticketSummary(inserted), description, createdAt: inserted.created_at, context: linkedContext, events: [] };
+  }
 
   const { rows: [existing] } = await client.query(
     'SELECT * FROM simulator_support_ticket WHERE submission_key = $1', [submissionKey]
   );
   if (existing.subject !== subject || existing.category !== category || existing.priority !== priority
-    || existing.description !== description || existing.attempt !== attempt || existing.readiness_report !== report) {
+    || existing.description !== description || existing.attempt !== attempt || existing.readiness_report !== report || existing.question_id !== question) {
     throw new RequestError(409, 'This submission key was already used for a different ticket.');
   }
   return ticketDetail(client, existing, { linkedContext });
@@ -176,7 +202,8 @@ export async function updateSupportTicket(client, actor, body) {
     throw new RequestError(409, 'This ticket is resolved.');
   }
   if (status === row.status) throw new RequestError(409, 'The ticket already has that status.');
-  await addEvent(client, row, actor, operation, submissionKey, message, status);
+  const event = await addEvent(client, row, actor, operation, submissionKey, message, status);
+  if (staff && operation === 'reply') await queueSupportMail(client, row, 'staff-reply', event.rows[0].id);
 
   const reopen = !staff && row.status === 'waiting';
   if (reopen) await addEvent(client, row, actor, 'status', null, null, 'open');
@@ -191,7 +218,7 @@ function addEvent(client, row, actor, kind, submissionKey, message, status) {
   return client.query(`
     INSERT INTO simulator_support_event
       (ticket_id, tenant, learner, actor, actor_role, kind, submission_key, message, status)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id
   `, [row.id, row.tenant, row.learner, actor.id, actor.role, kind, submissionKey, message, status]);
 }
 

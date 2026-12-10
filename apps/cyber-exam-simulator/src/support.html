@@ -53,7 +53,7 @@
           <label for="ticket-category">Category</label>
           <select id="ticket-category" name="category" required>
             @for (category of categoryKeys; track category) {
-              <option [value]="category" [selected]="category === 'technical'">{{ categories[category] }}</option>
+              <option [value]="category" [selected]="category === defaultCategory()">{{ categories[category] }}</option>
             }
           </select>
         </div>
@@ -69,28 +69,30 @@
       <label for="ticket-description">Description</label>
       <textarea id="ticket-description" name="description" rows="5" required [maxLength]="limits.description"></textarea>
       <label for="ticket-context">Linked context <span class="muted">(optional)</span></label>
-      <select id="ticket-context" name="context" [disabled]="contextLoading() || contextError()">
-        <option value="">No linked context</option>
+      <select id="ticket-context" name="context" [disabled]="contextLoading() || contextError()"
+        (change)="selectContext($any($event.target).value)">
+        <option value="" [selected]="!selectedContext()">No linked context</option>
         @if (contextOptions(); as options) {
           @if (options.attempts.length) {
             <optgroup label="Exam attempts">
               @for (item of options.attempts; track item.id) {
-                <option [value]="'exam:' + item.id">{{ trackName(item.track) }} · {{ item.date | date:'medium' }}</option>
+                <option [value]="'exam:' + item.id" [selected]="selectedContext() === 'exam:' + item.id">{{ trackName(item.track) }} · {{ item.date | date:'medium' }}</option>
               }
             </optgroup>
           }
           @if (options.reports.length) {
             <optgroup label="Readiness reports">
               @for (item of options.reports; track item.id) {
-                <option [value]="'readiness:' + item.id">{{ trackName(item.track) }} · {{ item.date | date:'medium' }}</option>
+                <option [value]="'readiness:' + item.id" [selected]="selectedContext() === 'readiness:' + item.id">{{ trackName(item.track) }} · {{ item.date | date:'medium' }}</option>
               }
             </optgroup>
           }
         }
       </select>
+      @if (linkedQuestion(); as context) { <p class="context-note">Question {{ context.questionNumber }} is linked.</p> }
       @if (contextLoading()) { <p class="muted context-note" role="status">Loading recent exams and reports…</p> }
       @if (contextError()) {
-        <p class="muted context-note" role="status">Recent exams and reports are unavailable.</p>
+        <p class="muted context-note" role="status">Linked context is unavailable. You can still submit this ticket without it.</p>
         <button class="secondary" type="button" (click)="loadContextOptions()">Retry loading context</button>
       }
     </fieldset>
