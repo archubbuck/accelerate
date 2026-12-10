@@ -6,6 +6,7 @@ import { loadExamReport, renderExamPdf, reportFilename } from '../server/exam-re
 import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
+import { deliverSupportMail } from '../server/support-mail.mjs';
 import {
   createSupportTicket, loadSupportTicket, supportContext, supportHistory, supportQueue, updateSupportTicket
 } from '../server/support.mjs';
@@ -47,9 +48,12 @@ export default async function handler(req, res) {
         return res.json({ signedIn: !signOut });
       }
     }
-    if (action === 'support-queue' || action === 'support-staff-ticket') {
+    if (action === 'support-queue' || action === 'support-staff-ticket' || action === 'support-mail-retry') {
       const staff = readStaffSession(req.headers.cookie, tenant);
       if (!staff) throw new RequestError(403, 'Staff access is required for this tenant.');
+      if (req.method === 'POST' && action === 'support-mail-retry') {
+        return res.json(await deliverSupportMail(tenant, '', { staff }));
+      }
       const result = await scoped(tenant, '', client => {
         if (req.method === 'GET' && action === 'support-queue') return supportQueue(client, req.query);
         if (req.method === 'GET' && action === 'support-staff-ticket') {
@@ -60,6 +64,9 @@ export default async function handler(req, res) {
         }
         throw new RequestError(404, 'Endpoint unavailable.');
       }, { supportStaff: staff });
+      if (req.method === 'POST' && action === 'support-staff-ticket' && req.body?.operation === 'reply') {
+        await deliverSupportMail(tenant, '', { staff, ticketId: result.id, kind: 'staff-reply' });
+      }
       return res.json(result);
     }
     if (!learner) throw new RequestError(401, 'Enter the preview before continuing.');
@@ -88,7 +95,7 @@ export default async function handler(req, res) {
       if (req.method === 'POST' && action === 'support-ticket') {
         return updateSupportTicket(client, { id: learner, role: 'learner' }, req.body ?? {});
       }
-      if (req.method === 'GET' && action === 'support-context') return supportContext(client);
+      if (req.method === 'GET' && action === 'support-context') return supportContext(client, req.query);
       if (req.method === 'POST' && action === 'support-tickets') {
         return createSupportTicket(client, tenant, learner, req.body ?? {});
       }
@@ -105,6 +112,9 @@ export default async function handler(req, res) {
       }
       throw new RequestError(404, 'Endpoint unavailable.');
     });
+    if (req.method === 'POST' && action === 'support-tickets') {
+      await deliverSupportMail(tenant, learner, { ticketId: result.id, kind: 'new-ticket' });
+    }
     return res.json(result);
   } catch (error) {
     if (error instanceof RequestError) return res.status(error.status).json({ error: error.message });

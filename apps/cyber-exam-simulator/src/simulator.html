@@ -316,6 +316,8 @@
                   <summary>{{ trackName(report.track) }} · {{ report.createdAt | date:'mediumDate' }} · {{ report.snapshot.readiness }}</summary>
                   @if (trackIsSample(report.track)) { <p class="muted">Based on short preview exams.</p> }
                   <p>Average score {{ report.snapshot.average }}% across {{ report.snapshot.attemptCount }} submitted exams. Practice target {{ report.snapshot.threshold }}%.</p>
+                  <a class="secondary-link" [routerLink]="['/t', tenant, 'support']"
+                    [queryParams]="{type: 'readiness', id: report.id}">Report an issue</a>
                   <h3>Domain performance</h3>
                   @for (domain of report.snapshot.domains; track domain.domain) {
                     <div class="history-row"><span>{{ domain.domain }}</span><strong>{{ domain.accuracy }}%</strong></div>
@@ -443,6 +445,8 @@
           <div class="controls" aria-label="Exam report">
             <a class="report-download" [href]="endpoint('report-pdf', current.id)">Download PDF report</a>
             <button class="secondary" (click)="emailReport(current.id)" [disabled]="busy() || !!emailReceipt()">Email PDF report</button>
+            <a class="secondary-link" [routerLink]="['/t', tenant, 'support']"
+              [queryParams]="{type: 'exam', id: current.id}">Report an issue</a>
           </div>
           @if (emailReceipt(); as email) {
             <div class="notice" role="status">
@@ -487,6 +491,10 @@
                 @if (item.reference && item.reference !== item.studyResource?.url) {
                   <a [href]="item.reference" target="_blank" rel="noopener noreferrer">Read the reference</a>
                 }
+                <div class="controls">
+                  <a class="secondary-link" [routerLink]="['/t', tenant, 'support']"
+                    [queryParams]="{type: 'exam', id: current.id, question: item.id}">Report an issue</a>
+                </div>
               </details>
             }
           </section>
