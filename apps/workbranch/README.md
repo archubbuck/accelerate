@@ -17,7 +17,7 @@ Open [localhost:4300](http://localhost:4300).
 - Toggle **+** in the upper-right corner to enable quick add. Select a spot on the canvas to create a node with defaults immediately. Use **Place in center** or press Enter while the canvas is focused to create a card with the keyboard. Quick add stays active for repeated placement.
 - Edit a card’s title, type, or status directly. Type and status save on selection. The title saves when you press Enter or leave the field. Open the work item ID for the full editor, or use **+** below a node to add a child.
 - Open **Work Items** to see the same board in a table, including priorities and parent items. Choose **+** to create an item or select a title to edit it.
-- To change a link, open the node editor, choose a **Parent node**, and save. Choose **No parent** to detach the item.
+- Connect an existing parent and child by dragging from the parent’s bottom dot to the child’s top dot. You can also tap or keyboard-activate the two dots in that order. A new link replaces the child’s previous parent. To detach an item, open its editor, choose **No parent**, and save.
 - Drag the canvas to pan or drag a node to reposition it. Scroll or use the zoom controls, then use **Fit all nodes** to see the whole tree.
 - Removing a parent promotes its direct children to the deleted node's parent. Root children become root nodes.
 

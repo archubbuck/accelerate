@@ -152,6 +152,21 @@ svg.lucide { display: inline-flex; flex: none; }
 .connections { position: absolute; width: 1px; height: 1px; overflow: visible; }
 .connector { fill: none; stroke: var(--item-connector, #766ca8); stroke-width: 1.55; opacity: .9; }
 .connector[data-type="Milestone"] { stroke: #6aa99c; }
+.connector.connector-preview { stroke: var(--acc-focus); stroke-width: 2; stroke-dasharray: 5 4; }
+.canvas-link-status:not(.canvas-help) {
+  position: absolute;
+  z-index: 4;
+  inset: 15px auto auto var(--canvas-control-inset);
+  max-width: calc(100% - 90px);
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--acc-control-border);
+  border-radius: 6px;
+  background: #182333;
+  color: var(--acc-text);
+  font-size: 12px;
+  pointer-events: none;
+}
 
 .node { position: absolute; width: 218px; height: 102px; color: var(--item-color); }
 [data-type="Milestone"] { --item-color: var(--mint); --item-bg: #233d3e; --item-border: #51857d; }
@@ -224,13 +239,41 @@ svg.lucide { display: inline-flex; flex: none; }
 .node-status > span:first-child { width: 7px; height: 7px; border-radius: 50%; background: #899bb1; }
 .node-status[data-status="In progress"] > span:first-child { background: #e6b96d; }
 .node-status[data-status="Done"] > span:first-child { background: #8ce0b9; }
-.port { position: absolute; z-index: 1; left: calc(50% - 4px); width: 8px; height: 8px; border: 1px solid var(--item-color); border-radius: 50%; background: var(--item-bg); }
-.input-port { top: -4px; }
-.output-port { bottom: -4px; }
+.port {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  width: 34px;
+  height: 26px;
+  padding: 0;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: crosshair;
+}
+.port::after {
+  position: absolute;
+  box-sizing: border-box;
+  inset: calc(50% - 4px) auto auto calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--item-color);
+  border-radius: 50%;
+  background: var(--item-bg);
+  content: '';
+}
+.port:hover::after, .port:focus-visible::after, .port[aria-pressed="true"]::after, .linking .input-port::after {
+  background: var(--item-color);
+  box-shadow: 0 0 0 3px var(--item-bg);
+}
+.input-port { top: -14px; }
+.input-port:not(.connected)::after { border-style: dashed; }
+.output-port { bottom: -14px; }
 .branch-button {
   position: absolute;
   z-index: 2;
-  bottom: -29px;
+  bottom: -38px;
   left: calc(50% - 12px);
   display: grid;
   width: 24px;

@@ -11,6 +11,7 @@
   } @else {
     <section #viewport class="canvas" tabindex="0" aria-label="Work item canvas"
       aria-describedby="canvas-help" [class.placing]="placing()" [class.dragging]="dragging()"
+      [class.linking]="linkFrom()"
       [style.background-position]="view().x + 'px ' + view().y + 'px, center'"
       [style.background-size]="(22 * view().scale) + 'px ' + (22 * view().scale) + 'px, 100% 100%'"
       (pointerdown)="beginGesture($event)" (pointermove)="moveGesture($event)"
@@ -23,13 +24,18 @@
         } @else {
           Drag the canvas or use the arrow keys to pan. Pinch or use the mouse wheel to zoom.
           Edit the title, type, or status on a card. Open the work item ID for more fields.
+          To link cards, connect the parent’s bottom dot to the child’s top dot.
         }
       </p>
+      <p class="canvas-link-status" [class.canvas-help]="!linkFrom()" role="status">{{ linkMessage() }}</p>
 
       <div class="world" [style.transform]="'translate(' + view().x + 'px,' + view().y + 'px) scale(' + view().scale + ')'">
         <svg class="connections" aria-hidden="true">
           @for (edge of edges(); track edge.id) {
             <path class="connector" [attr.data-type]="edge.color" [attr.d]="edge.path" />
+          }
+          @if (linkPreview(); as path) {
+            <path class="connector connector-preview" [attr.d]="path" />
           }
         </svg>
 
@@ -39,7 +45,10 @@
             <div class="node-card" role="group" [attr.data-node-id]="node.id"
               [attr.data-annotation-id]="'work-item-' + node.id" [attr.data-annotation-label]="displayId(node) + ' ' + node.title"
               [attr.aria-label]="displayId(node) + ' ' + node.title">
-              @if (node.parentId) { <span class="port input-port" aria-hidden="true"></span> }
+              <button type="button" class="port input-port" data-canvas-control
+                [attr.data-link-input]="node.id" [class.connected]="node.parentId"
+                [attr.aria-label]="'Connect ' + displayId(node) + ' as child'" title="Connect as child"
+                (focus)="revealFocusedNode($event, node)" (click)="connectTo(node.id)"></button>
               <span class="node-meta">
                 <span class="node-type node-choice" data-canvas-control>
                   <svg [lucideIcon]="typeIcons[type?.icon ?? 'Task']" [size]="14" aria-hidden="true" />
@@ -73,7 +82,13 @@
                   }
                 </select>
               </span>
-              <span class="port output-port" aria-hidden="true"></span>
+              <button #outputPort type="button" class="port output-port" data-canvas-control
+                [attr.aria-label]="'Connect ' + displayId(node) + ' as parent'" title="Connect as parent"
+                [attr.aria-pressed]="linkFrom() === node.id"
+                (focus)="revealFocusedNode($event, node)" (click)="activateOutput($event, node)"
+                (pointerdown)="beginLink($event, node, outputPort)" (pointermove)="moveLink($event)"
+                (pointerup)="endLink($event)" (pointercancel)="cancelLinkGesture($event)"
+                (lostpointercapture)="cancelLinkGesture($event)"></button>
             </div>
             <button type="button" class="branch-button" data-canvas-control
               [attr.aria-label]="'Add child to ' + node.title" (focus)="revealFocusedNode($event, node)" (click)="addChild(node)">

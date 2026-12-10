@@ -37,6 +37,7 @@ export class AppComponent {
   private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');
   readonly showTable = inject(ActivatedRoute).snapshot.data['showTable'] === true;
   private gesture?: Gesture;
+  private linkGesture?: { pointerId: number; parentId: string; start: Point };
   private readonly touches = new Map<number, Point>();
   private focusBeforeEditor?: HTMLElement;
   readonly view = signal<View>({ x: 0, y: 0, scale: 1 });
@@ -44,6 +45,9 @@ export class AppComponent {
   readonly dragging = signal(false);
   readonly preview = signal<(Point & { id: string }) | null>(null);
   readonly placing = signal(false);
+  readonly linkFrom = signal<string | null>(null);
+  readonly linkMessage = signal('');
+  private readonly linkPoint = signal<Point | null>(null);
   readonly editor = signal<EditorSession | null>(null);
   readonly items = computed(() => this.store.board().items);
   readonly types = computed(() => this.store.board().types);
@@ -62,6 +66,11 @@ export class AppComponent {
       const parent = byId.get(item.parentId);
       return parent ? [{ id: item.id, color: this.typesById().get(parent.type)?.color ?? 'Task', path: connector(parent, item) }] : [];
     });
+  });
+  readonly linkPreview = computed(() => {
+    const point = this.linkPoint();
+    const parent = this.nodes().find(item => item.id === this.linkFrom());
+    return point && parent ? connector(parent, { x: point.x - CARD_WIDTH / 2, y: point.y }) : '';
   });
   readonly bounds = computed(() => {
     const items = this.nodes();
@@ -174,6 +183,7 @@ export class AppComponent {
   private openEditor(session: EditorSession): void {
     this.focusBeforeEditor = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     this.placing.set(false);
+    this.cancelLink();
     this.editor.set(session);
   }
 
@@ -279,8 +289,77 @@ export class AppComponent {
     this.closeEditor();
   }
 
+  activateOutput(event: MouseEvent, parent: WorkItem): void {
+    // Pointer input is handled on release. Native keyboard and assistive clicks have no click count.
+    if (event.detail === 0) this.toggleLink(parent.id);
+  }
+
+  beginLink(event: PointerEvent, parent: WorkItem, port: HTMLButtonElement): void {
+    if (event.button !== 0 || !event.isPrimary || this.linkGesture || this.gesture || this.touches.size) return;
+    this.linkGesture = { pointerId: event.pointerId, parentId: parent.id, start: this.viewportPoint(event) };
+    port.setPointerCapture(event.pointerId);
+  }
+
+  moveLink(event: PointerEvent): void {
+    const gesture = this.linkGesture;
+    if (gesture?.pointerId !== event.pointerId) return;
+    const point = this.viewportPoint(event);
+    if (!this.linkPoint() && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 5) return;
+    if (this.linkFrom() !== gesture.parentId) this.selectLink(gesture.parentId);
+    const { x, y, scale } = this.view();
+    this.linkPoint.set({ x: (point.x - x) / scale, y: (point.y - y) / scale });
+  }
+
+  endLink(event: PointerEvent): void {
+    const gesture = this.linkGesture;
+    if (gesture?.pointerId !== event.pointerId) return;
+    const dragged = this.linkPoint() !== null;
+    this.linkGesture = undefined;
+    this.linkPoint.set(null);
+    if (!dragged) {
+      this.toggleLink(gesture.parentId);
+      return;
+    }
+    const childId = document.elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-link-input]')?.dataset['linkInput'];
+    if (childId) this.connectTo(childId);
+    else this.cancelLink();
+  }
+
+  cancelLinkGesture(event: PointerEvent): void {
+    if (this.linkGesture?.pointerId === event.pointerId) this.cancelLink();
+  }
+
+  connectTo(childId: string): void {
+    const parentId = this.linkFrom();
+    if (!parentId) return;
+    if (!this.store.setParent(childId, parentId)) {
+      this.linkMessage.set('Choose another child. A link cannot create a cycle.');
+      return;
+    }
+    this.cancelLink();
+    this.linkMessage.set('Parent and child linked.');
+  }
+
+  private selectLink(parentId: string): void {
+    this.linkFrom.set(parentId);
+    this.linkMessage.set('Select the top dot of the child card.');
+  }
+
+  private toggleLink(parentId: string): void {
+    if (this.linkFrom() === parentId) this.cancelLink();
+    else this.selectLink(parentId);
+  }
+
+  private cancelLink(): void {
+    this.linkGesture = undefined;
+    this.linkPoint.set(null);
+    this.linkFrom.set(null);
+    this.linkMessage.set('');
+  }
+
   beginGesture(event: PointerEvent): void {
-    if (event.button !== 0 || !(event.target instanceof Element)) return;
+    if (event.button !== 0 || this.linkGesture || !(event.target instanceof Element)) return;
     if (event.target.closest('[data-canvas-control]')) return;
     const point = this.viewportPoint(event);
     const viewport = this.viewport()!.nativeElement;
@@ -352,7 +431,10 @@ export class AppComponent {
     if (gesture?.pointerId === event.pointerId) {
       const preview = this.preview();
       if (preview) this.store.move(preview.id, { x: preview.x, y: preview.y });
-      if (!gesture.moved && !gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
+      if (!gesture.moved) {
+        if (this.linkFrom()) this.cancelLink();
+        else if (!gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
+      }
     }
     this.clearGesture(event);
   }
@@ -371,6 +453,11 @@ export class AppComponent {
   }
 
   canvasKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.linkFrom()) {
+      event.preventDefault();
+      this.cancelLink();
+      return;
+    }
     if (event.key === 'Escape' && this.placing()) {
       event.preventDefault();
       this.togglePlacement();
