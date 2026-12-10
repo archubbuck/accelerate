@@ -1,13 +1,21 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
+import { LucideGitBranch as GitBranch, LucideDynamicIcon, LucideGripHorizontal as GripHorizontal, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus } from '@lucide/angular';
 import { ActivatedRoute } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
 import { BoardStore } from './board-store';
-import { CARD_HEIGHT, CARD_WIDTH, connector, displayId, parentOptions, positionBelow } from './board';
+import { CARD_HEIGHT, CARD_WIDTH, STATUSES, connector, displayId, parentOptions, positionBelow } from './board';
 import type { ItemFields, Point, WorkItem } from './board';
 import { TYPE_ICONS } from './icons';
 import { ItemEditorComponent } from './item-editor.component';
 import type { EditorSession } from './item-editor.component';
+import { applyDefaults } from './work-item-types';
+
+type CanvasFields = Pick<ItemFields, 'title' | 'type' | 'status'>;
+
+const ARROW_DIRECTIONS: Record<string, Point> = {
+  ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
+};
 
 interface View extends Point { scale: number }
 
@@ -30,9 +38,11 @@ export class AppComponent {
   private readonly store = inject(BoardStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
+  private readonly quickAddTool = viewChild<ElementRef<HTMLButtonElement>>('quickAddTool');
   private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');
   readonly showTable = inject(ActivatedRoute).snapshot.data['showTable'] === true;
   private gesture?: Gesture;
+  private linkGesture?: { pointerId: number; parentId: string; start: Point };
   private readonly touches = new Map<number, Point>();
   private focusBeforeEditor?: HTMLElement;
   readonly view = signal<View>({ x: 0, y: 0, scale: 1 });
@@ -40,9 +50,14 @@ export class AppComponent {
   readonly dragging = signal(false);
   readonly preview = signal<(Point & { id: string }) | null>(null);
   readonly placing = signal(false);
+  readonly linkFrom = signal<string | null>(null);
+  readonly selectedLink = signal<string | null>(null);
+  readonly linkMessage = signal('');
+  private readonly linkPoint = signal<Point | null>(null);
   readonly editor = signal<EditorSession | null>(null);
   readonly items = computed(() => this.store.board().items);
   readonly types = computed(() => this.store.board().types);
+  readonly activeTypes = computed(() => this.types().filter(type => !type.archived));
   readonly typesById = computed(() => new Map(this.types().map(type => [type.id, type])));
   readonly nodes = computed(() => {
     const preview = this.preview();
@@ -58,6 +73,11 @@ export class AppComponent {
       return parent ? [{ id: item.id, color: this.typesById().get(parent.type)?.color ?? 'Task', path: connector(parent, item) }] : [];
     });
   });
+  readonly linkPreview = computed(() => {
+    const point = this.linkPoint();
+    const parent = this.nodes().find(item => item.id === this.linkFrom());
+    return point && parent ? connector(parent, { x: point.x - CARD_WIDTH / 2, y: point.y }) : '';
+  });
   readonly bounds = computed(() => {
     const items = this.nodes();
     if (!items.length) return { x: 0, y: 0, width: CARD_WIDTH, height: CARD_HEIGHT };
@@ -69,8 +89,9 @@ export class AppComponent {
       height: Math.max(...items.map(item => item.y)) + CARD_HEIGHT - y,
     };
   });
-  readonly icons = { Crosshair, GitBranch, Maximize, Minus, Plus, X };
+  readonly icons = { GitBranch, GripHorizontal, Maximize, Minus, Plus };
   readonly typeIcons = TYPE_ICONS;
+  readonly statuses = STATUSES;
   readonly displayId = displayId;
 
   ngAfterViewInit(): void {
@@ -144,7 +165,11 @@ export class AppComponent {
 
   private placeAt(point: Point): void {
     const { x, y, scale } = this.view();
-    this.newItem({ x: (point.x - x) / scale - CARD_WIDTH / 2, y: (point.y - y) / scale - CARD_HEIGHT / 2 });
+    const { fields, position } = this.newItemSession({
+      x: (point.x - x) / scale - CARD_WIDTH / 2,
+      y: (point.y - y) / scale - CARD_HEIGHT / 2,
+    });
+    this.store.save(null, { ...fields, title: 'New work item' }, position);
   }
 
   placeInCenter(): void {
@@ -152,28 +177,36 @@ export class AppComponent {
   }
 
   togglePlacement(): void {
-    this.placing.update(placing => !placing);
-    if (this.placing()) this.viewport()!.nativeElement.focus({ preventScroll: true });
+    if (this.placing()) {
+      this.placing.set(false);
+      this.quickAddTool()?.nativeElement.focus({ preventScroll: true });
+    } else {
+      this.placing.set(true);
+      this.viewport()?.nativeElement.focus({ preventScroll: true });
+    }
   }
 
   private openEditor(session: EditorSession): void {
     this.focusBeforeEditor = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     this.placing.set(false);
+    this.cancelLink();
     this.editor.set(session);
   }
 
-  private newItem(position: Point, parentId = ''): void {
-    const type = this.types().find(type => type.id === 'Task' && !type.archived)
-      ?? this.types().find(type => !type.archived)!;
-    this.openEditor({
+  private newItemSession(position: Point, parentId = ''): EditorSession {
+    const type = this.activeTypes().find(type => type.id === 'Task') ?? this.activeTypes()[0];
+    return {
       item: null,
-      fields: { title: '', description: '', status: 'To do', priority: 'Medium', type: type.id, parentId, customValues: {} },
+      fields: {
+        title: '', description: '', status: 'To do', priority: 'Medium', type: type.id, parentId,
+        customValues: applyDefaults(type, {}),
+      },
       position,
-    });
+    };
   }
 
   addFromTable(trigger: HTMLButtonElement): void {
-    this.newItem(this.tableItemPosition(''));
+    this.openEditor(this.newItemSession(this.tableItemPosition('')));
     this.focusBeforeEditor = trigger;
   }
 
@@ -187,15 +220,35 @@ export class AppComponent {
   }
 
   addChild(parent: WorkItem): void {
-    this.newItem(positionBelow(parent, this.items()), parent.id);
+    this.openEditor(this.newItemSession(positionBelow(parent, this.items()), parent.id));
   }
 
   edit(item: WorkItem): void {
-    if (this.placing()) {
-      this.addChild(item);
-      return;
-    }
     this.openEditor({ item, fields: item, position: item });
+  }
+
+  saveTitle(node: WorkItem, input: HTMLInputElement): void {
+    const title = input.value.trim() || node.title;
+    input.value = title;
+    this.saveCanvasField(node.id, 'title', title);
+  }
+
+  cancelTitle(event: Event, input: HTMLInputElement, title: string): void {
+    event.stopPropagation();
+    input.value = title;
+    input.blur();
+  }
+
+  saveCanvasField<K extends keyof CanvasFields>(id: string, key: K, value: CanvasFields[K]): void {
+    const item = this.items().find(candidate => candidate.id === id);
+    if (!item || item[key] === value) return;
+    const fields = { ...item, [key]: value };
+    if (key === 'type') {
+      const type = this.activeTypes().find(type => type.id === value);
+      if (!type) return;
+      fields.customValues = applyDefaults(type, item.customValues);
+    }
+    this.store.save(item, fields, item);
   }
 
   closeEditor(restoreFocus = true): void {
@@ -242,8 +295,111 @@ export class AppComponent {
     this.closeEditor();
   }
 
+  moveNodeByKey(event: KeyboardEvent, id: string): void {
+    const direction = ARROW_DIRECTIONS[event.key];
+    const item = this.items().find(candidate => candidate.id === id);
+    if (!direction || !item || this.gesture || this.linkGesture) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 48 : 12;
+    const position = { x: item.x + direction.x * step, y: item.y + direction.y * step };
+    this.store.move(id, position);
+    this.reveal(position);
+  }
+
+  activateOutput(event: MouseEvent, parent: WorkItem): void {
+    // Pointer input is handled on release. Native keyboard and assistive clicks have no click count.
+    if (event.detail === 0) this.toggleLink(parent.id);
+  }
+
+  beginLink(event: PointerEvent, parent: WorkItem, port: HTMLButtonElement): void {
+    if (event.button !== 0 || !event.isPrimary || this.linkGesture || this.gesture || this.touches.size) return;
+    this.linkGesture = { pointerId: event.pointerId, parentId: parent.id, start: this.viewportPoint(event) };
+    port.setPointerCapture(event.pointerId);
+  }
+
+  moveLink(event: PointerEvent): void {
+    const gesture = this.linkGesture;
+    if (gesture?.pointerId !== event.pointerId) return;
+    const point = this.viewportPoint(event);
+    if (!this.linkPoint() && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 5) return;
+    if (this.linkFrom() !== gesture.parentId) this.selectLink(gesture.parentId);
+    const { x, y, scale } = this.view();
+    this.linkPoint.set({ x: (point.x - x) / scale, y: (point.y - y) / scale });
+  }
+
+  endLink(event: PointerEvent): void {
+    const gesture = this.linkGesture;
+    if (gesture?.pointerId !== event.pointerId) return;
+    const dragged = this.linkPoint() !== null;
+    this.linkGesture = undefined;
+    this.linkPoint.set(null);
+    if (!dragged) {
+      this.toggleLink(gesture.parentId);
+      return;
+    }
+    const childId = document.elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-link-input]')?.dataset['linkInput'];
+    if (childId) this.connectTo(childId);
+    else this.cancelLink();
+  }
+
+  cancelLinkGesture(event: PointerEvent): void {
+    if (this.linkGesture?.pointerId === event.pointerId) this.cancelLink();
+  }
+
+  connectTo(childId: string): void {
+    const parentId = this.linkFrom();
+    if (!parentId) return;
+    if (!this.store.setParent(childId, parentId)) {
+      this.linkMessage.set('Choose another child. A link cannot create a cycle.');
+      return;
+    }
+    this.cancelLink();
+    this.linkMessage.set('Parent and child linked.');
+  }
+
+  activateInput(child: WorkItem): void {
+    if (this.linkFrom()) {
+      this.connectTo(child.id);
+      return;
+    }
+    if (!child.parentId || this.selectedLink() === child.id) {
+      this.cancelLink();
+      return;
+    }
+    this.selectedLink.set(child.id);
+    this.linkMessage.set('Parent link selected.');
+  }
+
+  removeSelectedLink(): void {
+    const childId = this.selectedLink();
+    if (!childId || !this.store.setParent(childId, '')) return;
+    this.cancelLink();
+    this.linkMessage.set('Parent link removed.');
+    this.viewport()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  private selectLink(parentId: string): void {
+    this.selectedLink.set(null);
+    this.linkFrom.set(parentId);
+    this.linkMessage.set('Select the top dot of the child card.');
+  }
+
+  private toggleLink(parentId: string): void {
+    if (this.linkFrom() === parentId) this.cancelLink();
+    else this.selectLink(parentId);
+  }
+
+  private cancelLink(): void {
+    this.linkGesture = undefined;
+    this.linkPoint.set(null);
+    this.linkFrom.set(null);
+    this.selectedLink.set(null);
+    this.linkMessage.set('');
+  }
+
   beginGesture(event: PointerEvent): void {
-    if (event.button !== 0 || !(event.target instanceof Element)) return;
+    if (event.button !== 0 || this.linkGesture || !(event.target instanceof Element)) return;
     if (event.target.closest('[data-canvas-control]')) return;
     const point = this.viewportPoint(event);
     const viewport = this.viewport()!.nativeElement;
@@ -279,7 +435,6 @@ export class AppComponent {
     const dx = point.x - gesture.start.x;
     const dy = point.y - gesture.start.y;
     if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
-    if (gesture.item && this.placing()) return;
     if (!gesture.moved) {
       this.viewport()!.nativeElement.setPointerCapture(event.pointerId);
       gesture.moved = true;
@@ -316,7 +471,10 @@ export class AppComponent {
     if (gesture?.pointerId === event.pointerId) {
       const preview = this.preview();
       if (preview) this.store.move(preview.id, { x: preview.x, y: preview.y });
-      if (!gesture.moved && !gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
+      if (!gesture.moved) {
+        if (this.linkFrom() || this.selectedLink()) this.cancelLink();
+        else if (!gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
+      }
     }
     this.clearGesture(event);
   }
@@ -335,8 +493,14 @@ export class AppComponent {
   }
 
   canvasKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && (this.linkFrom() || this.selectedLink())) {
+      event.preventDefault();
+      this.cancelLink();
+      return;
+    }
     if (event.key === 'Escape' && this.placing()) {
-      this.placing.set(false);
+      event.preventDefault();
+      this.togglePlacement();
       return;
     }
     if (event.target !== this.viewport()!.nativeElement) return;
@@ -344,13 +508,9 @@ export class AppComponent {
       this.placeInCenter();
       return;
     }
-    const pan: Record<string, Point> = {
-      ArrowUp: { x: 0, y: 48 }, ArrowDown: { x: 0, y: -48 },
-      ArrowLeft: { x: 48, y: 0 }, ArrowRight: { x: -48, y: 0 },
-    };
-    const move = pan[event.key];
-    if (!move) return;
+    const direction = ARROW_DIRECTIONS[event.key];
+    if (!direction) return;
     event.preventDefault();
-    this.view.update(view => ({ ...view, x: view.x + move.x, y: view.y + move.y }));
+    this.view.update(view => ({ ...view, x: view.x - direction.x * 48, y: view.y - direction.y * 48 }));
   }
 }
