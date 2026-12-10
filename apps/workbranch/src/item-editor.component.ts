@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { toFormSignal } from '@accelerate/angular/forms';
 import { createForm, type FormErrors } from '@accelerate/ui/forms';
 import { LucideDynamicIcon, LucideTrash as Trash, LucideX as X } from '@lucide/angular';
@@ -17,7 +16,7 @@ export interface EditorSession {
 
 @Component({
   selector: 'app-item-editor',
-  imports: [LucideDynamicIcon, CustomFieldControlComponent, NgTemplateOutlet],
+  imports: [LucideDynamicIcon, CustomFieldControlComponent],
   templateUrl: './item-editor.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -26,14 +25,12 @@ export class ItemEditorComponent {
   readonly types = input.required<WorkItemType[]>();
   readonly parents = input.required<WorkItem[]>();
   readonly childCount = input.required<number>();
-  readonly inline = input(false);
   readonly saved = output<ItemFields>();
   readonly dismissed = output<void>();
   readonly deleted = output<void>();
   readonly confirmDelete = signal(false);
   readonly submitted = signal(false);
-  private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   readonly destroyRef = inject(DestroyRef);
   readonly icons = { Trash, X };
   readonly availableTypes = computed(() => this.types().filter(type => !type.archived || this.session().item?.type === type.id));
@@ -68,8 +65,7 @@ export class ItemEditorComponent {
   }
 
   ngAfterViewInit(): void {
-    if (this.inline()) this.host.nativeElement.querySelector<HTMLInputElement>('#item-title')?.focus({ preventScroll: true });
-    else this.dialog()?.nativeElement.showModal();
+    this.dialog().nativeElement.showModal();
   }
 
   set<K extends Exclude<keyof ItemFields, 'customValues'>>(key: K, value: ItemFields[K]): void {
@@ -101,7 +97,7 @@ export class ItemEditorComponent {
       this.saved.emit({ ...values, customValues });
     } else {
       const id = this.form().errors.title ? 'item-title' : 'item-field-' + Object.keys(this.fieldErrors())[0];
-      this.host.nativeElement.querySelector<HTMLElement>('#' + id)?.focus();
+      this.dialog().nativeElement.querySelector<HTMLElement>('#' + id)?.focus();
     }
   }
 }

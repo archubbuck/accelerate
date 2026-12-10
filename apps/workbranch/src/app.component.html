@@ -22,7 +22,7 @@
           Quick add is on. Select a spot on the canvas or press Enter to place a node in the center.
         } @else {
           Drag the canvas or use the arrow keys to pan. Pinch or use the mouse wheel to zoom.
-          Select a node to edit it and change its parent.
+          Edit the title, type, or status on a card. Open the work item ID for more fields.
         }
       </p>
 
@@ -36,28 +36,49 @@
         @for (node of nodes(); track node.id) {
           @let type = typesById().get(node.type);
           <div class="node" [attr.data-type]="type?.color ?? 'Task'" [style.left.px]="node.x" [style.top.px]="node.y">
-            <button type="button" class="node-card" [attr.data-node-id]="node.id" [attr.tabindex]="placing() ? -1 : null"
+            <div class="node-card" role="group" [attr.data-node-id]="node.id"
               [attr.data-annotation-id]="'work-item-' + node.id" [attr.data-annotation-label]="displayId(node) + ' ' + node.title"
-              [attr.aria-label]="node.title + ', ' + (type?.name ?? node.type) + ', ' + node.status"
-              (focus)="revealFocusedNode($event, node)" (click)="edit(node)">
+              [attr.aria-label]="displayId(node) + ' ' + node.title">
               @if (node.parentId) { <span class="port input-port" aria-hidden="true"></span> }
               <span class="node-meta">
-                <span class="node-type" [title]="type?.name ?? node.type">
-                  <svg [lucideIcon]="typeIcons[type?.icon ?? 'Task']" [size]="14" />
-                  <span>{{ type?.name ?? node.type }}</span>
+                <span class="node-type node-choice" data-canvas-control>
+                  <svg [lucideIcon]="typeIcons[type?.icon ?? 'Task']" [size]="14" aria-hidden="true" />
+                  <span aria-hidden="true">{{ type?.name ?? node.type }}</span>
+                  <select [attr.aria-label]="'Type for ' + displayId(node)" [value]="node.type"
+                    (focus)="revealFocusedNode($event, node)"
+                    (change)="saveCanvasField(node.id, 'type', $any($event.target).value)">
+                    @if (type?.archived || !type) {
+                      <option [value]="node.type" [selected]="true">{{ type?.name ?? node.type }}</option>
+                    }
+                    @for (choice of activeTypes(); track choice.id) {
+                      <option [value]="choice.id" [selected]="choice.id === node.type">{{ choice.name }}</option>
+                    }
+                  </select>
                 </span>
-                <span class="node-id">{{ displayId(node) }}</span>
+                <button class="node-id" type="button" data-canvas-control
+                  [attr.aria-label]="'Edit details for ' + displayId(node)" title="Edit work item details"
+                  (focus)="revealFocusedNode($event, node)" (click)="edit(node)">{{ displayId(node) }}</button>
               </span>
-              <span class="node-title" [title]="node.title">{{ node.title }}</span>
-              <span class="node-status" [attr.data-status]="node.status"><span></span>{{ node.status }}</span>
+              <input #titleInput class="node-title" type="text" maxlength="100" data-canvas-control
+                [value]="node.title" [title]="node.title" [attr.aria-label]="'Title for ' + displayId(node)"
+                (focus)="revealFocusedNode($event, node)" (change)="saveTitle(node, titleInput)"
+                (keydown.enter)="titleInput.blur()" (keydown.escape)="cancelTitle($event, titleInput, node.title)">
+              <span class="node-status node-choice" [attr.data-status]="node.status" data-canvas-control>
+                <span aria-hidden="true"></span><span aria-hidden="true">{{ node.status }}</span>
+                <select [attr.aria-label]="'Status for ' + displayId(node)" [value]="node.status"
+                  (focus)="revealFocusedNode($event, node)"
+                  (change)="saveCanvasField(node.id, 'status', $any($event.target).value)">
+                  @for (status of statuses; track status) {
+                    <option [value]="status" [selected]="status === node.status">{{ status }}</option>
+                  }
+                </select>
+              </span>
               <span class="port output-port" aria-hidden="true"></span>
+            </div>
+            <button type="button" class="branch-button" data-canvas-control
+              [attr.aria-label]="'Add child to ' + node.title" (focus)="revealFocusedNode($event, node)" (click)="addChild(node)">
+              <svg [lucideIcon]="icons.Plus" [size]="14" />
             </button>
-            @if (!placing()) {
-              <button type="button" class="branch-button" data-canvas-control
-                [attr.aria-label]="'Add child to ' + node.title" (focus)="revealFocusedNode($event, node)" (click)="addChild(node)">
-                <svg [lucideIcon]="icons.Plus" [size]="14" />
-              </button>
-            }
           </div>
         }
       </div>
@@ -71,19 +92,12 @@
       }
 
       <div class="canvas-tools" data-canvas-control>
-        @if (placing() && !draft()) {
+        @if (placing()) {
           <button class="acc-button" data-variant="secondary" type="button" (click)="placeInCenter()">Place in center</button>
         }
         <button #quickAddTool class="acc-button add-icon-button" type="button" aria-label="Quick add nodes"
           title="Quick add nodes" [attr.aria-pressed]="placing()" (click)="togglePlacement()">+</button>
       </div>
-
-      @if (draft(); as session) {
-        <app-item-editor class="canvas-draft" data-canvas-control [inline]="true"
-          [style.--draft-x]="draftAnchor()!.x + 'px'" [style.--draft-y]="draftAnchor()!.y + 'px'"
-          [session]="session" [types]="types()" [parents]="parents()" [childCount]="0"
-          (dismissed)="closeDraft()" (saved)="saveDraft($event)" />
-      }
 
       <div class="canvas-controls" role="group" aria-label="Canvas view controls" data-canvas-control>
         <button class="icon-button" type="button" aria-label="Zoom out" title="Zoom out" (click)="zoom(1 / 1.2)">

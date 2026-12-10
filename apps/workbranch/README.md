@@ -14,8 +14,8 @@ npm start
 
 Open [localhost:4300](http://localhost:4300).
 
-- Toggle **+** in the upper-right corner to enable quick add. Select a spot on the canvas, fill out the inline work item card, and choose **Create work item**. Use **Place in center** or press Enter while the canvas is focused to place a card with the keyboard. Quick add stays active after saving, so you can place another node.
-- Use the **+** below an existing node to add a child. Select any node to open the slide-out editor. The editor manages type, title, description, status, priority, parent, and deletion.
+- Toggle **+** in the upper-right corner to enable quick add. Select a spot on the canvas to create a node with defaults immediately. Use **Place in center** or press Enter while the canvas is focused to create a card with the keyboard. Quick add stays active for repeated placement.
+- Edit a card’s title, type, or status directly. Type and status save on selection. The title saves when you press Enter or leave the field. Open the work item ID for the full editor, or use **+** below a node to add a child.
 - Open **Work Items** to see the same board in a table, including priorities and parent items. Choose **+** to create an item or select a title to edit it.
 - To change a link, open the node editor, choose a **Parent node**, and save. Choose **No parent** to detach the item.
 - Drag the canvas to pan or drag a node to reposition it. Scroll or use the zoom controls, then use **Fit all nodes** to see the whole tree.
