@@ -32,49 +32,47 @@
         <button (click)="enter()" [disabled]="busy()">Enter preview</button>
       } @else {
         @if (view() === 'home') {
-          @if (selectedTrack(); as track) {
-            <button class="secondary" (click)="chooseTrack(null)" [disabled]="busy()">Back to certifications</button>
-            <div class="intro track-intro">
-              <h1>{{ track.name }}</h1>
-              <p class="lede">{{ track.summary }}</p>
+          @if (setup(); as session) {
+            @let track = session.track;
+            <button type="button" class="secondary" (click)="backToCatalog()" [disabled]="busy()">Back to certifications</button>
+            <section class="panel session-setup" aria-labelledby="setup-heading">
+              <p class="organization">{{ session.mode === 'exam' ? 'Timed exam' : 'Study mode' }}</p>
+              <h1 id="setup-heading" #setupHeading tabindex="-1">{{ track.name }}</h1>
               @if (track.sample) { <p class="muted">Preview question set</p> }
-            </div>
-            <div class="grid">
-              <section class="panel">
-                <h2>Study mode</h2>
-                @if (track.study) {
-                  <p>Reveal answers and explanations as you practice.</p>
-                  <label for="count">Questions per session</label>
-                  <input #countInput id="count" type="number" min="1" [max]="track.studyLimit" [value]="studyCount()"
-                    (input)="studyCount.set(countInput.valueAsNumber)" />
-                  <p class="muted">Up to {{ track.studyLimit }} questions</p>
-                  <button class="secondary" (click)="start('study')" [disabled]="busy() || !studyCount() || studyCount() < 1 || studyCount() > track.studyLimit">Start studying</button>
-                } @else { <p class="muted">Study mode requires an eligible membership.</p> }
-              </section>
-              <section class="panel exam-panel">
-                <h2>Timed exam</h2>
-                @if (track.exam) {
-                  <p>{{ track.examCount }} questions · {{ track.examMinutes }} minutes</p>
-                  @if (activeExam(); as active) {
-                    <button (click)="openAttempt(active.id)" [disabled]="busy()">
-                      {{ active.track === track.id ? 'Resume exam' : 'Resume ' + trackName(active.track) + ' exam' }}
-                    </button>
-                    <button class="secondary" (click)="restartExamId.set(active.id)" [disabled]="busy()">Start new exam</button>
-                  } @else {
-                    <button (click)="start('exam')" [disabled]="busy()">Start exam</button>
-                  }
-                  @if (restartExamId(); as id) {
-                    <div class="notice" aria-label="Confirm starting a new exam">
+              @if (session.mode === 'study') {
+                <p>Reveal answers and explanations as you practice.</p>
+                <label for="count">Questions per session</label>
+                <input #countInput id="count" type="number" min="1" [max]="track.studyLimit" [value]="studyCount()"
+                  aria-describedby="study-limit" (input)="studyCount.set(countInput.valueAsNumber)" />
+                <p class="muted" id="study-limit">Up to {{ track.studyLimit }} questions</p>
+                <button type="button" (click)="start('study')"
+                  [disabled]="busy() || !countInput.validity.valid || !studyCount()">Begin studying</button>
+              } @else {
+                <dl class="exam-blueprint">
+                  <div><dt>Questions</dt><dd>{{ track.examCount }}</dd></div>
+                  <div><dt>Time limit</dt><dd>{{ track.examMinutes }} minutes</dd></div>
+                </dl>
+                <p>The timer starts when you begin the exam and keeps running if you leave.</p>
+                @if (activeExam(); as active) {
+                  <p>You have an active exam for {{ trackName(active.track) }}.</p>
+                  <div class="controls">
+                    <button type="button" (click)="openAttempt(active.id)" [disabled]="busy()">Resume exam</button>
+                    <button type="button" class="secondary" (click)="restartExamId.set(active.id)" [disabled]="busy()">Start new exam</button>
+                  </div>
+                  @if (restartExamId() === active.id) {
+                    <div class="notice" role="group" aria-label="Confirm starting a new exam">
                       <p>Your current exam will be marked abandoned and will have no score.</p>
                       <div class="controls">
-                        <button (click)="start('exam', studyCount(), id)" [disabled]="busy()">Abandon and start new exam</button>
-                        <button class="secondary" (click)="restartExamId.set(null)" [disabled]="busy()">Cancel</button>
+                        <button type="button" class="secondary" (click)="start('exam', undefined, active.id)" [disabled]="busy()">Abandon and start new exam</button>
+                        <button type="button" class="secondary" (click)="restartExamId.set(null)" [disabled]="busy()">Cancel</button>
                       </div>
                     </div>
                   }
-                } @else { <p class="muted">Timed exam is locked for this membership.</p> }
-              </section>
-            </div>
+                } @else {
+                  <button type="button" (click)="start('exam')" [disabled]="busy()">Begin exam</button>
+                }
+              }
+            </section>
           } @else {
             <div class="home-overview">
               <section class="panel practice-panel" aria-labelledby="practice-heading">
@@ -118,7 +116,25 @@
                       <span>{{ track.study ? 'Study available' : 'Study locked' }}</span>
                     </div>
                     @if (track.sample) { <p class="muted sample-label">Preview question set</p> }
-                    <button class="secondary" (click)="chooseTrack(track)" [attr.aria-label]="'View ' + track.name">View certification</button>
+                    <div class="track-actions">
+                      @if (activeExam(); as active) {
+                        @if (active.track === track.id) {
+                          <button type="button" (click)="openAttempt(active.id)"
+                            [attr.aria-label]="'Resume exam for ' + track.name" [disabled]="busy()">Resume exam</button>
+                        }
+                      }
+                      @if (track.exam) {
+                        @let replacement = activeExam()?.track === track.id;
+                        <button type="button" [class.secondary]="!!activeExam()" (click)="openSetup(track, 'exam')"
+                          [attr.aria-label]="(replacement ? 'Start new exam for ' : 'Start exam for ') + track.name" [disabled]="busy()">
+                          {{ replacement ? 'Start new exam' : 'Start exam' }}
+                        </button>
+                      }
+                      @if (track.study) {
+                        <button type="button" class="secondary" (click)="openSetup(track, 'study')"
+                          [attr.aria-label]="'Start studying for ' + track.name" [disabled]="busy()">Start studying</button>
+                      }
+                    </div>
                   </article>
                 }
               </div>

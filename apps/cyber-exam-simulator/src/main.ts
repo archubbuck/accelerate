@@ -1,5 +1,5 @@
 import { DatePipe, PercentPipe } from '@angular/common';
-import { Component, signal, computed, DestroyRef, inject } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
 
@@ -76,6 +76,9 @@ class Landing {}
 class Simulator {
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly setupHeading = viewChild<ElementRef<HTMLElement>>('setupHeading');
+  private readonly certificationsHeading = viewChild<ElementRef<HTMLElement>>('certificationsHeading');
   readonly tenant = this.route.snapshot.paramMap.get('tenant') ?? '';
   readonly catalog = signal<Catalog | null>(null);
   readonly attempt = signal<Attempt | null>(null);
@@ -86,7 +89,7 @@ class Simulator {
   readonly studyCount = signal(2);
   readonly now = signal(Date.now());
   readonly view = signal<'home' | 'progress' | 'readiness'>('home');
-  readonly selectedTrack = signal<Track | null>(null);
+  readonly setup = signal<{ track: Track; mode: Attempt['mode'] } | null>(null);
   readonly progressData = signal<{ all: ProgressSummary; byTrack: Record<string, ProgressSummary> } | null>(null);
   readonly filter = signal('');
   readonly stats = computed(() => {
@@ -173,16 +176,27 @@ class Simulator {
     return this.readinessData()?.counts.find(track => track.track === id)?.count ?? 0;
   }
 
-  chooseTrack(track: Track | null) {
-    this.selectedTrack.set(track);
+  openSetup(track: Track, mode: Attempt['mode']) {
+    this.setup.set({ track, mode });
     this.restartExamId.set(null);
-    if (track) this.studyCount.set(Math.min(2, track.studyLimit));
+    if (mode === 'study') this.studyCount.set(Math.min(2, track.studyLimit));
+    afterNextRender(() => this.setupHeading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  backToCatalog() {
+    this.clearSetup();
+    afterNextRender(() => this.certificationsHeading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private clearSetup() {
+    this.setup.set(null);
+    this.restartExamId.set(null);
   }
 
   showView(view: 'home' | 'progress' | 'readiness') {
     this.view.set(view);
     if (view === 'home') {
-      this.chooseTrack(null);
+      this.clearSetup();
       return;
     }
     return this.run(async () => {
@@ -209,7 +223,7 @@ class Simulator {
 
   start(mode: Attempt['mode'], count = this.studyCount(), replaceId?: string) {
     return this.run(async () => {
-      const track = this.attempt()?.track ?? this.selectedTrack()?.id;
+      const track = this.attempt()?.track ?? this.setup()?.track.id;
       this.showAttempt(await this.request<Attempt>('start', { mode, count, replaceId, track }));
       this.restartExamId.set(null);
     });
@@ -247,7 +261,7 @@ class Simulator {
   }
 
   leave() {
-    if (this.attempt()?.mode === 'exam' && this.view() === 'home') this.chooseTrack(null);
+    if (this.attempt()?.mode === 'exam' && this.view() === 'home') this.clearSetup();
     this.attempt.set(null);
     this.emailReceipt.set(null);
     this.confirmation.set(null);
