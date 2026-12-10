@@ -50,7 +50,7 @@ for (const { tenant, admin: adminToken, support: supportToken } of fixtures) {
   await learner('support-queue', { status: 403 });
 
   const supportSession = await support('support-staff-session', { body: { token: supportToken, role: 'admin' } });
-  assert.deepEqual(supportSession.permissions, ['support.read', 'support.update']);
+  assert.deepEqual(supportSession.permissions, ['support.read', 'support.update', 'feedback.review']);
   await support('admin-summary', { status: 403 });
   assert.equal((await support('catalog')).adminWorkspace, false);
   await support('support-queue');
@@ -58,7 +58,7 @@ for (const { tenant, admin: adminToken, support: supportToken } of fixtures) {
 
   await admin('support-staff-session', { body: { token: adminToken }, target: other, status: 401 });
   const adminSession = await admin('support-staff-session', { body: { token: adminToken } });
-  assert.deepEqual(adminSession.permissions, ['admin.dashboard.read', 'support.read', 'support.update']);
+  assert.deepEqual(adminSession.permissions, ['admin.dashboard.read', 'support.read', 'support.update', 'feedback.review']);
   assert.equal((await admin('catalog')).adminWorkspace, true);
   await admin('admin-summary', { target: other, status: 401 });
   await admin('admin-summary', { body: {}, status: 405 });

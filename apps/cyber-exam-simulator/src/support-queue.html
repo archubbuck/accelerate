@@ -2,6 +2,9 @@
   <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
   <div class="masthead-tenant">
     <span>{{ catalog()?.name }}</span>
+    @if (canReviewFeedback()) {
+      <a class="admin-entry" [routerLink]="['/t', tenant(), 'feedback-queue']">Feedback review</a>
+    }
     @if (canViewAdmin()) {
       <a class="admin-entry" [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a>
     }
@@ -15,13 +18,30 @@
       } @else {
         <h1>Support queue</h1>
       }
-      <a class="secondary-link" [routerLink]="['/t', tenant(), 'feedback-queue']">Feedback queue</a>
       <button class="secondary" type="button" [disabled]="sessionBusy()" (click)="changeSession()">Sign out</button>
     </div>
     @if (ticketId()) {
       @if (ticket(); as item) {
         <exam-support-ticket-detail [ticket]="item" [tenant]="tenant()" [tracks]="catalog()?.tracks ?? []"
-          [staff]="true" (updated)="ticket.set($event)" />
+          [staff]="true" (updated)="updateTicket($event)" />
+        <section class="panel assignment-panel" aria-labelledby="assignment-heading">
+          <h2 id="assignment-heading">Ticket assignment</h2>
+          <form (submit)="assign($event)">
+            <label for="ticket-assignee">Assignee</label>
+            <select id="ticket-assignee" name="assignee" [disabled]="assigning()">
+              <option value="" [selected]="!item.assignee">Unassigned</option>
+              @for (member of item.roster; track member.id) {
+                <option [value]="member.id" [selected]="member.id === item.assignee">{{ member.name }}</option>
+              }
+              @if (item.assignee && assigneeName(item.roster, item.assignee) === 'Former staff member') {
+                <option [value]="item.assignee" selected disabled>Former staff member</option>
+              }
+            </select>
+            <button class="secondary" type="submit" [disabled]="assigning()">Save assignment</button>
+          </form>
+          @if (assignmentNotice()) { <p class="notice" role="status">{{ assignmentNotice() }}</p> }
+          @if (assignmentError()) { <p class="notice error" role="alert">{{ assignmentError() }}</p> }
+        </section>
       }
     } @else {
       <button class="secondary" type="button" [disabled]="retryingMail()" (click)="retryMail()">Retry pending email</button>
@@ -53,6 +73,7 @@
                     <span class="attempt-status">{{ statuses[item.status] }}</span>
                     <span>{{ categories[item.category] }}</span>
                     <span>{{ priorities[item.priority] }} priority</span>
+                    <span>{{ assigneeName(page.roster, item.assignee) }}</span>
                     <span>Updated <time [attr.datetime]="item.updatedAt">{{ item.updatedAt | date:'medium' }}</time></span>
                   </div>
                 </li>

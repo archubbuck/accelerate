@@ -56,8 +56,8 @@ const trialStaff = client('trial-lab');
 const basicStaff = client('basic-lab');
 await trialStaff('support-staff-session', { body: { token: basicToken }, status: 401 });
 await basicStaff('support-staff-session', { body: { token: trialToken }, status: 401 });
-assert.deepEqual(await trialStaff('support-staff-session', { body: { token: trialToken } }), { signedIn: true, permissions: ['support.read', 'support.update'] });
-assert.deepEqual(await basicStaff('support-staff-session', { body: { token: basicToken } }), { signedIn: true, permissions: ['support.read', 'support.update'] });
+assert.deepEqual(await trialStaff('support-staff-session', { body: { token: trialToken } }), { signedIn: true, permissions: ['support.read', 'support.update', 'feedback.review'] });
+assert.deepEqual(await basicStaff('support-staff-session', { body: { token: basicToken } }), { signedIn: true, permissions: ['support.read', 'support.update', 'feedback.review'] });
 await trialStaff('support-tickets', { status: 401 });
 
 const staffTicket = `support-staff-ticket?id=${ticket.id}`;
@@ -112,7 +112,11 @@ assert.deepEqual(open.events.map(event => [event.actorRole, event.kind, event.me
   ['learner', 'status', 'open']
 ]);
 assert.ok(open.events.every(event => Number.isFinite(Date.parse(event.createdAt))));
-assert.deepEqual(await trialStaff(staffTicket), open);
+const { assignee, assignedAt, roster, ...staffThread } = await trialStaff(staffTicket);
+assert.equal(assignee, null);
+assert.equal(assignedAt, null);
+assert.ok(roster.length);
+assert.deepEqual(staffThread, open);
 
 const resolved = await trialStaff('support-staff-ticket', { body: setStatus('resolved') });
 assert.equal(resolved.status, 'resolved');

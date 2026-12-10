@@ -1,9 +1,10 @@
 import { billingAvailable, billingStatus, hasPaidAccess, paidTrack, startBilling } from '../server/billing.mjs';
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
-import { adminSummary } from '../server/admin.mjs';
 import { createFeedback, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
+import { assignSupportTicket, latestAssignment } from '../server/support-assignment.mjs';
+import { adminSummary } from '../server/admin.mjs';
 import { scoped } from '../server/database.mjs';
-import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal } from '../server/session.mjs';
+import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal, staffRoster } from '../server/session.mjs';
 import { loadExamReport, renderExamPdf, reportFilename } from '../server/exam-report.mjs';
 import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
@@ -76,7 +77,7 @@ export default async function handler(req, res) {
       return res.json(await scoped(tenant, '', client => adminSummary(client, tenant), { dashboardReader: staff.id }));
     }
     if (action === 'feedback-queue' || action === 'feedback-staff-item') {
-      const staff = staffContext(req, tenant, req.method === 'POST' ? 'support.update' : 'support.read', 403);
+      const staff = staffContext(req, tenant, 'feedback.review', 403);
       const result = await scoped(tenant, '', client => {
         if (req.method === 'GET' && action === 'feedback-queue') return staffFeedbackQueue(client, req.query);
         if (action === 'feedback-staff-item' && ['GET', 'POST'].includes(req.method)) {
@@ -86,15 +87,22 @@ export default async function handler(req, res) {
       }, { supportStaff: staff.id });
       return res.json(result);
     }
-    if (action === 'support-queue' || action === 'support-staff-ticket' || action === 'support-mail-retry') {
+    if (['support-queue', 'support-staff-ticket', 'support-mail-retry', 'support-assignment'].includes(action)) {
       const staff = staffContext(req, tenant, req.method === 'POST' ? 'support.update' : 'support.read', 403);
       if (req.method === 'POST' && action === 'support-mail-retry') {
         return res.json(await deliverSupportMail(tenant, '', { staff: staff.id }));
       }
-      const result = await scoped(tenant, '', client => {
-        if (req.method === 'GET' && action === 'support-queue') return supportQueue(client, req.query);
+      const roster = staffRoster(tenant);
+      const result = await scoped(tenant, '', async client => {
+        if (req.method === 'GET' && action === 'support-queue') {
+          return { ...await supportQueue(client, req.query, staff.id), roster };
+        }
+        if (req.method === 'POST' && action === 'support-assignment') {
+          return assignSupportTicket(client, staff.id, roster, req.body ?? {});
+        }
         if (req.method === 'GET' && action === 'support-staff-ticket') {
-          return loadSupportTicket(client, req.query.id, { staff: true });
+          const ticket = await loadSupportTicket(client, req.query.id, { staff: true });
+          return { ...ticket, ...await latestAssignment(client, ticket.id), roster };
         }
         if (req.method === 'POST' && action === 'support-staff-ticket') {
           return updateSupportTicket(client, { id: staff.id, role: 'staff' }, req.body ?? {});
