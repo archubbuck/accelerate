@@ -13,7 +13,7 @@ createServer(async (req, res) => {
   const route = url.pathname.match(/^\/api\/v1\/tenants\/([^/]+)\/([^/]+)$/);
   if (!route) return notFound(req, res);
   req.query = { tenant: route[1], action: route[2], id: url.searchParams.get('id') };
-  for (const field of ['before', 'status', 'category', 'priority', 'activity', 'assignment', 'type', 'question', 'review']) {
+  for (const field of ['before', 'search', 'status', 'category', 'priority', 'activity', 'assignment', 'type', 'question', 'review', 'q', 'classification']) {
     if (url.searchParams.has(field)) req.query[field] = url.searchParams.get(field);
   }
   if (req.method === 'POST') {

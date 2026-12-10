@@ -16,13 +16,13 @@ Run `npm run verify:smoke` with the same Preview origin and optional access cook
 
 ## Production sign-in
 
-Apply the numbered migrations in order through `db/017-production-identity.sql` to an isolated production database using the schema owner. Use a non-owner `exam_runtime` role for the app. Configure a live Clerk instance and associate its frontend and hosted sign-in with the app’s canonical HTTPS origin. In Vercel Production only, set `DATABASE_URL`, `CLERK_PUBLISHABLE_KEY`, sensitive `CLERK_SECRET_KEY`, and `EXAM_PRODUCTION_AUTH_ORIGIN` with the exact HTTPS origin and no trailing slash. Set `EXAM_PRODUCTION_AUTH_ENABLED=1` when those are ready. Production ignores the synthetic Preview sessions and staff tokens.
+Apply the common migrations through `db/015-support-assignment.sql` and then `db/017-production-identity.sql` to an isolated production database using the schema owner. Use a non-owner `exam_runtime` role for the app. Configure a live Clerk instance and associate its frontend with the app’s canonical HTTPS origin. The embedded Clerk sign-in returns to the tenant page where it opened. In Vercel Production only, set `DATABASE_URL`, `CLERK_PUBLISHABLE_KEY`, sensitive `CLERK_SECRET_KEY`, and `EXAM_PRODUCTION_AUTH_ORIGIN` with the exact HTTPS origin and no trailing slash. Set `EXAM_PRODUCTION_AUTH_ENABLED=1` when those are ready. Production ignores the synthetic Preview sessions and staff tokens.
 
 Provision a row in `simulator_production_access` for each approved Clerk user ID and tenant. For learner access, first provision a new application UUID in `simulator_membership` for that tenant. Set the transaction-local `exam.tenant` and `exam.learner` when inserting that row as the schema owner. Link the UUID in `learner_id`. For staff access, set `support_staff_id` to an independent UUID. An account that needs both roles can have both columns populated. The runtime role only reads grants. Set `revoked_at` to revoke the grant, which takes effect on subsequent requests. Retain existing UUIDs when updating a grant so ticket and exam ownership remain stable.
 
 The API validates the Clerk session and looks up a local grant on each request. Sign-in alone does not grant access to any tenant. The authenticated `learner-email-status` action returns a verification boolean. Email resolution uses the live Clerk user’s verified primary address and an active learner grant. Production support and exam report delivery are disabled, including retries, even if a send-mode variable is set.
 
-Run `npm run verify:production-identity` on a disposable migrated database with `DATABASE_URL` for the runtime role and `EXAM_VERIFY_OWNER_DATABASE_URL` for the schema owner. The test creates temporary fixture accounts and exercises role grants, tenant isolation, revocation, and verified-email lookup with a stubbed identity-provider response. To verify hosted sign-in, use provisioned identities and the configured live Clerk instance on the canonical origin.
+Run `npm run verify:production-identity` on a disposable migrated database with `DATABASE_URL` for the runtime role and `EXAM_VERIFY_OWNER_DATABASE_URL` for the schema owner. The test creates temporary fixture accounts and exercises role grants, tenant isolation, revocation, and verified-email lookup with a stubbed identity-provider response. To verify live sign-in, use provisioned identities and the configured live Clerk instance on the canonical origin.
 
 
 ## Exam report delivery
@@ -61,6 +61,8 @@ Run `npm run verify:feedback` against an enabled Preview using the same origin a
 
 Apply `db/014-feedback-staff-queue.sql` before deploying the feedback queue. A Preview database with the same schema from the earlier 013 feedback migration already meets this requirement. Staff use `/t/:tenant/feedback-queue` with the same tenant-specific sign-in as the support queue. Feedback details show the linked context. Marking a submission as reviewed records the first reviewer and timestamp in an insert-only record.
 
+The staff queue searches the full comment using case-insensitive literal text. Feedback type and issue classification can be combined with review status, including unclassified submissions. Filtered views keep their criteria when paging or returning from a submission.
+
 Run `npm run verify:feedback-queue` against protected Preview with the same staff test tokens and access cookie as support triage. Use capture mode for support email when running this test, which creates a synthetic ticket.
 
 ## Tenant admin dashboard
@@ -91,3 +93,12 @@ Apply `db/008-preview-billing.sql` to the Preview database before deploying this
 Enable invoice history, payment method updates, and cancellation at period end in the sandbox's Customer Portal. Register the sandbox webhook at `/api/stripe-webhook` on the stable Preview origin for `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, and `customer.subscription.deleted`. For a protected Preview, use Vercel's documented automation bypass for the callback. Keep both secrets out of logs.
 
 Verify using three independent browser contexts. Enter `trial-lab` twice and `basic-lab` once. Confirm the configured certification is locked in all three, then complete Stripe Checkout with a sandbox test card in the first learner's browser. Once the webhook arrives, check that Billing reports access and can open the portal. Start the paid exam as that learner and confirm the other two still see the lock and receive HTTP 403 from a direct paid exam start. Confirm a free certification remains available. The Stripe customer belongs to the tenant's synthetic learner cookie, which expires after eight hours. Run the complete verification within that session.
+
+
+### Learner directory and invitations
+
+Apply `db/017-learner-invitations.sql` to the verified Preview database. Tenant administrators use `/t/:tenant/admin/users` to search existing learners, view pending and expired invitations, and create invitation links. The same pending invitation can be copied again by entering the original name and email. An expired invitation can be issued again.
+
+Invitations are Preview-only and valid for seven days. Share the link manually with a synthetic learner. No email is sent and the address is not treated as verified. A single acceptance creates a learner membership for the issuing tenant. An existing learner session is preserved, so use a private browser window when accepting another invitation. Production activation depends on the production identity and verified-email flow.
+
+Run `npm run verify:invitations` with the same four staff test tokens and access cookie as `verify:admin`.

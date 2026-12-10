@@ -29,7 +29,8 @@ export class ProductionSignIn {
       if (this.signedIn()) {
         await clerk.signOut({ redirectUrl: window.location.pathname.split('/').slice(0, 3).join('/') });
       } else {
-        await clerk.redirectToSignIn({ signInForceRedirectUrl: window.location.href });
+        const { pathname, search } = window.location;
+        clerk.openSignIn({ forceRedirectUrl: pathname + search });
       }
     } catch {
       this.error.set('Could not contact the sign-in service. Try again.');

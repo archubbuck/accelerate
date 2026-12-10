@@ -1,13 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FeedbackDetails } from './feedback-details';
-import { feedbackTypes, type FeedbackEntry } from './feedback-dialog';
+import { feedbackClassifications, feedbackTypes, type FeedbackEntry } from './feedback-dialog';
 import { simulatorRequest } from './simulator-api';
 
 interface StaffFeedbackItem extends FeedbackEntry { reviewedAt: string | null }
-interface QueueItem { id: string; type: string; excerpt: string; createdAt: string; reviewedAt: string | null }
+interface QueueItem { id: string; type: string; classification: string | null; excerpt: string; createdAt: string; reviewedAt: string | null }
 interface QueuePage { items: QueueItem[]; before: string | null }
 interface Catalog { name: string; tracks: { id: string; name: string }[] }
 
@@ -19,12 +19,21 @@ interface Catalog { name: string; tracks: { id: string; name: string }[] }
 })
 export class FeedbackQueue {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private activeTenant?: string;
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
   private readonly refresh = signal(0);
   readonly tenant = computed(() => this.params().get('tenant') ?? '');
   readonly id = computed(() => this.params().get('feedbackId'));
-  readonly review = computed(() => this.query().get('review') ?? 'unreviewed');
+  readonly filters = computed(() => ({
+    review: this.query().get('review') ?? 'unreviewed',
+    q: this.query().get('q') ?? '',
+    type: this.query().get('type') ?? '',
+    classification: this.query().get('classification') ?? ''
+  }));
+  readonly types = Object.entries(feedbackTypes);
+  readonly classifications = Object.entries(feedbackClassifications);
   readonly views = [
     { value: 'unreviewed', label: 'Needs review' },
     { value: 'reviewed', label: 'Reviewed' },
@@ -46,11 +55,11 @@ export class FeedbackQueue {
     effect(onCleanup => {
       const tenant = this.tenant();
       const id = this.id();
-      const review = this.review();
+      const filters = this.filters();
       this.refresh();
       const controller = new AbortController();
       onCleanup(() => controller.abort());
-      void this.load(tenant, id, review, controller.signal);
+      void this.load(tenant, id, filters, controller.signal);
     });
   }
 
@@ -58,12 +67,33 @@ export class FeedbackQueue {
     return feedbackTypes[type as keyof typeof feedbackTypes] ?? type;
   }
 
+  classificationName(classification: string) {
+    return feedbackClassifications[classification as keyof typeof feedbackClassifications] ?? classification;
+  }
+
+  applyFilters(event: Event, form: HTMLFormElement) {
+    event.preventDefault();
+    const fields = new FormData(form);
+    void this.router.navigate([], {
+      relativeTo: this.route, queryParamsHandling: 'merge',
+      queryParams: {
+        q: String(fields.get('q') ?? '').trim() || null,
+        type: fields.get('type') || null,
+        classification: fields.get('classification') || null
+      }
+    });
+  }
+
   reload() {
     this.refresh.update(value => value + 1);
   }
 
-  private async load(tenant: string, id: string | null, review: string, signal: AbortSignal) {
-    this.signedIn.set(null);
+  private async load(tenant: string, id: string | null, filters: Record<string, string>, signal: AbortSignal) {
+    if (this.activeTenant !== tenant) {
+      this.activeTenant = tenant;
+      this.signedIn.set(null);
+      this.catalog.set(null);
+    }
     this.busy.set(true);
     this.queue.set(null);
     this.item.set(null);
@@ -83,7 +113,7 @@ export class FeedbackQueue {
         const item = await simulatorRequest<StaffFeedbackItem>(tenant, 'feedback-staff-item', { id, signal });
         if (!signal.aborted) this.item.set(item);
       } else {
-        const queue = await simulatorRequest<QueuePage>(tenant, 'feedback-queue', { query: { review }, signal });
+        const queue = await simulatorRequest<QueuePage>(tenant, 'feedback-queue', { query: filters, signal });
         if (!signal.aborted) this.queue.set(queue);
       }
     } catch (error) {
@@ -100,7 +130,7 @@ export class FeedbackQueue {
     this.actionError.set('');
     try {
       const page = await simulatorRequest<QueuePage>(this.tenant(), 'feedback-queue', {
-        query: { review: this.review(), before: current.before }
+        query: { ...this.filters(), before: current.before }
       });
       if (this.queue() === current) this.queue.set({ items: [...current.items, ...page.items], before: page.before });
     } catch (error) {

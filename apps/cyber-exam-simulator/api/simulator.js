@@ -2,6 +2,7 @@ import { billingAvailable, billingStatus, hasPaidAccess, paidTrack, startBilling
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { createFeedback, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
 import { assignSupportTicket, latestAssignment } from '../server/support-assignment.mjs';
+import { acceptInvitation, directory, inviteDigest, issueInvitation } from '../server/learner-invitations.mjs';
 import { adminSummary } from '../server/admin.mjs';
 import { scoped } from '../server/database.mjs';
 import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal, staffRoster } from '../server/session.mjs';
@@ -87,6 +88,25 @@ export default async function handler(req, res) {
         const staff = signOut ? null : readStaffPrincipal(cookie.split(';', 1)[0], tenant);
         return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
       }
+    }
+    if (production && ['admin-users', 'accept-invitation'].includes(action)) {
+      throw new RequestError(404, 'Endpoint unavailable.');
+    }
+    if (action === 'admin-users') {
+      if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');
+      const staff = staffContext(identityStaff, req.method === 'POST' ? 'admin.users.invite' : 'admin.users.read');
+      return res.json(await scoped(tenant, '', client => req.method === 'POST'
+        ? issueInvitation(client, tenant, staff.id, req.body ?? {})
+        : directory(client, req.query), { directoryAdmin: staff.id }));
+    }
+    if (req.method === 'POST' && action === 'accept-invitation') {
+      if (learner) throw new RequestError(409, 'Open the invitation in a private browser window to keep your current learner session.');
+      const digest = inviteDigest(req.body?.token);
+      const session = newSession(tenant, Boolean(process.env.VERCEL));
+      await scoped(tenant, session.learner, client => acceptInvitation(client, tenant, session.learner, digest),
+        { inviteClaim: digest });
+      res.setHeader('Set-Cookie', session.cookie);
+      return res.json({ signedIn: true });
     }
     if (action === 'admin-summary') {
       if (req.method !== 'GET') throw new RequestError(405, 'This dashboard is read-only.');

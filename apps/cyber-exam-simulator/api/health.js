@@ -30,9 +30,10 @@ export default async function handler(_req, res) {
         to_regclass('public.simulator_support_mail'),
         to_regclass('public.simulator_feedback_review'),
         to_regclass('public.simulator_support_assignment'),
-        to_regclass('public.simulator_production_access')
+        CASE WHEN $1 THEN to_regclass('public.simulator_production_access')
+             ELSE to_regclass('public.simulator_learner_invitation') END
       )
-    `);
+    `, [process.env.VERCEL_ENV === 'production']);
     if (!rows[0].ready) return res.status(503).json({ status: 'unavailable' });
     return res.json({ status: 'ok' });
   } catch {

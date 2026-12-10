@@ -41,10 +41,41 @@
     } @else {
       <nav class="review-filters" aria-label="Feedback review status">
         @for (view of views; track view.value) {
-          <a class="secondary-link" [routerLink]="[]" [queryParams]="{ review: view.value }"
-            [attr.aria-current]="review() === view.value ? 'page' : null">{{ view.label }}</a>
+          <a class="secondary-link" [routerLink]="[]" [queryParams]="{ review: view.value }" queryParamsHandling="merge"
+            [attr.aria-current]="filters().review === view.value ? 'page' : null">{{ view.label }}</a>
         }
       </nav>
+      <form #filterForm class="queue-filters" (submit)="applyFilters($event, filterForm)" aria-label="Filter feedback">
+        <div class="comment-search">
+          <label for="feedback-comment-search">Search comments</label>
+          <input id="feedback-comment-search" type="search" name="q" maxlength="120" [value]="filters().q">
+        </div>
+        <div>
+          <label for="feedback-type-filter">Feedback type</label>
+          <select id="feedback-type-filter" name="type">
+            <option value="" [selected]="filters().type === ''">All types</option>
+            @for (type of types; track type[0]) {
+              <option [value]="type[0]" [selected]="filters().type === type[0]">{{ type[1] }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label for="feedback-classification-filter">Issue classification</label>
+          <select id="feedback-classification-filter" name="classification">
+            <option value="" [selected]="filters().classification === ''">All classifications</option>
+            <option value="none" [selected]="filters().classification === 'none'">Unclassified</option>
+            @for (classification of classifications; track classification[0]) {
+              <option [value]="classification[0]" [selected]="filters().classification === classification[0]">{{ classification[1] }}</option>
+            }
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button type="submit">Apply filters</button>
+          @if (filters().q || filters().type || filters().classification) {
+            <a class="secondary-link" [routerLink]="[]" [queryParams]="{ review: filters().review }">Clear filters</a>
+          }
+        </div>
+      </form>
       @if (queue(); as page) {
         <section class="panel" aria-label="Feedback submissions">
           <ul class="queue-items" role="list">
@@ -56,6 +87,9 @@
                   </a>
                   <span class="attempt-status">{{ entry.reviewedAt ? 'Reviewed' : 'Needs review' }}</span>
                 </div>
+                @if (entry.classification; as classification) {
+                  <p class="muted">{{ classificationName(classification) }}</p>
+                }
                 @if (entry.excerpt) { <p>{{ entry.excerpt }}</p> }
               </li>
             } @empty {
