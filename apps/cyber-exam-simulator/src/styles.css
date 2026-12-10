@@ -84,6 +84,35 @@ input { border: 1px solid var(--acc-control-border); border-radius: .5rem; backg
 .review { border-top: 1px solid var(--acc-border); padding: .65rem 0; }
 summary { cursor: pointer; }
 .review p { margin-block: .7rem; }
+.review-choices {
+  display: grid;
+  gap: .45rem;
+  max-width: 48rem;
+  margin: .75rem 0;
+  padding: 0;
+  list-style: none;
+}
+.review-choices li {
+  display: flex;
+  align-items: flex-start;
+  gap: .7rem;
+  padding: .6rem .75rem;
+  border: 1px solid var(--acc-border);
+  border-radius: .5rem;
+  background: var(--acc-surface);
+}
+.review-choices .answer-label { flex-shrink: 0; }
+.review-choices .review-selected { border-color: var(--acc-primary); }
+.review-choices .review-correct { border-color: var(--review-correct); }
+.review-choice-markers { display: flex; flex-wrap: wrap; gap: .35rem .5rem; margin-top: .3rem; }
+.review-choice-marker {
+  padding: .1rem .5rem;
+  border: 1px solid var(--acc-control-border);
+  border-radius: 99px;
+  font-size: .85rem;
+}
+.review-correct .review-choice-marker { color: var(--review-correct); }
+.review-resource { display: flex; flex-wrap: wrap; gap: .35rem .65rem; margin-block: .75rem; }
 
 /* Default preview theme. Tenant colors are used as accents within the shared palette. */
 .acc-theme {
@@ -101,6 +130,7 @@ summary { cursor: pointer; }
   --acc-focus: #fba47e;
   --acc-error-bg: #472338;
   --acc-error-text: #ffd8d7;
+  --review-correct: #94e0b4;
   background:
     radial-gradient(ellipse at 52% -12%, #43227b 0, transparent 57%),
     linear-gradient(145deg, #151039, var(--acc-canvas) 72%);

@@ -33,6 +33,31 @@ test('active exam responses withhold answer keys and unscored attempts remain un
   assert.equal(submitted.review[0].correct, question.correct);
 });
 
+test('scored review preserves choices and supplies resources for missed questions across exam tracks', () => {
+  const policy = policyFor(tenants['basic-lab']);
+  for (const track of catalogFor(policy).filter(track => track.exam)) {
+    const items = sampleQuestions(track.examCount, track.id);
+    const [wrong, right] = items;
+    const attempt = { id: 'test', mode: 'exam', track: track.id, status: 'active', cursor: 0, questions: items,
+      answers: { [wrong.id]: (wrong.correct + 1) % wrong.options.length, [right.id]: right.correct },
+      flags: [], revealed: [], revision: 1 };
+    assert.equal(present(attempt).question.studyResource, undefined);
+    assert.equal(present(attempt).review, undefined);
+
+    const { review } = present({ ...attempt, status: 'expired' });
+    assert.deepEqual(review.map(item => item.options), items.map(item => item.options));
+    assert.equal(review[0].selected, attempt.answers[wrong.id]);
+    assert.equal(review[0].correct, wrong.correct);
+    assert.equal(review[1].studyResource, undefined);
+    assert.equal(review[2].selected, null);
+    for (const [index, item] of review.entries()) {
+      if (index === 1) continue;
+      assert.ok(item.studyResource.title, track.id);
+      assert.equal(new URL(item.studyResource.url).protocol, 'https:', track.id);
+    }
+  }
+});
+
 test('preview cookies are authenticated and bound to a tenant; preview auth is disabled in production', t => {
   const env = { ...process.env };
   t.after(() => { process.env = env; });

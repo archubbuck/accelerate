@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { questions } from './questions.mjs';
 import { trackQuestions } from './track-questions.mjs';
 import { trackPolicy } from './catalog.mjs';
+import { studyResourceFor } from './study-resources.mjs';
 
 export class RequestError extends Error {
   constructor(status, message) {
@@ -26,13 +27,14 @@ export function score(attempt) {
 
 export function present(attempt) {
   const current = attempt.questions[attempt.cursor];
+  const track = attempt.track ?? 'isc2-cc';
   const review = score(attempt);
   const mayReveal = review !== null || attempt.revealed.includes(current.id);
   const answer = ({ correct, explanation, reference }) => ({ correct, explanation, reference });
   return {
     id: attempt.id,
     mode: attempt.mode,
-    track: attempt.track ?? 'isc2-cc',
+    track,
     status: attempt.status,
     cursor: attempt.cursor,
     count: attempt.questions.length,
@@ -49,10 +51,14 @@ export function present(attempt) {
       ...(mayReveal ? answer(current) : {})
     },
     ...(review === null ? {} : {
-      review: attempt.questions.map(item => ({
-        id: item.id, prompt: item.prompt, domain: item.domain, options: item.options,
-        selected: attempt.answers[item.id] ?? null, ...answer(item)
-      }))
+      review: attempt.questions.map(item => {
+        const selected = attempt.answers[item.id] ?? null;
+        const resource = selected !== item.correct ? studyResourceFor(track, item) : undefined;
+        return {
+          id: item.id, prompt: item.prompt, domain: item.domain, options: item.options,
+          selected, ...answer(item), ...(resource && { studyResource: resource })
+        };
+      })
     })
   };
 }

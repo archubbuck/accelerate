@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { RequestError, loadAttempt, present } from './attempts.mjs';
 import { tracks } from './catalog.mjs';
+import { answerLabel } from '../shared/answer-label.mjs';
 
 const margin = 52;
 const width = 612;
@@ -96,10 +97,23 @@ export async function renderExamPdf(report) {
     const status = item.selected === null ? 'Unanswered' : item.selected === item.correct ? 'Correct' : 'Incorrect';
     paragraph(`${index + 1}. ${status} | ${item.domain}`, { font: bold, size: 11 });
     paragraph(item.prompt);
-    paragraph(`Your answer: ${item.selected === null ? 'Unanswered' : item.options[item.selected]}`);
-    paragraph(`Correct answer: ${item.options[item.correct]}`);
+    if (item.selected === null) paragraph('No answer selected.');
+    for (const [choice, option] of item.options.entries()) {
+      const markers = [
+        ...(choice === item.selected ? ['Your answer'] : []),
+        ...(choice === item.correct ? ['Correct answer'] : [])
+      ];
+      const annotation = markers.length ? ` [${markers.join('; ')}]` : '';
+      paragraph(`${answerLabel(choice)}. ${option}${annotation}`, { spaceAfter: 2 });
+    }
     paragraph(item.explanation);
-    if (item.reference) paragraph(`Reference: ${item.reference}`, { color: muted });
+    if (item.studyResource) {
+      paragraph(`Study resource: ${item.studyResource.title}`, { font: bold, spaceAfter: 2 });
+      paragraph(item.studyResource.url, { color: muted });
+    }
+    if (item.reference && item.reference !== item.studyResource?.url) {
+      paragraph(`Reference: ${item.reference}`, { color: muted });
+    }
     y -= 12;
   }
   return Buffer.from(await document.save());

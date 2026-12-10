@@ -410,9 +410,33 @@
               <details class="review">
                 <summary>{{ $index + 1 }}. {{ item.selected === item.correct ? 'Correct' : item.selected === null ? 'Unanswered' : 'Incorrect' }} · {{ item.domain }}</summary>
                 <p>{{ item.prompt }}</p>
-                @if (item.selected !== null) { <p>Your answer: {{ item.options[item.selected] }}</p> }
-                @if (item.correct !== undefined) { <p>Correct answer: {{ item.options[item.correct] }}</p> }
-                <p>{{ item.explanation }} @if (item.reference) { <a [href]="item.reference" target="_blank" rel="noopener noreferrer">Reference</a> }</p>
+                @if (item.selected === null) { <p class="muted">No answer selected.</p> }
+                <ul class="review-choices" role="list" aria-label="Answer choices">
+                  @for (option of item.options; track $index) {
+                    <li [class.review-correct]="$index === item.correct" [class.review-selected]="$index === item.selected">
+                      <span class="answer-label">{{ answerLabel($index) }}</span>
+                      <div>
+                        <span>{{ option }}</span>
+                        @if ($index === item.correct || $index === item.selected) {
+                          <div class="review-choice-markers">
+                            @if ($index === item.selected) { <span class="review-choice-marker">Your answer</span> }
+                            @if ($index === item.correct) { <span class="review-choice-marker">Correct answer</span> }
+                          </div>
+                        }
+                      </div>
+                    </li>
+                  }
+                </ul>
+                <p>{{ item.explanation }}</p>
+                @if (item.studyResource; as resource) {
+                  <div class="review-resource">
+                    <strong>Study resource</strong>
+                    <a [href]="resource.url" target="_blank" rel="noopener noreferrer">{{ resource.title }}</a>
+                  </div>
+                }
+                @if (item.reference && item.reference !== item.studyResource?.url) {
+                  <a [href]="item.reference" target="_blank" rel="noopener noreferrer">Read the reference</a>
+                }
               </details>
             }
           </section>

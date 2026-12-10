@@ -2,6 +2,7 @@ import { DatePipe, PercentPipe } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
+import { answerLabel } from '../shared/answer-label.mjs';
 
 interface Policy {
   examCount: number;
@@ -33,10 +34,15 @@ interface Question {
   id: string; domain: string; prompt: string; options: string[]; selected: number | null;
   correct?: number; explanation?: string; reference?: string;
 }
+interface ReviewQuestion extends Question {
+  correct: number;
+  explanation: string;
+  studyResource?: { title: string; url: string };
+}
 interface Attempt {
   id: string; track: string; mode: 'study' | 'exam'; status: 'active' | 'submitted' | 'abandoned' | 'expired';
   count: number; cursor: number; deadline: string | null; answered: number; flagged: number[];
-  question: Question; review?: Question[]; score: number | null; revision: number;
+  question: Question; review?: ReviewQuestion[]; score: number | null; revision: number;
   startedAt: string; finishedAt: string | null;
 }
 type EmailReceipt =
@@ -247,16 +253,7 @@ class Simulator {
     return this.update(this.editingAnswer() ? 'change-answer' : 'answer', index);
   }
 
-  answerLabel(index: number) {
-    let position = index + 1;
-    let label = '';
-    while (position > 0) {
-      position--;
-      label = String.fromCharCode(65 + position % 26) + label;
-      position = Math.floor(position / 26);
-    }
-    return label;
-  }
+  readonly answerLabel = answerLabel;
 
   reviewFlagged() {
     const first = this.attempt()?.flagged.at(0);
