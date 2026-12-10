@@ -7,6 +7,7 @@
         <a [routerLink]="['/t', tenant, 'exam-history']" [attr.aria-current]="view === 'history' ? 'page' : null">Exam History</a>
         <a [routerLink]="['/t', tenant, 'progress']" [attr.aria-current]="view === 'progress' ? 'page' : null">Progress</a>
         <a [routerLink]="['/t', tenant, 'readiness']" [attr.aria-current]="view === 'readiness' ? 'page' : null">Readiness reports</a>
+        <a [routerLink]="['/t', tenant, 'support']" [attr.aria-current]="view === 'support' ? 'page' : null">Support</a>
         <a [routerLink]="['/t', tenant, 'feedback']" [attr.aria-current]="view === 'feedback' ? 'page' : null">Feedback</a>
       </nav>
     }
@@ -285,6 +286,8 @@
               </div>
             } @else { <p class="notice">Complete a timed exam to see your progress.</p> }
           } @else if (!busy()) { <p class="notice">No completed exams for this certification yet.</p> }
+        } @else if (view === 'support') {
+          <exam-support [tracks]="organization.tracks" />
         } @else if (view === 'feedback') {
           <exam-feedback-page [endpoint]="endpoint('feedback')" [tracks]="organization.tracks" />
         } @else if (view === 'readiness') {

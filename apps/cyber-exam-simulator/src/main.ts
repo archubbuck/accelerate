@@ -6,6 +6,8 @@ import { answerLabel } from '../shared/answer-label.mjs';
 import { QuestionTimer } from '../shared/question-timer.mjs';
 import { FeedbackPage } from './feedback-page';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
+import { simulatorEndpoint, simulatorRequest } from './simulator-api';
+import { Support } from './support';
 
 interface Policy {
   examCount: number;
@@ -56,7 +58,7 @@ type EmailReceipt =
   | { status: 'captured'; recipient: string; filename: string }
   | { status: 'accepted' };
 interface History { id: string; track: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
-type LearnerView = 'home' | 'history' | 'progress' | 'readiness' | 'feedback';
+type LearnerView = 'home' | 'history' | 'progress' | 'readiness' | 'support' | 'feedback';
 
 @Component({
   standalone: true,
@@ -84,7 +86,7 @@ class Landing {}
 
 @Component({
   standalone: true,
-  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, FeedbackPage],
+  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support, FeedbackPage],
   templateUrl: './simulator.html'
 })
 class Simulator {
@@ -166,8 +168,7 @@ class Simulator {
   }
 
   endpoint(action: string, id?: string) {
-    const suffix = id ? `?id=${encodeURIComponent(id)}` : '';
-    return `/api/v1/tenants/${encodeURIComponent(this.tenant)}/${action}${suffix}`;
+    return simulatorEndpoint(this.tenant, action, id);
   }
 
   emailReport(id: string) {
@@ -176,14 +177,8 @@ class Simulator {
     });
   }
 
-  private async request<T>(action: string, body?: object, id?: string): Promise<T> {
-    const result = await fetch(this.endpoint(action, id), {
-      credentials: 'same-origin',
-      ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-    });
-    const data = await result.json();
-    if (!result.ok) throw new Error(data.error ?? 'The request failed.');
-    return data;
+  private request<T>(action: string, body?: object, id?: string): Promise<T> {
+    return simulatorRequest<T>(this.tenant, action, { body, id });
   }
 
   private async run(operation: () => Promise<void>) {
@@ -375,6 +370,8 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
   { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
+  { path: 't/:tenant/support/:ticketId', component: Simulator, data: { view: 'support' }, title: 'Support Ticket | Certification Practice' },
+  { path: 't/:tenant/support', component: Simulator, data: { view: 'support' }, title: 'Support | Certification Practice' },
   { path: 't/:tenant/feedback', component: Simulator, data: { view: 'feedback' }, title: 'Feedback | Certification Practice' },
   { path: 't/:tenant', component: Simulator, runGuardsAndResolvers: 'always', title: 'Certification Practice' },
   { path: '**', redirectTo: '' }
