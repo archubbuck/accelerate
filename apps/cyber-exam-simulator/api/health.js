@@ -4,7 +4,7 @@ export default async function handler(_req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const { rows } = await database().query(`
-      SELECT count(*) = 5 AND bool_and(
+      SELECT count(*) = 6 AND bool_and(
         relation.relforcerowsecurity
         AND row_security_active(relation.oid)
         AND NOT pg_has_role(relation.relowner, 'USAGE')
@@ -15,6 +15,7 @@ export default async function handler(_req, res) {
         to_regclass('public.simulator_attempt'),
         to_regclass('public.simulator_readiness_report'),
         to_regclass('public.simulator_report_email'),
+        to_regclass('public.simulator_feedback'),
         to_regclass('public.simulator_support_ticket')
       )
     `);

@@ -6,13 +6,13 @@ The preview uses original development questions based on 25 concepts in four set
 
 ## Develop and verify
 
-Install with `npm ci`. Apply the numbered migrations in `db/` in order to a dedicated nonproduction PostgreSQL database as the schema owner after creating a limited `exam_runtime` login. For an existing Preview database with migrations through 004 applied, apply `db/005-support-tickets.sql` before deploying Support. Set `DATABASE_URL` to the runtime role's connection string, `EXAM_PREVIEW_ENABLED=1`, and `EXAM_SESSION_SECRET` to a strong random value of at least 32 characters. Keep local values in an untracked `.env.local`. Use `npm run dev:api` and `npm run dev` for the local API and app.
+Install with `npm ci`. Apply the numbered migrations in `db/` in order to a dedicated nonproduction PostgreSQL database as the schema owner after creating a limited `exam_runtime` login. Existing databases need both `db/005-feedback.sql` and `db/006-support-tickets.sql` before running this build. The Support migration was previously numbered 005 in the Support branch and only needs to run once. Set `DATABASE_URL` to the runtime role's connection string, `EXAM_PREVIEW_ENABLED=1`, and `EXAM_SESSION_SECRET` to a strong random value of at least 32 characters. Keep local values in an untracked `.env.local`. Use `npm run dev:api` and `npm run dev` for the local API and app.
 
 Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` with `PREVIEW_ORIGIN` set to the deployed origin and `PREVIEW_ACCESS_COOKIE` supplied through the environment when Vercel Deployment Protection requires one. The hosted verification completes both exam lengths, checks answer reveal and repair of stale state via reload, and checks cross-learner authorization.
 
 The Vercel project root is `apps/cyber-exam-simulator`. Set runtime variables only in Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
 
-Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all five tenant data tables.
+Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all six tenant data tables.
 
 
 ## Exam report delivery
@@ -24,3 +24,7 @@ The default Preview email mode stores the email and PDF in a tenant-scoped captu
 ## Learner support
 
 Signed-in preview learners can create a ticket, optionally link one of their recent timed exams or readiness reports, and reopen tickets from Support. The full Preview verification checks both context types, submission retries, direct ticket URLs, and isolation between tenants and between learners in the same tenant.
+
+## Learner feedback
+
+Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam-link ownership, retry deduplication, and pagination.

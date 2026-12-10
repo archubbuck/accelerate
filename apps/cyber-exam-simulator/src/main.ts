@@ -4,6 +4,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
 import { answerLabel } from '../shared/answer-label.mjs';
 import { QuestionTimer } from '../shared/question-timer.mjs';
+import { FeedbackPage } from './feedback-page';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
 import { simulatorEndpoint, simulatorRequest } from './simulator-api';
 import { Support } from './support';
@@ -57,7 +58,7 @@ type EmailReceipt =
   | { status: 'captured'; recipient: string; filename: string }
   | { status: 'accepted' };
 interface History { id: string; track: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
-type LearnerView = 'home' | 'history' | 'progress' | 'readiness' | 'support';
+type LearnerView = 'home' | 'history' | 'progress' | 'readiness' | 'support' | 'feedback';
 
 @Component({
   standalone: true,
@@ -85,7 +86,7 @@ class Landing {}
 
 @Component({
   standalone: true,
-  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support],
+  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support, FeedbackPage],
   templateUrl: './simulator.html'
 })
 class Simulator {
@@ -371,6 +372,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
   { path: 't/:tenant/support/:ticketId', component: Simulator, data: { view: 'support' }, title: 'Support Ticket | Certification Practice' },
   { path: 't/:tenant/support', component: Simulator, data: { view: 'support' }, title: 'Support | Certification Practice' },
+  { path: 't/:tenant/feedback', component: Simulator, data: { view: 'feedback' }, title: 'Feedback | Certification Practice' },
   { path: 't/:tenant', component: Simulator, runGuardsAndResolvers: 'always', title: 'Certification Practice' },
   { path: '**', redirectTo: '' }
 ])] }).catch(console.error);

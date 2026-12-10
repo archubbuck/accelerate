@@ -1,4 +1,5 @@
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
+import { createFeedback, listFeedback } from '../server/feedback.mjs';
 import { scoped } from '../server/database.mjs';
 import { newSession, previewEnabled, readSession } from '../server/session.mjs';
 import { loadExamReport, renderExamPdf, reportFilename } from '../server/exam-report.mjs';
@@ -45,6 +46,10 @@ export default async function handler(req, res) {
       return res.end(attachment);
     }
     const result = await scoped(tenant, learner, async client => {
+      if (action === 'feedback') {
+        if (req.method === 'GET') return listFeedback(client, req.query.before);
+        if (req.method === 'POST') return createFeedback(client, tenant, learner, req.body ?? {});
+      }
       if (req.method === 'GET' && action === 'history') return history(client);
       if (req.method === 'GET' && action === 'progress') return progress(client);
       if (req.method === 'GET' && action === 'readiness') return readiness(client, policy);
