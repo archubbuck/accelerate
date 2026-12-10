@@ -113,6 +113,7 @@ svg.lucide { display: inline-flex; flex: none; }
 .project-heading h1 { margin: 4px 0; font-size: clamp(27px, 3.2vw, 39px); line-height: 1.14; letter-spacing: -0.052em; }
 
 .canvas {
+  --canvas-control-inset: 15px;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -124,7 +125,7 @@ svg.lucide { display: inline-flex; flex: none; }
   user-select: none;
 }
 .workspace.canvas-workspace { padding: 0; }
-.canvas-add { position: absolute; inset: 14px 15px auto auto; }
+.canvas-add { position: absolute; inset: 14px var(--canvas-control-inset) auto auto; }
 .canvas-help {
   position: absolute;
   width: 1px;
@@ -225,7 +226,7 @@ svg.lucide { display: inline-flex; flex: none; }
 }
 .canvas-controls {
   position: absolute;
-  inset: auto auto 14px 15px;
+  inset: auto var(--canvas-control-inset) 14px auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -253,14 +254,12 @@ svg.lucide { display: inline-flex; flex: none; }
 .placement-guide {
   position: absolute;
   z-index: 5;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset: 14px var(--canvas-control-inset) auto auto;
   display: flex;
   align-items: center;
   gap: 8px;
   width: max-content;
-  max-width: calc(100% - 20px);
+  max-width: calc(100% - 2 * var(--canvas-control-inset));
   padding: 2px 5px 2px 11px;
   color: var(--mint);
   font-size: 12px;
@@ -449,7 +448,8 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
   .topbar .acc-annotation-header { grid-column: 2; grid-row: 1; max-inline-size: 13rem; }
   .topbar-divider { display: none; }
   .workspace { padding: 16px 12px 12px; gap: 14px; }
-  .canvas-controls { inset: auto auto 9px 9px; }
+  .canvas { --canvas-control-inset: 9px; }
+  .canvas-controls { bottom: 9px; }
 }
 @media (max-width: 480px) {
   .workspace-nav svg { display: none; }

@@ -14,7 +14,7 @@ npm start
 
 Open [localhost:4300](http://localhost:4300).
 
-- Choose **+** on the canvas, then select open space to place a root node. Use **Place in center** or press Enter while the canvas is focused to place it with the keyboard.
+- Choose **+** in the upper-right corner of the canvas, then select open space to place a root node. Use **Place in center** or press Enter while the canvas is focused to place it with the keyboard.
 - Use the **+** below an existing node to add a child. Select any node to open the slide-out editor. The editor manages type, title, description, status, priority, parent, and deletion.
 - Open **Work Items** to see the same board in a table, including priorities and parent items. Choose **+** to create an item or select a title to edit it.
 - To change a link, open the node editor, choose a **Parent node**, and save. Choose **No parent** to detach the item.

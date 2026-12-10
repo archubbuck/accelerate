@@ -58,12 +58,10 @@
           <svg [lucideIcon]="icons.GitBranch" [size]="30" />
           <h2>Start your Workbranch board</h2>
           <p>Add a node to begin mapping your work.</p>
-          <button class="acc-button add-icon-button" type="button" aria-label="New node"
-            title="New node" (click)="togglePlacement()">+</button>
         </div>
       }
 
-      @if (items().length && !placing()) {
+      @if (!placing()) {
         <button class="acc-button add-icon-button canvas-add" type="button" aria-label="New node"
           title="New node" data-canvas-control (click)="togglePlacement()">+</button>
       }
