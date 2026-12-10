@@ -1,5 +1,5 @@
 <header class="masthead">
-  <a routerLink="/">Certification Practice</a>
+  <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
   @if (catalog(); as organization) { <span>{{ organization.name }}</span> }
 </header>
 
@@ -31,9 +31,9 @@
             <input #countInput id="count" type="number" min="1" [max]="organization.policy.studyLimit" [value]="studyCount()"
               (input)="studyCount.set(countInput.valueAsNumber)" />
             <p class="muted">Up to {{ organization.policy.studyLimit }} questions</p>
-            <button (click)="start('study')" [disabled]="busy() || !studyCount() || studyCount() < 1 || studyCount() > organization.policy.studyLimit">Start studying</button>
+            <button class="secondary" (click)="start('study')" [disabled]="busy() || !studyCount() || studyCount() < 1 || studyCount() > organization.policy.studyLimit">Start studying</button>
           </section>
-          <section class="panel">
+          <section class="panel exam-panel">
             <h2>Timed exam</h2>
             <p>{{ organization.policy.examCount }} questions · {{ organization.policy.examMinutes }} minutes</p>
             <button (click)="start('exam')" [disabled]="busy()">

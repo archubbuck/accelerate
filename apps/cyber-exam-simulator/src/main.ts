@@ -25,13 +25,21 @@ interface History { id: string; status: Attempt['status']; score: number | null;
   standalone: true,
   imports: [RouterLink],
   template: `
+    <header class="masthead">
+      <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
+    </header>
     <main class="content landing">
-      <h1>Certification Practice</h1>
-      <p class="lede">Choose an organization to practice for ISC2 Certified in Cybersecurity.</p>
-      <div class="grid">
-        <a class="panel tenant" routerLink="/t/trial-lab"><strong>Fieldstone Training</strong><span>Trial only</span></a>
-        <a class="panel tenant" routerLink="/t/basic-lab"><strong>Northline Security</strong><span>Basic + Trial</span></a>
+      <div class="landing-copy">
+        <h1>Practice for your cybersecurity certification</h1>
+        <p class="lede">Study at your own pace or take a timed ISC2 Certified in Cybersecurity practice exam.</p>
       </div>
+      <section class="portal-picker" aria-labelledby="portal-heading">
+        <h2 id="portal-heading">Choose your organization</h2>
+        <div class="grid">
+          <a class="panel tenant" routerLink="/t/trial-lab"><strong>Fieldstone Training</strong><span>Trial only</span></a>
+          <a class="panel tenant" routerLink="/t/basic-lab"><strong>Northline Security</strong><span>Basic + Trial</span></a>
+        </div>
+      </section>
     </main>
   `
 })
