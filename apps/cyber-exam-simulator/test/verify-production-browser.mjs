@@ -55,43 +55,54 @@ async function verifyEntry(browser, clerk, frontend, account, entry) {
     await page.goto(destination, { waitUntil: 'domcontentloaded' });
     const button = page.getByRole('button', { name: 'Sign in', exact: true });
     await button.click();
-    const close = page.getByRole('button', { name: 'Close modal', exact: true });
-    await close.waitFor();
-    await close.click();
-    await close.waitFor({ state: 'hidden' });
+    const email = page.getByRole('textbox', { name: 'Email address' });
+    await email.fill(account.email);
 
     stage = 'preparing the one-time sign-in';
     const { token: testingToken } = await clerk.testingTokens.createTestingToken();
-    await context.route('**/*', route => {
-      const request = route.request();
-      if (new URL(request.url()).searchParams.has('__clerk_ticket')) return route.abort();
-      const { referer, ...headers } = request.headers();
-      return referer?.includes('__clerk_ticket=')
-        ? route.fallback({ headers: { ...headers, referer: destination } })
-        : route.fallback();
-    });
-    await context.route(url => url.origin === frontend && url.pathname === '/v1/client/sign_ins', route => {
-      const url = new URL(route.request().url());
-      url.searchParams.set('__clerk_testing_token', testingToken);
-      return route.fallback({ url: url.href });
-    });
-
     const { token } = await clerk.signInTokens.createSignInToken({ userId, expiresInSeconds: 120 });
-    // Clerk's modal reads the ticket on mount. Keep it out of navigation and HTTP logs.
-    await page.evaluate(ticket => {
-      const url = new URL(location.href);
-      url.searchParams.set('__clerk_ticket', ticket);
-      history.replaceState(history.state, '', url);
-    }, token);
+    const isClerkSignIn = request => {
+      const url = new URL(request.url());
+      return request.method() === 'POST' && url.origin === frontend && url.pathname === '/v1/client/sign_ins';
+    };
+    await context.route(url => url.origin === frontend && url.pathname === '/v1/client/sign_ins', async route => {
+      const request = route.request();
+      if (!isClerkSignIn(request)) return route.fallback();
 
-    stage = 'completing sign-in and returning to the original route';
+      // Send the sign-in ticket as the first factor for this fixture account.
+      const url = new URL(request.url());
+      url.searchParams.set('__clerk_testing_token', testingToken);
+      const contentType = await request.headerValue('content-type') ?? '';
+      const params = { strategy: 'ticket', ticket: token };
+      const postData = contentType.includes('application/json')
+        ? JSON.stringify(params)
+        : new URLSearchParams(params).toString();
+      return route.continue({ url: url.href, postData });
+    });
+
+    stage = 'submitting the Clerk form';
     const catalog = `${origin}/api/v1/tenants/${tenant}/catalog`;
-    const [, authenticatedRequest] = await Promise.all([
+    const signIn = page.waitForResponse(response => isClerkSignIn(response.request()));
+    const returned = Promise.all([
       page.waitForResponse(response => response.url() === destination && response.request().isNavigationRequest()),
       page.waitForRequest(async request => request.url() === catalog &&
-        (await request.headerValue('authorization'))?.startsWith('Bearer ')),
-      button.click()
+        (await request.headerValue('authorization'))?.startsWith('Bearer '))
     ]);
+    // Register both event listeners before submitting, including when Clerk responds immediately.
+    const returnResult = returned.catch(() => undefined);
+    const [signInResponse] = await Promise.all([
+      signIn,
+      page.getByRole('button', { name: 'Continue', exact: true }).click()
+    ]);
+    if (!signInResponse.ok()) {
+      console.error(`${label}: Clerk sign-in returned HTTP ${signInResponse.status()}.`);
+      throw new Error();
+    }
+
+    stage = 'returning to the original route with an active session';
+    const result = await returnResult;
+    if (!result) throw new Error();
+    const [, authenticatedRequest] = result;
     await page.waitForURL(destination);
     const authorization = await authenticatedRequest.headerValue('authorization');
     sessionId = await verifiedSession(authorization.slice('Bearer '.length), userId);
