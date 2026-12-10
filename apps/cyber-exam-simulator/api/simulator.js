@@ -7,6 +7,7 @@ import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
 import { deliverSupportMail } from '../server/support-mail.mjs';
+import { productionIdentityConfig, productionPrincipal, resolveVerifiedLearnerEmail } from '../server/production-identity.mjs';
 import {
   createSupportTicket, loadSupportTicket, supportContext, supportHistory, supportQueue, updateSupportTicket
 } from '../server/support.mjs';
@@ -14,19 +15,32 @@ import {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   try {
-    if (!previewEnabled()) throw new RequestError(404, 'Preview unavailable.');
+    const production = productionIdentityConfig();
+    if (!production && !previewEnabled()) throw new RequestError(404, 'Simulator unavailable.');
     const { tenant, action } = req.query;
     if (typeof tenant !== 'string' || !Object.hasOwn(tenants, tenant)) throw new RequestError(404, 'Organization unavailable.');
     const settings = tenants[tenant];
     const policy = policyFor(settings);
-    const learner = readSession(req.headers.cookie, tenant);
-    if (req.method === 'GET' && action === 'catalog') return res.json({ ...settings, policy, tracks: catalogFor(policy), signedIn: Boolean(learner) });
+    if (production && req.headers.host !== new URL(production.origin).host) {
+      throw new RequestError(403, 'Request origin is unavailable.');
+    }
     if (req.method === 'POST') {
       const scheme = process.env.VERCEL ? 'https' : 'http';
-      if (req.headers.origin !== `${scheme}://${req.headers.host}`) throw new RequestError(403, 'Request origin is unavailable.');
+      if (req.headers.origin !== (production?.origin ?? `${scheme}://${req.headers.host}`)) {
+        throw new RequestError(403, 'Request origin is unavailable.');
+      }
       if (!req.headers['content-type']?.startsWith('application/json')) throw new RequestError(415, 'Send JSON.');
     }
+    const principal = production ? await productionPrincipal(req.headers, tenant, production) : null;
+    const learner = production ? principal?.learner : readSession(req.headers.cookie, tenant);
+    if (req.method === 'GET' && action === 'catalog') {
+      return res.json({
+        ...settings, policy, tracks: catalogFor(policy), signedIn: Boolean(learner),
+        ...(production && { publishableKey: production.publishableKey, identitySignedIn: Boolean(principal) })
+      });
+    }
     if (req.method === 'POST' && action === 'session') {
+      if (production) throw new RequestError(404, 'Endpoint unavailable.');
       if (!learner) {
         const session = newSession(tenant, Boolean(process.env.VERCEL));
         await scoped(tenant, session.learner, client =>
@@ -36,6 +50,10 @@ export default async function handler(req, res) {
       return res.json({ signedIn: true });
     }
     if (action === 'support-staff-session') {
+      if (production) {
+        if (req.method !== 'GET') throw new RequestError(404, 'Endpoint unavailable.');
+        return res.json({ signedIn: Boolean(principal?.staff), identitySignedIn: Boolean(principal) });
+      }
       const secure = Boolean(process.env.VERCEL);
       if (req.method === 'GET') return res.json({ signedIn: Boolean(readStaffSession(req.headers.cookie, tenant)) });
       if (req.method === 'POST') {
@@ -49,7 +67,7 @@ export default async function handler(req, res) {
       }
     }
     if (action === 'support-queue' || action === 'support-staff-ticket' || action === 'support-mail-retry') {
-      const staff = readStaffSession(req.headers.cookie, tenant);
+      const staff = production ? principal?.staff : readStaffSession(req.headers.cookie, tenant);
       if (!staff) throw new RequestError(403, 'Staff access is required for this tenant.');
       if (req.method === 'POST' && action === 'support-mail-retry') {
         return res.json(await deliverSupportMail(tenant, '', { staff }));
@@ -69,7 +87,14 @@ export default async function handler(req, res) {
       }
       return res.json(result);
     }
-    if (!learner) throw new RequestError(401, 'Enter the preview before continuing.');
+    if (!learner) throw new RequestError(principal ? 403 : 401,
+      production ? 'Learner access is required for this tenant.' : 'Enter the preview before continuing.');
+    if (production && req.method === 'GET' && action === 'learner-email-status') {
+      return res.json({ verified: Boolean(await resolveVerifiedLearnerEmail(tenant, learner, production)) });
+    }
+    if (production && (action === 'report-email' || action === 'report-email-attachment')) {
+      throw new RequestError(404, 'Endpoint unavailable.');
+    }
     if (req.method === 'POST' && action === 'report-email') {
       return res.json(await deliverReport(tenant, learner, req.body?.id, settings.name));
     }

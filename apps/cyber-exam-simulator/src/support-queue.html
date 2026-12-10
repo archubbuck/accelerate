@@ -10,7 +10,11 @@
       } @else {
         <h1>Support queue</h1>
       }
-      <button class="secondary" type="button" [disabled]="sessionBusy()" (click)="changeSession()">Sign out</button>
+      @if (catalog()?.publishableKey; as key) {
+        <exam-production-sign-in [publishableKey]="key" [signedIn]="true" />
+      } @else {
+        <button class="secondary" type="button" [disabled]="sessionBusy()" (click)="changeSession()">Sign out</button>
+      }
     </div>
     @if (ticketId()) {
       @if (ticket(); as item) {
@@ -18,7 +22,9 @@
           [staff]="true" (updated)="ticket.set($event)" />
       }
     } @else {
-      <button class="secondary" type="button" [disabled]="retryingMail()" (click)="retryMail()">Retry pending email</button>
+      @if (!catalog()?.publishableKey) {
+        <button class="secondary" type="button" [disabled]="retryingMail()" (click)="retryMail()">Retry pending email</button>
+      }
       @if (mailNotice()) { <p class="notice" role="status">{{ mailNotice() }}</p> }
       <div class="queue-filters" aria-label="Ticket filters" role="group">
         @for (filter of filters; track filter.field) {
@@ -70,12 +76,17 @@
   } @else if (signedIn() === false) {
     <section class="panel staff-login" aria-labelledby="staff-login">
       <h1 id="staff-login">Staff support</h1>
+      @if (catalog()?.publishableKey; as key) {
+        <exam-production-sign-in [publishableKey]="key" [signedIn]="!!catalog()?.identitySignedIn"
+          [accessDenied]="!!catalog()?.identitySignedIn" accessRole="support staff" />
+      } @else {
       <form (submit)="changeSession($event)">
         <label for="staff-access-token">Staff access token</label>
         <input id="staff-access-token" name="token" type="password" autocomplete="off" required
           [disabled]="sessionBusy()" />
         <button type="submit" [disabled]="sessionBusy()">Sign in</button>
       </form>
+      }
     </section>
   } @else if (!sessionError()) {
     <p class="notice" role="status">Checking staff access…</p>

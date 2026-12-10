@@ -13,6 +13,7 @@
     "verify": "node test/verify-preview.mjs",
     "verify:feedback": "node test/verify-feedback.mjs",
     "verify:smoke": "node test/smoke-preview.mjs",
+    "verify:production-identity": "node test/verify-production-identity.mjs",
     "verify:support-mail": "node test/verify-support-mail.mjs",
     "verify:support-triage": "node test/verify-support-triage.mjs",
     "dev:api": "node --env-file-if-exists=.env.local server/dev.mjs"
@@ -24,6 +25,8 @@
     "@angular/core": "~19.2.0",
     "@angular/platform-browser": "~19.2.0",
     "@angular/router": "~19.2.0",
+    "@clerk/backend": "3.38.0",
+    "@clerk/clerk-js": "6.50.2",
     "pdf-lib": "1.17.1",
     "pg": "^8.16.3",
     "rxjs": "^7.8.2",

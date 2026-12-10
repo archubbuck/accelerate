@@ -11,7 +11,12 @@
         <a [routerLink]="['/t', tenant, 'feedback']" [attr.aria-current]="view === 'feedback' ? 'page' : null">Feedback</a>
       </nav>
     }
-    <span class="masthead-tenant">{{ organization.name }}</span>
+    <div class="masthead-tenant">
+      <span>{{ organization.name }}</span>
+      @if (organization.signedIn && !attempt() && organization.publishableKey; as key) {
+        <exam-production-sign-in [publishableKey]="key" [signedIn]="true" />
+      }
+    </div>
   }
 </header>
 
@@ -36,7 +41,12 @@
           </div>
         </div>
         <div class="controls">
-          <button (click)="enter()" [disabled]="busy()">Enter preview</button>
+          @if (organization.publishableKey; as key) {
+            <exam-production-sign-in [publishableKey]="key" [signedIn]="!!organization.identitySignedIn"
+              [accessDenied]="!!organization.identitySignedIn" />
+          } @else {
+            <button (click)="enter()" [disabled]="busy()">Enter preview</button>
+          }
           <a class="secondary-link" [routerLink]="['/t', tenant, 'support-queue']">Staff support</a>
         </div>
       } @else {
@@ -454,7 +464,9 @@
           @if (current.status === 'expired') { <p class="muted">Time expired. Your saved answers were scored.</p> }
           <div class="controls" aria-label="Exam report">
             <a class="report-download" [href]="endpoint('report-pdf', current.id)">Download PDF report</a>
-            <button class="secondary" (click)="emailReport(current.id)" [disabled]="busy() || !!emailReceipt()">Email PDF report</button>
+            @if (!organization.publishableKey) {
+              <button class="secondary" (click)="emailReport(current.id)" [disabled]="busy() || !!emailReceipt()">Email PDF report</button>
+            }
             <a class="secondary-link" [routerLink]="['/t', tenant, 'support']"
               [queryParams]="{type: 'exam', id: current.id}">Report an issue</a>
           </div>
