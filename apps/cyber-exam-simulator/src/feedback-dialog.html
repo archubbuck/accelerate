@@ -1,0 +1,70 @@
+<dialog #dialog class="panel feedback-dialog" aria-labelledby="feedback-dialog-heading"
+  (cancel)="cancel($event)" (close)="close()">
+  <h2 id="feedback-dialog-heading">Share feedback</h2>
+  <form #form (submit)="submit($event, dialog, form)">
+    <fieldset class="form-fields" [disabled]="saving()">
+      @if (context(); as linked) {
+        <div class="notice linked-context">
+          <strong>{{ linked.type === 'question' ? 'Question feedback' : 'Readiness report feedback' }}</strong>
+          <span>
+            {{ linked.trackName }}
+            @if (linked.type === 'question') { · Question {{ linked.position }} }
+            @else { · {{ linked.date | date:'mediumDate' }} }
+          </span>
+        </div>
+      } @else {
+        <label for="feedback-type">Feedback type</label>
+        <select #typeControl id="feedback-type" name="type" (change)="setType(typeControl.value); comment.setCustomValidity('')" autofocus>
+          @for (type of types; track type[0]) { <option [value]="type[0]">{{ type[1] }}</option> }
+        </select>
+      }
+
+      <fieldset class="rating-field">
+        <legend>Satisfaction rating (1–5) @if (selectedType() !== 'platform') { <span class="muted">· Optional</span> }</legend>
+        <div class="rating-options">
+          @for (rating of ratings; track rating) {
+            <label>
+              <input type="radio" name="rating" [value]="rating" [required]="selectedType() === 'platform'">
+              <span>{{ rating }}</span>
+            </label>
+          }
+          @if (selectedType() !== 'platform') {
+            <label class="no-rating"><input type="radio" name="rating" value="" checked> No rating</label>
+          }
+        </div>
+      </fieldset>
+
+      @if (selectedType() === 'platform') {
+        <label for="feedback-recommendation">How likely are you to recommend us? (0–10) <span class="muted">· Optional</span></label>
+        <input id="feedback-recommendation" name="recommendation" type="number" min="0" max="10" step="1">
+      }
+
+      <label for="feedback-classification">Issue classification <span class="muted">· Optional</span></label>
+      <select id="feedback-classification" name="classification">
+        <option value="">None</option>
+        @for (classification of classifications; track classification[0]) {
+          <option [value]="classification[0]">{{ classification[1] }}</option>
+        }
+      </select>
+
+      <label for="feedback-comment">Comments @if (selectedType() === 'platform') { <span class="muted">· Optional</span> }</label>
+      <textarea #comment id="feedback-comment" name="comment" rows="4" maxlength="2000"
+        [required]="selectedType() !== 'platform'" (input)="comment.setCustomValidity('')"></textarea>
+
+      @if (canLinkExam()) {
+        <label for="feedback-attempt">Link a scored exam <span class="muted">· Optional</span></label>
+        <select id="feedback-attempt" name="attempt" [disabled]="!exams().length">
+          <option value="">{{ exams().length ? 'No linked exam' : 'No scored exams available' }}</option>
+          @for (exam of exams(); track exam.id) {
+            <option [value]="exam.id">{{ tracksById().get(exam.track) ?? exam.track }} · {{ exam.finishedAt | date:'medium' }}</option>
+          }
+        </select>
+      }
+    </fieldset>
+    @if (submitError()) { <p class="notice error" role="alert">{{ submitError() }}</p> }
+    <div class="feedback-actions">
+      <button type="button" class="secondary" (click)="dialog.close()" [disabled]="saving()">Cancel</button>
+      <button type="submit" [disabled]="saving()">{{ saving() ? 'Submitting…' : 'Submit feedback' }}</button>
+    </div>
+  </form>
+</dialog>

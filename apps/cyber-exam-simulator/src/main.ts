@@ -4,6 +4,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
 import { answerLabel } from '../shared/answer-label.mjs';
 import { QuestionTimer } from '../shared/question-timer.mjs';
+import { FeedbackDialog, type FeedbackEntry } from './feedback-dialog';
 import { FeedbackPage } from './feedback-page';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
 import { simulatorEndpoint, simulatorRequest } from './simulator-api';
@@ -87,7 +88,7 @@ class Landing {}
 
 @Component({
   standalone: true,
-  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support, FeedbackPage],
+  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support, FeedbackPage, FeedbackDialog],
   templateUrl: './simulator.html'
 })
 class Simulator {
@@ -130,6 +131,8 @@ class Simulator {
   readonly trendChart = computed(() => trendOptions(this.stats()?.attempts ?? []));
   readonly monthlyChart = computed(() => monthlyOptions(this.stats()?.months ?? []));
   readonly readinessData = signal<Readiness | null>(null);
+  readonly feedbackReceipt = signal<FeedbackEntry | null>(null);
+  readonly contextFeedback = viewChild(FeedbackDialog);
   readonly editingAnswer = signal(false);
   readonly restartExamId = signal<string | null>(null);
   readonly activeExam = computed(() => this.history()?.find(item => item.status === 'active'));

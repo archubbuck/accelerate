@@ -23,6 +23,9 @@
     }
   }
   @if (catalog(); as organization) {
+    @if (view !== 'feedback') {
+      <exam-feedback-dialog [endpoint]="endpoint('feedback')" (saved)="feedbackReceipt.set($event)" />
+    }
     @if (!attempt()) {
       @if (!organization.signedIn) {
         <div class="intro">
@@ -320,6 +323,13 @@
                   @for (domain of report.snapshot.domains; track domain.domain) {
                     <div class="history-row"><span>{{ domain.domain }}</span><strong>{{ domain.accuracy }}%</strong></div>
                   }
+                  <div class="context-feedback">
+                    <button #reportFeedback type="button" class="secondary"
+                      (click)="feedbackReceipt.set(null); contextFeedback()?.open(reportFeedback, {
+                        type: 'readiness', reportId: report.id, date: report.createdAt, trackName: trackName(report.track)
+                      })">Give feedback</button>
+                    <span role="status">@if (feedbackReceipt()?.readinessReport?.id === report.id) { Feedback submitted. }</span>
+                  </div>
                 </details>
               } @empty { <p class="muted">No readiness reports yet.</p> }
             </section>
@@ -487,6 +497,14 @@
                 @if (item.reference && item.reference !== item.studyResource?.url) {
                   <a [href]="item.reference" target="_blank" rel="noopener noreferrer">Read the reference</a>
                 }
+                <div class="context-feedback">
+                  <button #questionFeedback type="button" class="secondary"
+                    (click)="feedbackReceipt.set(null); contextFeedback()?.open(questionFeedback, {
+                      type: 'question', attemptId: current.id, questionId: item.id, position: $index + 1,
+                      trackName: trackName(current.track)
+                    })">Report a question issue</button>
+                  <span role="status">@if (feedbackReceipt()?.exam?.id === current.id && feedbackReceipt()?.question?.id === item.id) { Feedback submitted. }</span>
+                </div>
               </details>
             }
           </section>

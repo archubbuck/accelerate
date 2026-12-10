@@ -1,0 +1,142 @@
+import { DatePipe } from '@angular/common';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, output, signal, viewChild } from '@angular/core';
+
+export interface ScoredExam { id: string; track: string; finishedAt: string | null }
+export interface FeedbackEntry {
+  id: string;
+  type: string;
+  rating: number | null;
+  recommendation: number | null;
+  classification: string | null;
+  comment: string;
+  createdAt: string;
+  exam: ScoredExam | null;
+  question?: { id: string; position: number };
+  readinessReport?: { id: string; track: string; createdAt: string };
+}
+export const feedbackTypes = {
+  platform: 'Platform satisfaction',
+  exam: 'Exam session',
+  feature: 'Feature request',
+  bug: 'Bug report',
+  question: 'Question',
+  readiness: 'Readiness report'
+};
+export const feedbackClassifications = {
+  general: 'General',
+  content: 'Content error',
+  usability: 'Usability',
+  performance: 'Performance',
+  access: 'Access',
+  suggestion: 'Suggestion',
+  other: 'Other'
+};
+type FeedbackType = keyof typeof feedbackTypes;
+
+export async function readFeedbackResponse<T>(response: Response): Promise<T> {
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.error ?? 'Could not send feedback. Try again.');
+  return data;
+}
+
+export type FeedbackContext =
+  | { type: 'question'; attemptId: string; questionId: string; position: number; trackName: string }
+  | { type: 'readiness'; reportId: string; date: string; trackName: string };
+
+@Component({
+  selector: 'exam-feedback-dialog',
+  imports: [DatePipe],
+  templateUrl: './feedback-dialog.html',
+  styleUrl: './feedback-dialog.css'
+})
+export class FeedbackDialog {
+  private readonly injector = inject(Injector);
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly form = viewChild.required<ElementRef<HTMLFormElement>>('form');
+  private readonly comment = viewChild.required<ElementRef<HTMLTextAreaElement>>('comment');
+  readonly endpoint = input.required<string>();
+  readonly exams = input<readonly ScoredExam[]>([]);
+  readonly tracksById = input<ReadonlyMap<string, string>>(new Map());
+  readonly saved = output<FeedbackEntry>();
+  readonly types = Object.entries(feedbackTypes).filter(([type]) => type !== 'question' && type !== 'readiness');
+  readonly classifications = Object.entries(feedbackClassifications);
+  readonly ratings = [1, 2, 3, 4, 5];
+  readonly selectedType = signal<FeedbackType>('platform');
+  readonly context = signal<FeedbackContext | null>(null);
+  readonly canLinkExam = computed(() => !this.context() && (this.selectedType() === 'exam' || this.selectedType() === 'bug'));
+  readonly saving = signal(false);
+  readonly submitError = signal('');
+  private opener?: HTMLButtonElement;
+  private pending?: { key: string; payload: string };
+
+  open(opener: HTMLButtonElement, context: FeedbackContext | null = null) {
+    this.opener = opener;
+    this.submitError.set('');
+    this.context.set(context);
+    this.selectedType.set(context?.type ?? 'platform');
+    const form = this.form().nativeElement;
+    form.reset();
+    (form.elements.namedItem('comment') as HTMLTextAreaElement).setCustomValidity('');
+    afterNextRender(() => {
+      this.dialog().nativeElement.showModal();
+      if (context) this.comment().nativeElement.focus();
+    }, { injector: this.injector });
+  }
+
+  close() {
+    this.opener?.focus({ preventScroll: true });
+  }
+
+  cancel(event: Event) {
+    if (this.saving()) event.preventDefault();
+  }
+
+  setType(value: string) {
+    this.selectedType.set(value as FeedbackType);
+    this.submitError.set('');
+  }
+
+  async submit(event: Event, dialog: HTMLDialogElement, form: HTMLFormElement) {
+    event.preventDefault();
+    if (this.saving()) return;
+    const data = new FormData(form);
+    const comment = String(data.get('comment') ?? '').trim();
+    const commentField = form.elements.namedItem('comment') as HTMLTextAreaElement;
+    if (this.selectedType() !== 'platform' && !comment) {
+      commentField.setCustomValidity('Enter a comment describing your feedback.');
+      commentField.reportValidity();
+      return;
+    }
+    const context = this.context();
+    const payload = {
+      type: this.selectedType(),
+      comment,
+      rating: data.get('rating') ? Number(data.get('rating')) : null,
+      recommendation: data.get('recommendation') ? Number(data.get('recommendation')) : null,
+      classification: data.get('classification') || null,
+      attemptId: context?.type === 'question' ? context.attemptId : data.get('attempt') || null,
+      questionId: context?.type === 'question' ? context.questionId : null,
+      readinessReportId: context?.type === 'readiness' ? context.reportId : null
+    };
+    const serialized = JSON.stringify(payload);
+    if (this.pending?.payload !== serialized) this.pending = { key: crypto.randomUUID(), payload: serialized };
+    this.saving.set(true);
+    this.submitError.set('');
+    try {
+      const saved = await readFeedbackResponse<FeedbackEntry>(await fetch(this.endpoint(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, submissionKey: this.pending.key })
+      }));
+      this.pending = undefined;
+      this.saving.set(false);
+      dialog.close();
+      this.saved.emit(saved);
+    } catch (error) {
+      this.submitError.set(error instanceof Error ? error.message : 'Could not send feedback. Try again.');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+}

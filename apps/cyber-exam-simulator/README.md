@@ -33,4 +33,6 @@ Run `npm run verify:support-triage` with the same Preview origin and optional ac
 
 ## Learner feedback
 
-Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam-link ownership, retry deduplication, and pagination.
+Apply `db/009-feedback-context.sql` to an existing Preview database before deploying contextual feedback. Learners can report a question from a scored review or submit feedback on a generated readiness report. Both actions use the same form as the Feedback page and keep the linked context in submission history.
+
+Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam, question, and readiness context ownership, retry deduplication, and pagination.
