@@ -136,3 +136,9 @@ button.secondary, button.answer { color: var(--acc-text); }
   .masthead { flex-wrap: wrap; }
   .runner-heading { flex-wrap: wrap; }
 }
+
+.result-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; }
+.result-stats > div { background: var(--acc-surface); border: 1px solid var(--acc-border); border-radius: .65rem; padding: .8rem; }
+.result-stats dt { color: var(--acc-muted); font-size: .9rem; }
+.result-stats dd { margin: .25rem 0 0; font-weight: 650; }
+.exam-panel > button + button { margin-left: .55rem; }

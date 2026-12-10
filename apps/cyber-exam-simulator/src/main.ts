@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, PercentPipe } from '@angular/common';
 import { Component, signal, computed, DestroyRef, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
@@ -18,6 +18,7 @@ interface Attempt {
   id: string; mode: 'study' | 'exam'; status: 'active' | 'submitted' | 'abandoned' | 'expired';
   count: number; cursor: number; deadline: string | null; answered: number; flagged: number[];
   question: Question; review?: Question[]; score: number | null; revision: number;
+  startedAt: string; finishedAt: string | null;
 }
 interface History { id: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
 
@@ -47,7 +48,7 @@ class Landing {}
 
 @Component({
   standalone: true,
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, PercentPipe],
   templateUrl: './simulator.html'
 })
 class Simulator {
@@ -61,6 +62,15 @@ class Simulator {
   readonly error = signal('');
   readonly studyCount = signal(2);
   readonly now = signal(Date.now());
+  readonly editingAnswer = signal(false);
+  readonly restartExamId = signal<string | null>(null);
+  readonly activeExam = computed(() => this.history().find(item => item.status === 'active'));
+  readonly elapsed = computed(() => {
+    const attempt = this.attempt();
+    if (!attempt?.finishedAt) return '';
+    const seconds = Math.max(0, Math.floor((Date.parse(attempt.finishedAt) - Date.parse(attempt.startedAt)) / 1000));
+    return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  });
   readonly confirmation = signal<'submit' | 'abandon' | null>(null);
   readonly clock = computed(() => {
     const deadline = this.attempt()?.deadline;
@@ -121,15 +131,31 @@ class Simulator {
     });
   }
 
-  start(mode: Attempt['mode']) {
+  start(mode: Attempt['mode'], count = this.studyCount(), replaceId?: string) {
     return this.run(async () => {
-      this.attempt.set(await this.request<Attempt>('start', { mode, count: this.studyCount() }));
+      this.showAttempt(await this.request<Attempt>('start', { mode, count, replaceId }));
+      this.restartExamId.set(null);
     });
+  }
+
+  private showAttempt(attempt: Attempt) {
+    this.now.set(Date.now());
+    this.attempt.set(attempt);
+    this.editingAnswer.set(false);
+  }
+
+  selectAnswer(index: number) {
+    return this.update(this.editingAnswer() ? 'change-answer' : 'answer', index);
+  }
+
+  reviewFlagged() {
+    const first = this.attempt()?.flagged.at(0);
+    if (first !== undefined) return this.update('move', first);
   }
 
   openAttempt(id: string) {
     return this.run(async () => {
-      this.attempt.set(await this.request<Attempt>('attempt', undefined, id));
+      this.showAttempt(await this.request<Attempt>('attempt', undefined, id));
     });
   }
 
@@ -137,7 +163,7 @@ class Simulator {
     const active = this.attempt();
     if (!active) return;
     return this.run(async () => {
-      this.attempt.set(await this.request<Attempt>('attempt', { id: active.id, revision: active.revision, operation, value }));
+      this.showAttempt(await this.request<Attempt>('attempt', { id: active.id, revision: active.revision, operation, value }));
       this.confirmation.set(null);
     });
   }

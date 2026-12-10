@@ -37,6 +37,8 @@ export function present(attempt) {
     answered: Object.keys(attempt.answers).length,
     flagged: attempt.questions.flatMap((item, index) => attempt.flags.includes(item.id) ? [index] : []),
     revision: attempt.revision,
+    startedAt: attempt.started_at,
+    finishedAt: attempt.finished_at,
     score: review,
     question: {
       id: current.id, prompt: current.prompt, domain: current.domain, options: current.options,
@@ -58,7 +60,7 @@ export async function expireAttempts(client) {
 }
 
 export async function startAttempt(client, tenant, learner, policy, body) {
-  const { mode, count } = body;
+  const { mode, count, replaceId } = body;
   if (mode !== 'exam' && mode !== 'study') throw new RequestError(400, 'Invalid mode.');
   if (mode === 'study' && (!Number.isInteger(count) || count < 1 || count > policy.studyLimit)) {
     throw new RequestError(400, `Choose between 1 and ${policy.studyLimit} questions.`);
@@ -66,8 +68,15 @@ export async function startAttempt(client, tenant, learner, policy, body) {
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1 || chr(58) || $2, 0))", [tenant, learner]);
   await expireAttempts(client);
   if (mode === 'exam') {
-    const active = await client.query("SELECT * FROM simulator_attempt WHERE mode = 'exam' AND status = 'active'");
-    if (active.rows.length) return present(active.rows[0]);
+    const { rows: [active] } = await client.query(
+      "SELECT * FROM simulator_attempt WHERE mode = 'exam' AND status = 'active' FOR UPDATE"
+    );
+    if (active && active.id !== replaceId) return present(active);
+    if (active) {
+      await client.query(`UPDATE simulator_attempt SET
+        status = CASE WHEN deadline <= clock_timestamp() THEN 'expired' ELSE 'abandoned' END,
+        finished_at = now(), revision = revision + 1 WHERE id = $1`, [active.id]);
+    }
   }
 
   const selected = sampleQuestions(mode === 'exam' ? policy.examCount : count);
@@ -104,11 +113,17 @@ export async function changeAttempt(client, body) {
 
   switch (operation) {
     case 'answer':
+    case 'change-answer': {
+      const recorded = Object.hasOwn(attempt.answers, question.id);
+      if (attempt.mode === 'exam' && recorded !== (operation === 'change-answer')) {
+        throw new RequestError(400, recorded ? 'Use Change answer to revise the recorded answer.' : 'Choose an answer first.');
+      }
       if (!Number.isInteger(value) || value < 0 || value >= question.options.length || revealed) {
         throw new RequestError(400, 'That answer cannot be saved.');
       }
       attempt.answers[question.id] = value;
       break;
+    }
     case 'move':
       if (!Number.isInteger(value) || value < 0 || value >= attempt.questions.length) {
         throw new RequestError(400, 'Question unavailable.');

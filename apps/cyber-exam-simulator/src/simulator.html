@@ -37,8 +37,20 @@
             <h2>Timed exam</h2>
             <p>{{ organization.policy.examCount }} questions · {{ organization.policy.examMinutes }} minutes</p>
             <button (click)="start('exam')" [disabled]="busy()">
-              {{ history().at(0)?.status === 'active' ? 'Resume exam' : 'Start exam' }}
+              {{ activeExam() ? 'Resume exam' : 'Start exam' }}
             </button>
+            @if (activeExam(); as active) {
+              <button class="secondary" (click)="restartExamId.set(active.id)" [disabled]="busy()">Start new exam</button>
+            }
+            @if (restartExamId(); as id) {
+              <div class="notice" aria-label="Confirm starting a new exam">
+                <p>Your current exam will be marked abandoned and will have no score.</p>
+                <div class="controls">
+                  <button (click)="start('exam', studyCount(), id)" [disabled]="busy()">Abandon and start new exam</button>
+                  <button class="secondary" (click)="restartExamId.set(null)" [disabled]="busy()">Cancel</button>
+                </div>
+              </div>
+            }
           </section>
         </div>
         <section class="history">
@@ -81,9 +93,20 @@
           <div class="answers" role="group" aria-label="Answer choices">
             @for (option of current.question.options; track $index) {
               <button class="answer" [attr.aria-pressed]="current.question.selected === $index"
-                [disabled]="busy() || current.question.correct !== undefined" (click)="update('answer', $index)">{{ option }}</button>
+                [disabled]="busy() || current.question.correct !== undefined || (current.mode === 'exam' && current.question.selected !== null && !editingAnswer())" (click)="selectAnswer($index)">{{ option }}</button>
             }
           </div>
+          @if (current.mode === 'exam' && current.question.selected !== null) {
+            <div class="controls" aria-live="polite">
+              @if (editingAnswer()) {
+                <span>Choose a replacement answer.</span>
+                <button class="secondary" (click)="editingAnswer.set(false)" [disabled]="busy()">Keep current answer</button>
+              } @else {
+                <span>Answer recorded.</span>
+                <button class="secondary" (click)="editingAnswer.set(true)" [disabled]="busy()">Change answer</button>
+              }
+            </div>
+          }
           @if (current.question.correct !== undefined) {
             <div class="notice"><strong>{{ current.question.options[current.question.correct] }}</strong>
               <p>{{ current.question.explanation }}</p>
@@ -102,12 +125,20 @@
             <button [disabled]="busy() || (current.mode === 'exam' && current.question.selected === null)" (click)="update('move', current.cursor + 1)">Next</button>
           } @else if (current.mode === 'exam') {
             <button [disabled]="busy() || current.answered !== current.count" (click)="confirmation.set('submit')">Finish exam</button>
+          } @else {
+            <button [disabled]="busy()" (click)="start('study', current.count)">Try again</button>
           }
         </div>
         @if (confirmation(); as action) {
           <section class="notice" aria-label="Confirm exam action">
             <p>{{ action === 'submit' ? 'Submit your answers for scoring?' : 'This attempt will be recorded without a score.' }}</p>
+            @if (action === 'submit' && current.flagged.length) {
+              <p>Flagged questions: {{ current.flagged.length }}</p>
+            }
             <div class="controls">
+              @if (action === 'submit' && current.flagged.length) {
+                <button class="secondary" (click)="reviewFlagged()" [disabled]="busy()">Review flagged questions</button>
+              }
               <button (click)="update(action)" [disabled]="busy()">{{ action === 'submit' ? 'Submit exam' : 'Confirm abandon' }}</button>
               <button class="secondary" (click)="confirmation.set(null)" [disabled]="busy()">Cancel</button>
             </div>
@@ -123,6 +154,12 @@
         <h1>Exam results</h1>
         @if (current.score !== null) {
           <p class="score">{{ current.score }}/{{ current.count }}</p>
+          <dl class="result-stats">
+            <div><dt>Score</dt><dd>{{ current.score / current.count | percent:'1.0-1' }}</dd></div>
+            <div><dt>Incorrect or unanswered</dt><dd>{{ current.count - current.score }}</dd></div>
+            <div><dt>Time taken</dt><dd>{{ elapsed() }}</dd></div>
+            <div><dt>Completed</dt><dd>{{ current.finishedAt | date:'medium' }}</dd></div>
+          </dl>
           @if (current.status === 'expired') { <p class="muted">Time expired. Your saved answers were scored.</p> }
           <section class="history">
             <h2>Question review</h2>

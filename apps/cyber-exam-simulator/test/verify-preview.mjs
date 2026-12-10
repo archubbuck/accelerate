@@ -52,7 +52,11 @@ async function verify(tenant, count, minutes, grants) {
   exam = await change(exam, 'flag');
   assert.deepEqual(exam.flagged, [0]);
   await change(stale, 'answer', 0, 409);
-  exam = await change(exam, 'answer', keys.get(exam.question.id));
+  const correct = keys.get(exam.question.id);
+  exam = await change(exam, 'answer', (correct + 1) % 4);
+  await change(exam, 'answer', correct, 400);
+  exam = await change(exam, 'change-answer', correct);
+  assert.equal(exam.question.selected, correct);
   exam = await change(exam, 'move', 1);
   const resumed = await request('start', { body: { mode: 'exam' } });
   assert.deepEqual(resumed, exam);
@@ -71,11 +75,17 @@ async function verify(tenant, count, minutes, grants) {
   assert.deepEqual(await change(beforeSubmit, 'submit'), exam);
   assert.equal((await request('history')).length, 1);
 
-  let abandoned = await request('start', { body: { mode: 'exam' } });
-  abandoned = await change(abandoned, 'abandon');
+  const original = await request('start', { body: { mode: 'exam' } });
+  const replaced = await request('start', { body: { mode: 'exam', replaceId: original.id } });
+  assert.notEqual(original.id, replaced.id);
+  const abandoned = await request('attempt', { id: original.id });
   assert.equal(abandoned.status, 'abandoned');
   assert.equal(abandoned.score, null);
-  assert.equal((await request('history')).length, 2);
+  const retried = await request('start', { body: { mode: 'exam', replaceId: original.id } });
+  assert.equal(retried.id, replaced.id);
+  const ended = await change(replaced, 'abandon');
+  assert.equal(ended.score, null);
+  assert.equal((await request('history')).length, 3);
   console.log(`${tenant}: ${count} questions, ${minutes} minutes, study/reveal, resume, scored review and abandonment verified`);
   return { request, id: exam.id };
 }
