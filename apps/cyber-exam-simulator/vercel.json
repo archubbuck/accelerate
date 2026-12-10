@@ -5,7 +5,8 @@
   "outputDirectory": "dist/simulator/browser",
   "rewrites": [
     { "source": "/t/:tenant", "destination": "/index.html" },
-    { "source": "/api/v1/tenants/:tenant/:action", "destination": "/api/simulator?tenant=:tenant&action=:action" }
+    { "source": "/api/v1/tenants/:tenant/:action", "destination": "/api/simulator?tenant=:tenant&action=:action" },
+    { "source": "/api/(.*)", "destination": "/api/404" }
   ],
   "headers": [
     { "source": "/(.*)", "headers": [

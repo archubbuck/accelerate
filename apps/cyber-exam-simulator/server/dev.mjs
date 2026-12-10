@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import simulator from '../api/simulator.js';
 import health from '../api/health.js';
+import notFound from '../api/404.js';
 
 createServer(async (req, res) => {
   res.status = status => { res.statusCode = status; return res; };
@@ -8,7 +9,7 @@ createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1:4301');
   if (url.pathname === '/api/health') return health(req, res);
   const route = url.pathname.match(/^\/api\/v1\/tenants\/([^/]+)\/([^/]+)$/);
-  if (!route) return res.status(404).json({ error: 'Endpoint unavailable.' });
+  if (!route) return notFound(req, res);
   req.query = { tenant: route[1], action: route[2], id: url.searchParams.get('id') };
   if (req.method === 'POST') {
     const chunks = [];

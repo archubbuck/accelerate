@@ -12,6 +12,8 @@ Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` w
 
 The Vercel project root is `apps/cyber-exam-simulator`. Set runtime variables only in Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
 
+Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint requires the runtime role to be subject to forced row-level security on all four tenant data tables.
+
 
 ## Exam report delivery
 
