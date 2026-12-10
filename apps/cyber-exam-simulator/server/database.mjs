@@ -1,0 +1,28 @@
+import pg from 'pg';
+
+let connectionPool;
+export function database() {
+  if (!process.env.DATABASE_URL) throw new Error('Database is not configured');
+  connectionPool ??= new pg.Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: 4,
+    connectionTimeoutMillis: 5000
+  });
+  return connectionPool;
+}
+
+export async function scoped(tenant, learner, operation) {
+  const client = await database().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('exam.tenant', $1, true), set_config('exam.learner', $2, true)", [tenant, learner]);
+    const result = await operation(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

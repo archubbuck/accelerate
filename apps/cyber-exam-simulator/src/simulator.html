@@ -1,0 +1,145 @@
+<header class="masthead">
+  <a routerLink="/">Certification Practice</a>
+  @if (catalog(); as organization) { <span>{{ organization.name }}</span> }
+</header>
+
+<main class="content" [style.--tenant-accent]="catalog()?.color">
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+    @if (attempt(); as current) {
+      <button class="secondary" (click)="openAttempt(current.id)" [disabled]="busy()">Reload attempt</button>
+    }
+  }
+  @if (catalog(); as organization) {
+    @if (!attempt()) {
+      <div class="intro">
+        <p class="organization">{{ organization.name }}</p>
+        <h1>ISC2 Certified in Cybersecurity</h1>
+        <p class="lede">Practice the fundamentals in study mode or take a timed exam.</p>
+        <div class="badges" aria-label="Membership grants">
+          @for (grant of organization.grants; track grant) { <span>{{ grant }}</span> }
+        </div>
+      </div>
+      @if (!organization.signedIn) {
+        <button (click)="enter()" [disabled]="busy()">Enter preview</button>
+      } @else {
+        <div class="grid">
+          <section class="panel">
+            <h2>Study mode</h2>
+            <p>Reveal answers and explanations as you practice.</p>
+            <label for="count">Questions per session</label>
+            <input #countInput id="count" type="number" min="1" [max]="organization.policy.studyLimit" [value]="studyCount()"
+              (input)="studyCount.set(countInput.valueAsNumber)" />
+            <p class="muted">Up to {{ organization.policy.studyLimit }} questions</p>
+            <button (click)="start('study')" [disabled]="busy() || !studyCount() || studyCount() < 1 || studyCount() > organization.policy.studyLimit">Start studying</button>
+          </section>
+          <section class="panel">
+            <h2>Timed exam</h2>
+            <p>{{ organization.policy.examCount }} questions · {{ organization.policy.examMinutes }} minutes</p>
+            <button (click)="start('exam')" [disabled]="busy()">
+              {{ history().at(0)?.status === 'active' ? 'Resume exam' : 'Start exam' }}
+            </button>
+          </section>
+        </div>
+        <section class="history">
+          <h2>Exam history</h2>
+          @for (item of history(); track item.id) {
+            <div class="history-row">
+              <div><strong>{{ item.startedAt | date:'medium' }}</strong>
+                <div class="muted">{{ item.status }} @if (item.score !== null) { · {{ item.score }}/{{ item.count }} }</div>
+              </div>
+              @if (item.status !== 'abandoned') {
+                <button class="secondary" (click)="openAttempt(item.id)" [disabled]="busy()">{{ item.status === 'active' ? 'Resume' : 'View results' }}</button>
+              }
+            </div>
+          } @empty { <p class="muted">No exam attempts yet.</p> }
+        </section>
+      }
+    } @else {
+      @if (attempt(); as current) {
+      @if (current.status === 'active') {
+        <div class="runner-heading">
+          <div><p class="organization">{{ current.mode === 'exam' ? 'Timed exam' : 'Study mode' }}</p><h1>ISC2 Certified in Cybersecurity</h1></div>
+          @if (current.deadline) { <div class="timer" aria-label="Time remaining">{{ clock() }}</div> }
+        </div>
+        <div class="runner-meta">
+          <span>Question {{ current.cursor + 1 }} of {{ current.count }}</span>
+          @if (current.mode === 'exam') {
+            <span>{{ current.answered }} answered</span><span>{{ current.flagged.length }} flagged</span>
+          }
+        </div>
+        @if (current.flagged.length) {
+          <div class="flags" aria-label="Flagged questions">
+            @for (index of current.flagged; track index) {
+              <button class="secondary" [disabled]="busy()" (click)="update('move', index)">Question {{ index + 1 }}</button>
+            }
+          </div>
+        }
+        <section class="panel question">
+          <p class="muted">{{ current.question.domain }}</p>
+          <h2>{{ current.question.prompt }}</h2>
+          <div class="answers" role="group" aria-label="Answer choices">
+            @for (option of current.question.options; track $index) {
+              <button class="answer" [attr.aria-pressed]="current.question.selected === $index"
+                [disabled]="busy() || current.question.correct !== undefined" (click)="update('answer', $index)">{{ option }}</button>
+            }
+          </div>
+          @if (current.question.correct !== undefined) {
+            <div class="notice"><strong>{{ current.question.options[current.question.correct] }}</strong>
+              <p>{{ current.question.explanation }}</p>
+              <a [href]="current.question.reference" target="_blank" rel="noopener noreferrer">Read the reference</a>
+            </div>
+          }
+        </section>
+        <div class="controls">
+          <button class="secondary" [disabled]="busy() || current.cursor === 0" (click)="update('move', current.cursor - 1)">Previous</button>
+          @if (current.mode === 'study') {
+            <button class="secondary" [disabled]="busy() || current.question.correct !== undefined" (click)="update('reveal')">Reveal answer</button>
+          } @else {
+            <button class="secondary" [disabled]="busy()" (click)="update('flag')">{{ current.flagged.includes(current.cursor) ? 'Remove flag' : 'Flag question' }}</button>
+          }
+          @if (current.cursor + 1 < current.count) {
+            <button [disabled]="busy() || (current.mode === 'exam' && current.question.selected === null)" (click)="update('move', current.cursor + 1)">Next</button>
+          } @else if (current.mode === 'exam') {
+            <button [disabled]="busy() || current.answered !== current.count" (click)="confirmation.set('submit')">Finish exam</button>
+          }
+        </div>
+        @if (confirmation(); as action) {
+          <section class="notice" aria-label="Confirm exam action">
+            <p>{{ action === 'submit' ? 'Submit your answers for scoring?' : 'This attempt will be recorded without a score.' }}</p>
+            <div class="controls">
+              <button (click)="update(action)" [disabled]="busy()">{{ action === 'submit' ? 'Submit exam' : 'Confirm abandon' }}</button>
+              <button class="secondary" (click)="confirmation.set(null)" [disabled]="busy()">Cancel</button>
+            </div>
+          </section>
+        }
+        <div class="controls exit">
+          <button class="secondary" [disabled]="busy()" (click)="leave()">{{ current.mode === 'exam' ? 'Save and leave' : 'Exit study mode' }}</button>
+          @if (current.mode === 'exam') {
+            <button class="secondary" [disabled]="busy()" (click)="confirmation.set('abandon')">Abandon exam</button>
+          }
+        </div>
+      } @else {
+        <h1>Exam results</h1>
+        @if (current.score !== null) {
+          <p class="score">{{ current.score }}/{{ current.count }}</p>
+          @if (current.status === 'expired') { <p class="muted">Time expired. Your saved answers were scored.</p> }
+          <section class="history">
+            <h2>Question review</h2>
+            @for (item of current.review; track item.id) {
+              <details class="review">
+                <summary>{{ $index + 1 }}. {{ item.selected === item.correct ? 'Correct' : item.selected === null ? 'Unanswered' : 'Incorrect' }} · {{ item.domain }}</summary>
+                <p>{{ item.prompt }}</p>
+                @if (item.selected !== null) { <p>Your answer: {{ item.options[item.selected] }}</p> }
+                @if (item.correct !== undefined) { <p>Correct answer: {{ item.options[item.correct] }}</p> }
+                <p>{{ item.explanation }} <a [href]="item.reference" target="_blank" rel="noopener noreferrer">Reference</a></p>
+              </details>
+            }
+          </section>
+        } @else { <p>This attempt is {{ current.status }} and has no score.</p> }
+        <button (click)="leave()" [disabled]="busy()">Return to catalog</button>
+      }
+    }
+    }
+  } @else if (busy()) { <p role="status">Loading organization…</p> }
+</main>
