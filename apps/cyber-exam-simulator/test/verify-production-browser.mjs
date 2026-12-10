@@ -1,3 +1,4 @@
+import { resolveCname } from 'node:dns/promises';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { chromium } from 'playwright';
 
@@ -16,7 +17,12 @@ if (!secretKey?.startsWith('sk_live_')) {
   process.exit(1);
 }
 
-async function checkConfiguration() {
+function networkCode(error) {
+  const code = error.cause?.code ?? error.code ?? error.name;
+  return typeof code === 'string' && /^[a-z0-9_]+$/i.test(code) ? code : 'unknown error';
+}
+
+async function checkConfiguration(clerk) {
   const catalogResponse = await fetch(origin + '/api/v1/tenants/trial-lab/catalog');
   if (!catalogResponse.ok) throw new Error();
   const { publishableKey } = await catalogResponse.json();
@@ -24,7 +30,35 @@ async function checkConfiguration() {
 
   const hostname = Buffer.from(publishableKey.slice('pk_live_'.length), 'base64').toString().slice(0, -1);
   if (!/^[a-z0-9.-]+$/i.test(hostname)) throw new Error();
-  return new URL('https://' + hostname).origin;
+  const frontend = 'https://' + hostname;
+  const { data } = await clerk.domains.list();
+  const domain = data.find(domain => domain.frontendApiUrl?.replace(/^https:\/\//, '').replace(/\/$/, '') === hostname);
+  if (!domain) {
+    console.error('The deployed Clerk frontend hostname is absent from the production Clerk instance.');
+    throw new Error();
+  }
+  const target = domain.cnameTargets.find(entry => entry.host?.replace(/\.$/, '') === hostname);
+  console.log(`Clerk expected frontend CNAME: ${target?.value ?? 'no hostname-specific target reported'}.`);
+  try {
+    const aliases = await resolveCname(hostname);
+    console.log(`Public frontend CNAME: ${aliases.join(', ') || 'none'}.`);
+  } catch (error) {
+    console.error(`Public frontend CNAME lookup returned ${networkCode(error)}.`);
+  }
+  let environment;
+  try {
+    environment = await fetch(frontend + '/v1/environment', {
+      headers: { Origin: origin },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(12_000)
+    });
+  } catch (error) {
+    console.error(`Clerk frontend connection failed with ${networkCode(error)}.`);
+    throw new Error();
+  }
+  console.log(`Clerk frontend environment returned HTTP ${environment.status}.`);
+  if (!environment.ok) throw new Error();
+  return frontend;
 }
 
 async function checkAccess(context, tenant, action, authorization) {
@@ -140,8 +174,8 @@ async function verifyEntry(browser, clerk, frontend, account, entry) {
 }
 
 async function main() {
-  const frontend = await checkConfiguration();
   const clerk = createClerkClient({ secretKey });
+  const frontend = await checkConfiguration(clerk);
   const browser = await chromium.launch();
   try {
     let passed = true;
