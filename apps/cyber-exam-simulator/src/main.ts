@@ -1,8 +1,9 @@
-import { DatePipe, PercentPipe } from '@angular/common';
+import { DatePipe, DOCUMENT, PercentPipe } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
 import { answerLabel } from '../shared/answer-label.mjs';
+import { QuestionTimer } from '../shared/question-timer.mjs';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
 
 interface Policy {
@@ -24,6 +25,10 @@ interface ProgressSummary {
   months: ProgressMonth[];
   domains: Domain[];
   missed: { id: string; prompt: string; count: number; attempt: string }[];
+  timing: {
+    questionsTimed: number; totalMilliseconds: number; averageMilliseconds: number;
+    slowest: { id: string; track: string; domain: string; prompt: string; count: number; averageMilliseconds: number }[];
+  };
 }
 interface Readiness {
   eligible: boolean; required: number; counts: { track: string; count: number }[];
@@ -85,6 +90,8 @@ class Simulator {
   private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  private readonly questionTimer = new QuestionTimer();
   private readonly setupHeading = viewChild<ElementRef<HTMLElement>>('setupHeading');
   private readonly certificationsHeading = viewChild<ElementRef<HTMLElement>>('certificationsHeading');
   private readonly questionHeading = viewChild<ElementRef<HTMLElement>>('questionHeading');
@@ -140,7 +147,12 @@ class Simulator {
         void this.openAttempt(current.id);
       }
     }, 1000);
-    this.destroy.onDestroy(() => clearInterval(timer));
+    const onVisibilityChange = () => this.syncQuestionTimer();
+    this.document.addEventListener('visibilitychange', onVisibilityChange);
+    this.destroy.onDestroy(() => {
+      clearInterval(timer);
+      this.document.removeEventListener('visibilitychange', onVisibilityChange);
+    });
     void this.run(async () => {
       await this.refresh();
       const catalog = this.catalog();
@@ -172,6 +184,7 @@ class Simulator {
   private async run(operation: () => Promise<void>) {
     if (this.busy()) return;
     this.busy.set(true);
+    this.syncQuestionTimer();
     this.error.set('');
     try {
       await operation();
@@ -179,7 +192,15 @@ class Simulator {
       this.error.set(error instanceof Error ? error.message : 'The request failed.');
     } finally {
       this.busy.set(false);
+      this.syncQuestionTimer();
     }
+  }
+
+  private syncQuestionTimer() {
+    const current = this.attempt();
+    this.questionTimer.setRunning(
+      current?.mode === 'exam' && current.status === 'active' && !this.busy() && !this.document.hidden
+    );
   }
 
   trackName(id: string) {
@@ -192,6 +213,18 @@ class Simulator {
 
   qualifyingCount(id: string) {
     return this.readinessData()?.counts.find(track => track.track === id)?.count ?? 0;
+  }
+
+  domainStrength(accuracy: number) {
+    if (accuracy >= 80) return 'Strong';
+    if (accuracy >= 60) return 'Developing';
+    return 'Weak';
+  }
+
+  questionDuration(milliseconds: number) {
+    if (milliseconds < 1000) return milliseconds < 100 ? '<0.1 s' : `${(milliseconds / 1000).toFixed(1)} s`;
+    const seconds = Math.round(milliseconds / 1000);
+    return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
   }
 
   openSetup(track: Track, mode: Attempt['mode']) {
@@ -246,6 +279,7 @@ class Simulator {
   }
 
   private showAttempt(attempt: Attempt) {
+    this.questionTimer.reset();
     this.emailReceipt.set(null);
     this.now.set(Date.now());
     this.attempt.set(attempt);
@@ -273,7 +307,7 @@ class Simulator {
     const active = this.attempt();
     if (!active) return;
     return this.run(async () => {
-      const updated = await this.request<Attempt>('attempt', { id: active.id, revision: active.revision, operation, value });
+      const updated = await this.saveAttemptAction(active, operation, value);
       this.showAttempt(updated);
       this.confirmation.set(null);
       if (operation === 'move' && updated.status === 'active') {
@@ -282,12 +316,26 @@ class Simulator {
     });
   }
 
+  private saveAttemptAction(attempt: Attempt, operation: string, value?: number) {
+    return this.request<Attempt>('attempt', {
+      id: attempt.id, revision: attempt.revision, operation, value,
+      ...(attempt.mode === 'exam' && { timingMs: this.questionTimer.milliseconds })
+    });
+  }
+
   leave() {
-    if (this.attempt()?.mode === 'exam' && this.view === 'home') this.clearSetup();
-    this.attempt.set(null);
-    this.emailReceipt.set(null);
-    this.confirmation.set(null);
-    return this.run(() => this.refresh());
+    return this.run(async () => {
+      const current = this.attempt();
+      if (current?.mode === 'exam') {
+        if (current.status === 'active') await this.saveAttemptAction(current, 'save');
+        if (this.view === 'home') this.clearSetup();
+      }
+      this.questionTimer.reset();
+      this.attempt.set(null);
+      this.emailReceipt.set(null);
+      this.confirmation.set(null);
+      await this.refresh();
+    });
   }
 }
 

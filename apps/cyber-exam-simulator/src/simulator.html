@@ -215,9 +215,42 @@
               </div>
               <div class="grid reporting">
                 <section class="panel">
-                  <h2>Domain performance</h2>
-                  @for (item of data.domains; track item.domain) {
-                    <div class="history-row"><span>{{ item.domain }}</span><strong>{{ item.correct }}/{{ item.total }} · {{ item.accuracy }}%</strong></div>
+                  <h2 id="domain-performance-title">Domain strengths and weaknesses</h2>
+                  <p class="muted">Strong at 80% or higher, developing at 60–79%, and weak below 60%.</p>
+                  <table class="domain-performance" aria-labelledby="domain-performance-title">
+                    <thead><tr><th scope="col">Domain</th><th scope="col">Correct</th><th scope="col">Strength</th></tr></thead>
+                    <tbody>
+                      @for (item of data.domains; track item.domain) {
+                        @let strength = domainStrength(item.accuracy);
+                        <tr>
+                          <th scope="row">{{ item.domain }}</th>
+                          <td><strong>{{ item.accuracy }}%</strong><small>{{ item.correct }} of {{ item.total }}</small></td>
+                          <td><span class="domain-strength" [attr.data-strength]="strength">{{ strength }}</span></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </section>
+                <section class="panel" aria-labelledby="question-timing-title">
+                  <h2 id="question-timing-title">Question timing</h2>
+                  @if (data.timing.questionsTimed) {
+                    <p class="muted">Time recorded while an exam question is visible. Each question counts once per exam.</p>
+                    <dl class="timing-summary">
+                      <div><dt>Questions timed</dt><dd>{{ data.timing.questionsTimed }}</dd></div>
+                      <div><dt>Average per question</dt><dd>{{ questionDuration(data.timing.averageMilliseconds) }}</dd></div>
+                      <div><dt>Total recorded time</dt><dd>{{ questionDuration(data.timing.totalMilliseconds) }}</dd></div>
+                    </dl>
+                    <h3 class="timing-subheading">Slowest questions by average time</h3>
+                    <ul class="timing-questions" role="list">
+                      @for (item of data.timing.slowest; track item.track + ':' + item.id) {
+                        <li>
+                          <div>{{ item.prompt }}<small>{{ trackName(item.track) }} · {{ item.domain }}</small></div>
+                          <div><strong>{{ questionDuration(item.averageMilliseconds) }}</strong><small>{{ item.count }} {{ item.count === 1 ? 'exam' : 'exams' }}</small></div>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="muted">No question timing was recorded for these exams. Take a timed exam to see your pacing here.</p>
                   }
                 </section>
                 <section class="panel">

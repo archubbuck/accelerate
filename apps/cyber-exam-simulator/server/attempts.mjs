@@ -159,6 +159,9 @@ export async function changeAttempt(client, body) {
         ? attempt.flags.filter(id => id !== question.id)
         : [...attempt.flags, question.id];
       break;
+    case 'save':
+      if (attempt.mode !== 'exam') throw new RequestError(400, 'Only exams can be saved.');
+      break;
     case 'reveal':
       if (attempt.mode !== 'study') throw new RequestError(400, 'Answers are revealed after submission.');
       if (!revealed) attempt.revealed.push(question.id);
@@ -177,17 +180,29 @@ export async function changeAttempt(client, body) {
       throw new RequestError(400, 'Invalid attempt action.');
   }
 
+  const timing = attempt.question_timing_ms;
+  if (attempt.mode === 'exam' && body.timingMs !== undefined) {
+    if (!Number.isSafeInteger(body.timingMs) || body.timingMs < 0) {
+      throw new RequestError(400, 'Question timing must be a nonnegative number of milliseconds.');
+    }
+    const recorded = Object.values(timing).reduce((total, value) => total + value, 0);
+    const budget = Math.min(Date.now(), attempt.deadline.getTime()) - attempt.started_at.getTime() - recorded;
+    const duration = Math.min(body.timingMs, budget);
+    if (duration > 0) timing[question.id] = (timing[question.id] ?? 0) + duration;
+  }
+
   const { rows } = await client.query(`UPDATE simulator_attempt SET
-      status = CASE WHEN deadline <= clock_timestamp() THEN 'expired' ELSE $2 END,
-      cursor = CASE WHEN deadline <= clock_timestamp() THEN cursor ELSE $3 END,
-      answers = CASE WHEN deadline <= clock_timestamp() THEN answers ELSE $4::jsonb END,
-      flags = CASE WHEN deadline <= clock_timestamp() THEN flags ELSE $5::jsonb END,
-      revealed = CASE WHEN deadline <= clock_timestamp() THEN revealed ELSE $6::jsonb END,
-      finished_at = CASE WHEN $2 <> 'active' OR deadline <= clock_timestamp() THEN now() ELSE NULL END,
+      status = CASE WHEN deadline <= statement_timestamp() THEN 'expired' ELSE $2 END,
+      cursor = CASE WHEN deadline <= statement_timestamp() THEN cursor ELSE $3 END,
+      answers = CASE WHEN deadline <= statement_timestamp() THEN answers ELSE $4::jsonb END,
+      flags = CASE WHEN deadline <= statement_timestamp() THEN flags ELSE $5::jsonb END,
+      revealed = CASE WHEN deadline <= statement_timestamp() THEN revealed ELSE $6::jsonb END,
+      question_timing_ms = CASE WHEN deadline <= statement_timestamp() THEN question_timing_ms ELSE $7::jsonb END,
+      finished_at = CASE WHEN $2 <> 'active' OR deadline <= statement_timestamp() THEN statement_timestamp() ELSE NULL END,
       revision = revision + 1
     WHERE id = $1 RETURNING *`, [
     attempt.id, attempt.status, attempt.cursor, JSON.stringify(attempt.answers),
-    JSON.stringify(attempt.flags), JSON.stringify(attempt.revealed)
+    JSON.stringify(attempt.flags), JSON.stringify(attempt.revealed), JSON.stringify(timing)
   ]);
   return present(rows[0]);
 }

@@ -272,6 +272,25 @@ button.secondary, button.answer { color: var(--acc-text); }
 .sample-label { font-size: .9rem; }
 select { font: inherit; color: var(--acc-text); background: var(--acc-surface); border: 1px solid var(--acc-control-border); border-radius: .5rem; padding: .45rem .6rem; }
 .reporting { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.domain-performance { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.domain-performance th, .domain-performance td { padding: .55rem .4rem; text-align: start; vertical-align: top; }
+.domain-performance th:first-child { padding-inline-start: 0; }
+.domain-performance td:last-child, .domain-performance th:last-child { padding-inline-end: 0; }
+.domain-performance thead { color: var(--acc-muted); }
+.domain-performance tbody tr, .timing-questions li { border-top: 1px solid var(--acc-border); }
+.domain-performance small, .timing-questions small { display: block; color: var(--acc-muted); }
+.domain-performance td:nth-child(2) { white-space: nowrap; }
+.domain-strength { display: inline-block; padding: .1rem .45rem; border: 1px solid currentColor; border-radius: 99px; }
+.domain-strength[data-strength="Strong"] { color: #94e0b4; }
+.domain-strength[data-strength="Developing"] { color: #ffd89e; }
+.domain-strength[data-strength="Weak"] { color: var(--acc-error-text); }
+.timing-summary { display: flex; flex-wrap: wrap; gap: .65rem 1.15rem; margin: 0 0 1rem; }
+.timing-summary dt { color: var(--acc-muted); font-size: .85rem; }
+.timing-summary dd { margin: .15rem 0 0; font-size: 1.15rem; font-weight: 700; }
+.timing-subheading { margin: 0 0 .45rem; font-size: 1rem; }
+.timing-questions { margin: 0; padding: 0; list-style: none; }
+.timing-questions li { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: .75rem; padding: .55rem 0; }
+.timing-questions li > :last-child { text-align: end; }
 .progress-charts { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 .progress-charts h2 { margin-bottom: .4rem; }
 .progress-charts p { margin-bottom: .75rem; }

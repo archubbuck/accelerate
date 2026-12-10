@@ -6,7 +6,7 @@ The preview uses original development questions based on 25 concepts in four set
 
 ## Develop and verify
 
-Install with `npm ci`. Apply `db/001-preview.sql`, `db/002-catalog-readiness.sql`, and `db/003-exam-report-email.sql` in order to a dedicated nonproduction PostgreSQL database as the schema owner after creating a limited `exam_runtime` login. Set `DATABASE_URL` to the runtime role's connection string, `EXAM_PREVIEW_ENABLED=1`, and `EXAM_SESSION_SECRET` to a strong random value of at least 32 characters. Keep local values in an untracked `.env.local`. Use `npm run dev:api` and `npm run dev` for the local API and app.
+Install with `npm ci`. Apply the numbered migrations in `db/` in order to a dedicated nonproduction PostgreSQL database as the schema owner after creating a limited `exam_runtime` login. Apply `db/004-question-timing.sql` before deploying question timing to an existing Preview database. Set `DATABASE_URL` to the runtime role's connection string, `EXAM_PREVIEW_ENABLED=1`, and `EXAM_SESSION_SECRET` to a strong random value of at least 32 characters. Keep local values in an untracked `.env.local`. Use `npm run dev:api` and `npm run dev` for the local API and app.
 
 Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` with `PREVIEW_ORIGIN` set to the deployed origin and `PREVIEW_ACCESS_COOKIE` supplied through the environment when Vercel Deployment Protection requires one. The hosted verification completes both exam lengths, checks answer reveal and repair of stale state via reload, and checks cross-learner authorization.
 

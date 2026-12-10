@@ -5,6 +5,7 @@ import { present, sampleQuestions } from '../server/attempts.mjs';
 import { questions } from '../server/questions.mjs';
 import { summarize } from '../server/reporting.mjs';
 import { newSession, previewEnabled, readSession } from '../server/session.mjs';
+import { QuestionTimer } from '../shared/question-timer.mjs';
 
 test('trial and overlapping grants resolve independent study and exam limits', () => {
   assert.deepEqual(policyFor(tenants['trial-lab']), {
@@ -112,4 +113,47 @@ test('progress separates answered and correct totals, with scored misses and ela
   assert.equal(unanswered.score, 0);
   assert.equal(unanswered.accuracy, null);
   assert.equal(summarize([]).completed, 0);
+});
+
+test('question time accumulates across visible segments and resets after saving', () => {
+  let time = 1000;
+  const timer = new QuestionTimer(() => time);
+  timer.setRunning(true);
+  time += 1500;
+  timer.setRunning(false);
+  time += 30_000;
+  timer.setRunning(false);
+  assert.equal(timer.milliseconds, 1500);
+  timer.setRunning(true);
+  time += 250;
+  timer.setRunning(true);
+  time += 250;
+  timer.setRunning(false);
+  assert.equal(timer.milliseconds, 2000);
+  timer.reset();
+  assert.equal(timer.milliseconds, 0);
+});
+
+test('question timing aggregates recorded observations without counting older untimed attempts', () => {
+  const set = questions.slice(0, 3);
+  const [first, second] = set;
+  const row = {
+    id: 'timed', track: 'isc2-cc', mode: 'exam', status: 'submitted',
+    started_at: new Date('2026-12-10T00:00:00Z'), finished_at: new Date('2026-12-10T00:01:00Z'),
+    questions: set, answers: {}, flags: []
+  };
+  const report = summarize([
+    { ...row, question_timing_ms: { [first.id]: 7000, [second.id]: 1000 } },
+    { ...row, id: 'repeated', question_timing_ms: { [first.id]: 3000 } },
+    { ...row, id: 'untimed' }
+  ]);
+  assert.equal(report.completed, 3);
+  assert.equal(report.timing.questionsTimed, 3);
+  assert.equal(report.timing.totalMilliseconds, 11_000);
+  assert.equal(report.timing.averageMilliseconds, 3667);
+  assert.deepEqual(report.timing.slowest.map(item => [item.id, item.count, item.averageMilliseconds]),
+    [[first.id, 2, 5000], [second.id, 1, 1000]]);
+  assert.deepEqual(summarize([row]).timing, {
+    questionsTimed: 0, totalMilliseconds: 0, averageMilliseconds: 0, slowest: []
+  });
 });

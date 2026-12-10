@@ -24,10 +24,23 @@ export function summarize(rows) {
   const domains = new Map();
   const missed = new Map();
   const months = new Map();
+  const timings = new Map();
+  let questionsTimed = 0;
+  let totalMilliseconds = 0;
   for (const row of rows) {
     const month = row.finished_at.toISOString().slice(0, 7);
     months.set(month, (months.get(month) ?? 0) + 1);
     for (const q of row.questions) {
+      const milliseconds = row.question_timing_ms?.[q.id];
+      if (Number.isSafeInteger(milliseconds) && milliseconds > 0) {
+        const key = `${row.track}:${q.id}`;
+        const item = timings.get(key) ?? { id: q.id, track: row.track, domain: q.domain, prompt: q.prompt, count: 0, total: 0 };
+        item.count++;
+        item.total += milliseconds;
+        timings.set(key, item);
+        questionsTimed++;
+        totalMilliseconds += milliseconds;
+      }
       const domain = domains.get(q.domain) ?? { domain: q.domain, total: 0, correct: 0, unanswered: 0 };
       domain.total++;
       if (row.answers[q.id] === q.correct) domain.correct++;
@@ -64,7 +77,15 @@ export function summarize(rows) {
     domains: [...domains.values()].map(domain => ({
       ...domain, accuracy: percent(domain.correct, domain.total)
     })).sort((a, b) => a.accuracy - b.accuracy || a.domain.localeCompare(b.domain)),
-    missed: [...missed.values()].sort((a, b) => b.count - a.count).slice(0, 5)
+    missed: [...missed.values()].sort((a, b) => b.count - a.count).slice(0, 5),
+    timing: {
+      questionsTimed,
+      totalMilliseconds,
+      averageMilliseconds: questionsTimed ? Math.round(totalMilliseconds / questionsTimed) : 0,
+      slowest: [...timings.values()].map(({ total, ...item }) => ({
+        ...item, averageMilliseconds: Math.round(total / item.count)
+      })).sort((a, b) => b.averageMilliseconds - a.averageMilliseconds).slice(0, 5)
+    }
   };
 }
 
