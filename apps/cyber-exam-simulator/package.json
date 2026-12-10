@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
     "verify": "node test/verify-preview.mjs",
+    "verify:feedback": "node test/verify-feedback.mjs",
     "verify:smoke": "node test/smoke-preview.mjs",
     "dev:api": "node --env-file-if-exists=.env.local server/dev.mjs"
   },

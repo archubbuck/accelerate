@@ -4,6 +4,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
 import { answerLabel } from '../shared/answer-label.mjs';
 import { QuestionTimer } from '../shared/question-timer.mjs';
+import { FeedbackPage } from './feedback-page';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
 
 interface Policy {
@@ -55,7 +56,7 @@ type EmailReceipt =
   | { status: 'captured'; recipient: string; filename: string }
   | { status: 'accepted' };
 interface History { id: string; track: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
-type LearnerView = 'home' | 'history' | 'progress' | 'readiness';
+type LearnerView = 'home' | 'history' | 'progress' | 'readiness' | 'feedback';
 
 @Component({
   standalone: true,
@@ -83,7 +84,7 @@ class Landing {}
 
 @Component({
   standalone: true,
-  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart],
+  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, FeedbackPage],
   templateUrl: './simulator.html'
 })
 class Simulator {
@@ -374,6 +375,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
   { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
+  { path: 't/:tenant/feedback', component: Simulator, data: { view: 'feedback' }, title: 'Feedback | Certification Practice' },
   { path: 't/:tenant', component: Simulator, runGuardsAndResolvers: 'always', title: 'Certification Practice' },
   { path: '**', redirectTo: '' }
 ])] }).catch(console.error);

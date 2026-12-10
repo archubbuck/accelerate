@@ -8,6 +8,7 @@
     { "source": "/t/:tenant/exam-history", "destination": "/index.html" },
     { "source": "/t/:tenant/progress", "destination": "/index.html" },
     { "source": "/t/:tenant/readiness", "destination": "/index.html" },
+    { "source": "/t/:tenant/feedback", "destination": "/index.html" },
     { "source": "/api/v1/tenants/:tenant/:action", "destination": "/api/simulator?tenant=:tenant&action=:action" },
     { "source": "/api/(.*)", "destination": "/api/404" }
   ],
