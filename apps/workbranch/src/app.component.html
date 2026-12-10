@@ -17,7 +17,7 @@
       (pointerup)="endGesture($event)" (pointercancel)="clearGesture($event)"
       (lostpointercapture)="clearGesture($event)" (keydown)="canvasKey($event)">
 
-      <p id="canvas-help" class="canvas-help">Drag the canvas or use the arrow keys to pan. Scroll to zoom. Select a node to edit it, or use Change parent to adjust its link.</p>
+      <p id="canvas-help" class="canvas-help">Drag the canvas or use the arrow keys to pan. Pinch or use the mouse wheel to zoom. Select a node to edit it, or use Change parent to adjust its link.</p>
       <p class="canvas-help" role="status">{{ linkNotice() }}</p>
 
       <div class="world" [style.transform]="'translate(' + view().x + 'px,' + view().y + 'px) scale(' + view().scale + ')'">

@@ -34,6 +34,7 @@ export class AppComponent {
   private readonly changeParentButton = viewChild<ElementRef<HTMLButtonElement>>('changeParentButton');
   readonly showTable = inject(ActivatedRoute).snapshot.data['showTable'] === true;
   private gesture?: Gesture;
+  private readonly touches = new Map<number, Point>();
   private focusBeforeEditor?: HTMLElement;
   readonly view = signal<View>({ x: 0, y: 0, scale: 1 });
   readonly size = signal({ width: 0, height: 0 });
@@ -107,8 +108,12 @@ export class AppComponent {
     });
     observer.observe(viewport);
     const wheel = (event: WheelEvent) => {
+      const { deltaMode, deltaY } = event;
+      if (!deltaY) return;
       event.preventDefault();
-      this.zoom(Math.exp(-event.deltaY * 0.002), this.viewportPoint(event));
+      const pixelsPerUnit = deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+        : deltaMode === WheelEvent.DOM_DELTA_PAGE ? viewport.clientHeight : 1;
+      this.zoom(Math.exp(-deltaY * pixelsPerUnit * 0.002), this.viewportPoint(event));
     };
     viewport.addEventListener('wheel', wheel, { passive: false });
     this.destroyRef.onDestroy(() => {
@@ -132,12 +137,12 @@ export class AppComponent {
     });
   }
 
-  zoom(factor: number, at = this.viewCenter()): void {
+  zoom(factor: number, at = this.viewCenter(), from = at): void {
     this.view.update(view => {
       const scale = Math.min(2, Math.max(0.15, view.scale * factor));
       return {
-        x: at.x - (at.x - view.x) * scale / view.scale,
-        y: at.y - (at.y - view.y) * scale / view.scale,
+        x: at.x - (from.x - view.x) * scale / view.scale,
+        y: at.y - (from.y - view.y) * scale / view.scale,
         scale,
       };
     });
@@ -284,18 +289,39 @@ export class AppComponent {
   }
 
   beginGesture(event: PointerEvent): void {
-    if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+    if (event.button !== 0 || !(event.target instanceof Element)) return;
     if (event.target.closest('[data-canvas-control]')) return;
+    const point = this.viewportPoint(event);
+    const viewport = this.viewport()!.nativeElement;
+    if (event.pointerType === 'touch') {
+      if (this.gesture && !this.touches.has(this.gesture.pointerId)) return;
+      this.touches.set(event.pointerId, point);
+      if (this.touches.size > 1) {
+        this.resetGesture();
+        // Route releases to the canvas so a pinch that started on a node cannot activate it.
+        for (const pointerId of this.touches.keys()) viewport.setPointerCapture(pointerId);
+        return;
+      }
+    } else if (!event.isPrimary || this.touches.size) {
+      return;
+    }
     const id = event.target.closest<HTMLElement>('[data-node-id]')?.dataset['nodeId'];
     const item = this.items().find(candidate => candidate.id === id);
-    this.gesture = { pointerId: event.pointerId, start: this.viewportPoint(event), view: this.view(), item, moved: false };
-    if (!item) this.viewport()!.nativeElement.setPointerCapture(event.pointerId);
+    this.gesture = { pointerId: event.pointerId, start: point, view: this.view(), item, moved: false };
+    if (!item) viewport.setPointerCapture(event.pointerId);
   }
 
   moveGesture(event: PointerEvent): void {
+    const isTrackedTouch = this.touches.has(event.pointerId);
+    if (isTrackedTouch && this.touches.size > 1) {
+      this.movePinch(event);
+      return;
+    }
     const gesture = this.gesture;
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    if (!isTrackedTouch && gesture?.pointerId !== event.pointerId) return;
     const point = this.viewportPoint(event);
+    if (isTrackedTouch) this.touches.set(event.pointerId, point);
+    if (gesture?.pointerId !== event.pointerId) return;
     const dx = point.x - gesture.start.x;
     const dy = point.y - gesture.start.y;
     if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
@@ -316,17 +342,39 @@ export class AppComponent {
     this.view.set({ ...gesture.view, x: gesture.view.x + dx, y: gesture.view.y + dy });
   }
 
+  private movePinch(event: PointerEvent): void {
+    const [previousA, previousB] = this.touches.values();
+    this.touches.set(event.pointerId, this.viewportPoint(event));
+    const [nextA, nextB] = this.touches.values();
+    if (previousA === nextA && previousB === nextB) return;
+
+    const previousDistance = Math.max(1, Math.hypot(previousA.x - previousB.x, previousA.y - previousB.y));
+    const nextDistance = Math.max(1, Math.hypot(nextA.x - nextB.x, nextA.y - nextB.y));
+    this.zoom(
+      nextDistance / previousDistance,
+      { x: (nextA.x + nextB.x) / 2, y: (nextA.y + nextB.y) / 2 },
+      { x: (previousA.x + previousB.x) / 2, y: (previousA.y + previousB.y) / 2 },
+    );
+  }
+
   endGesture(event: PointerEvent): void {
     const gesture = this.gesture;
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
-    const preview = this.preview();
-    if (preview) this.store.move(preview.id, { x: preview.x, y: preview.y });
-    if (!gesture.moved && !gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
+    if (gesture?.pointerId === event.pointerId) {
+      const preview = this.preview();
+      if (preview) this.store.move(preview.id, { x: preview.x, y: preview.y });
+      if (!gesture.moved && !gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
+    }
     this.clearGesture(event);
   }
 
   clearGesture(event: PointerEvent): void {
-    if (this.gesture?.pointerId !== event.pointerId) return;
+    // A node can lose its implicit touch capture when the canvas takes over.
+    if (event.type === 'lostpointercapture' && event.target !== event.currentTarget) return;
+    this.touches.delete(event.pointerId);
+    if (this.gesture?.pointerId === event.pointerId) this.resetGesture();
+  }
+
+  private resetGesture(): void {
     this.gesture = undefined;
     this.preview.set(null);
     this.dragging.set(false);
