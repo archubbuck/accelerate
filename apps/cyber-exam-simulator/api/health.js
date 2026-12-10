@@ -8,6 +8,14 @@ export default async function handler(_req, res) {
         relation.relforcerowsecurity
         AND row_security_active(relation.oid)
         AND NOT pg_has_role(relation.relowner, 'USAGE')
+      ) AND (
+        SELECT count(*) = 3
+        FROM pg_policy
+        WHERE (polrelid, polname) IN (
+          (to_regclass('public.simulator_membership'), 'simulator_membership_dashboard'),
+          (to_regclass('public.simulator_attempt'), 'simulator_attempt_dashboard'),
+          (to_regclass('public.simulator_support_ticket'), 'simulator_support_ticket_dashboard')
+        )
       ) AS ready
       FROM pg_class AS relation
       WHERE relation.oid IN (

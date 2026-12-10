@@ -21,7 +21,7 @@ interface Track {
   id: string; name: string; summary: string; exam: boolean; study: boolean;
   examCount: number; examMinutes: number; studyLimit: number; sample: boolean;
 }
-interface Catalog { name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[] }
+interface Catalog { adminWorkspace: boolean; name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[] }
 interface Domain { domain: string; total: number; correct: number; accuracy: number }
 interface ProgressSummary {
   completed: number; passed: number; average: number; best: number; latest: number;
@@ -374,6 +374,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
   { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
+  { path: 't/:tenant/admin', loadComponent: () => import('./admin-workspace').then(module => module.AdminWorkspace), title: 'Admin workspace | Certification Practice' },
   { path: 't/:tenant/support-queue/:ticketId', component: SupportQueue, title: 'Staff Ticket | Certification Practice' },
   { path: 't/:tenant/support-queue', component: SupportQueue, title: 'Support Queue | Certification Practice' },
   { path: 't/:tenant/support/:ticketId', component: Simulator, data: { view: 'support' }, title: 'Support Ticket | Certification Practice' },
