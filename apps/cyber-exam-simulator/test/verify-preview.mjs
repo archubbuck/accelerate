@@ -11,8 +11,10 @@ const keys = new Map([...questions, ...Object.values(trackQuestions).flat()].map
 
 function learner(tenant) {
   let cookie;
-  return async (action, { body, id, status = 200, pdf = false } = {}) => {
-    const response = await fetch(`${origin}/api/v1/tenants/${tenant}/${action}${id ? `?id=${id}` : ''}`, {
+  return async (action, { body, id, query, status = 200, pdf = false } = {}) => {
+    const params = new URLSearchParams(query);
+    if (id) params.set('id', id);
+    const response = await fetch(`${origin}/api/v1/tenants/${tenant}/${action}${params.size ? `?${params}` : ''}`, {
       headers: {
         ...(access || cookie ? { cookie: [access, cookie].filter(Boolean).join('; ') } : {}),
         ...(body && { 'Content-Type': 'application/json', Origin: origin })
@@ -145,7 +147,7 @@ async function verify(tenant, count, minutes, grants) {
   assert.equal(dashboard.all.completed, initialReadiness.required + 1);
   console.log(`${tenant}: ${count} questions, ${minutes} minutes, study/reveal, resume, scored review, catalog, progress, readiness, PDF and email capture verified`);
   const [report] = (await request('readiness')).reports;
-  return { request, id: exam.id, reportId: report?.id };
+  return { request, id: exam.id, question: exam.review[0].id, reportId: report?.id };
 }
 
 const headers = access ? { cookie: access } : {};
@@ -194,7 +196,7 @@ for (const { request } of [trial, basic]) {
   await request('support-tickets', { body: { ...draft, subject: '  ' }, status: 400 });
 }
 
-const examContext = { type: 'exam', id: trial.id };
+const examContext = { type: 'exam', id: trial.id, question: trial.question };
 const readinessContext = { type: 'readiness', id: basic.reportId };
 assert.ok(readinessContext.id, 'The Basic tenant has a readiness report to link');
 const trialOptions = await trial.request('support-context');
@@ -203,6 +205,15 @@ assert.ok(!trialOptions.attempts.some(item => item.id === basic.id));
 assert.deepEqual(trialOptions.reports, []);
 assert.ok((await basic.request('support-context')).reports.some(item => item.id === readinessContext.id));
 assert.deepEqual(await anotherTrialLearner('support-context'), { attempts: [], reports: [] });
+const questionLink = { id: trial.id, query: { type: 'exam', question: trial.question } };
+const prefill = (await trial.request('support-context', questionLink)).prefill;
+assert.equal(prefill.questionNumber, 1);
+assert.equal(prefill.question, trial.question);
+await basic.request('support-context', { ...questionLink, status: 404 });
+await anotherTrialLearner('support-context', { ...questionLink, status: 404 });
+const reportLink = { id: basic.reportId, query: { type: 'readiness' } };
+assert.equal((await basic.request('support-context', reportLink)).prefill.id, basic.reportId);
+await trial.request('support-context', { ...reportLink, status: 404 });
 
 const examDraft = { ...draft, context: examContext };
 const [examTicket, retry] = await Promise.all([
@@ -210,6 +221,7 @@ const [examTicket, retry] = await Promise.all([
   trial.request('support-tickets', { body: examDraft })
 ]);
 assert.deepEqual(retry, examTicket);
+assert.equal(examTicket.context.questionNumber, 1);
 assert.equal(examTicket.status, 'open');
 assert.match(examTicket.reference, /^SUP-\d+$/);
 await trial.request('support-tickets', { body: { ...examDraft, priority: 'high' }, status: 409 });

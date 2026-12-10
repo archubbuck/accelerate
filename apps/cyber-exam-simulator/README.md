@@ -12,7 +12,7 @@ Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` w
 
 The Vercel project root is `apps/cyber-exam-simulator`. Set runtime variables only in Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
 
-Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all seven tenant data tables.
+Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all eight tenant data tables.
 
 
 ## Exam report delivery
@@ -31,8 +31,16 @@ Staff sign-in is available in protected Preview with configured synthetic accoun
 
 Run `npm run verify:support-triage` with the same Preview origin and optional access cookie. Set `EXAM_SUPPORT_TEST_TRIAL_TOKEN` and `EXAM_SUPPORT_TEST_BASIC_TOKEN` in the test client to the tokens for the configured synthetic staff accounts.
 
+### Issue links and notifications
+
+Apply `db/009-support-context-mail.sql` before deploying contextual reports and support email. Scored exams, individual reviewed questions, and readiness reports can open a ticket with verified context. The app stores the question identifier without copying the question into the ticket.
+
+Support notifications default to capture mode. A new ticket queues a notice for the tenant staff inbox. Each staff reply queues a notice for the learner test inbox. The messages include only the ticket reference and where to view it. In protected Preview, set `EXAM_SUPPORT_MAIL_MODE=resend`, `EXAM_SUPPORT_FROM`, `RESEND_API_KEY`, and `EXAM_SUPPORT_MAILBOXES` as a JSON map of tenant slugs to `{"staff":"<approved test address>","learner":"<approved test address>"}` records. The learner mailbox is a synthetic Preview destination shared by test learners in that tenant.
+
+The app attempts delivery after commit. The staff queue can retry one pending email at a time. Resend retries use the original payload and deduplication key for at most 23 hours from the first attempt. A change to the configured sender or recipient pauses that notification. Run `npm run verify:support-mail` with `DATABASE_URL` pointing to a disposable local test database with the migrations applied. It injects a fake provider and exercises the failure and retry path.
+
 ## Learner feedback
 
-Apply `db/009-feedback-context.sql` to an existing Preview database before deploying contextual feedback. Learners can report a question from a scored review or submit feedback on a generated readiness report. Both actions use the same form as the Feedback page and keep the linked context in submission history.
+Apply `db/010-feedback-context.sql` to an existing Preview database before deploying contextual feedback. Learners can report a question from a scored review or submit feedback on a generated readiness report. Both actions use the same form as the Feedback page and keep the linked context in submission history.
 
 Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam, question, and readiness context ownership, retry deduplication, and pagination.
