@@ -15,7 +15,7 @@ export function inviteDigest(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
-export async function directory(client, { before, search }) {
+export async function directory(client, { before, search }, { enrolledOnly = false } = {}) {
   if (before != null && (typeof before !== 'string' || !/^[01]:/.test(before) || !uuid.test(before.slice(2)))) {
     throw new RequestError(400, 'Invalid directory page.');
   }
@@ -26,7 +26,7 @@ export async function directory(client, { before, search }) {
     WITH entries AS (
       SELECT 0 AS group_order, id, name, email,
         CASE WHEN expires_at <= now() THEN 'expired' ELSE 'invited' END AS status, expires_at AS "expiresAt"
-      FROM simulator_learner_invitation WHERE learner IS NULL
+      FROM simulator_learner_invitation WHERE learner IS NULL AND NOT $5::boolean
       UNION ALL
       SELECT 1, m.learner, i.name, i.email, 'active', NULL
       FROM simulator_membership m
@@ -36,7 +36,7 @@ export async function directory(client, { before, search }) {
     WHERE ($1::text IS NULL OR strpos(lower(concat_ws(' ', name, email, id::text)), $1) > 0)
       AND ($2::int IS NULL OR (group_order, id) > ($2, $3::uuid))
     ORDER BY group_order, id LIMIT $4
-  `, [search?.trim().toLowerCase() || null, before ? Number(before[0]) : null, before?.slice(2) ?? null, pageSize + 1]);
+  `, [search?.trim().toLowerCase() || null, before ? Number(before[0]) : null, before?.slice(2) ?? null, pageSize + 1, enrolledOnly]);
   const last = rows[pageSize - 1];
   return {
     items: rows.slice(0, pageSize).map(({ group_order, ...item }) => item),

@@ -33,6 +33,7 @@ export class AdminWorkspace {
     const dashboard = this.dashboard();
     if (dashboard.state !== 'ready') return [];
     const tools = [
+      { permission: 'admin.certifications.read', label: 'Certification access roster', description: 'See learner access to timed exams and study.', route: ['admin', 'certification-access'] },
       { permission: 'admin.users.read', label: 'User directory', description: 'Find learners and create invitations.', route: ['admin', 'users'] },
       { permission: 'support.read', label: 'Support queue', description: 'Review and assign learner tickets.', route: ['support-queue'] },
       { permission: 'feedback.review', label: 'Feedback review', description: 'Review learner feedback and its linked context.', route: ['feedback-queue'] }

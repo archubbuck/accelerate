@@ -1,5 +1,6 @@
 import { billingAvailable, billingStatus, hasPaidAccess, paidTrack, startBilling } from '../server/billing.mjs';
-import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
+import { certificationRoster } from '../server/certification-roster.mjs';
+import { tenants, policyFor, catalogFor, applySubscriptionGate } from '../server/catalog.mjs';
 import { createFeedback, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
 import { assignSupportTicket, latestAssignment } from '../server/support-assignment.mjs';
 import { acceptInvitation, directory, inviteDigest, issueInvitation } from '../server/learner-invitations.mjs';
@@ -34,9 +35,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET' && action === 'catalog') {
       const paid = paidTrack();
       const entitled = paid && learner && await scoped(tenant, learner, hasPaidAccess);
-      const tracks = catalogFor(policy).map(track => track.id === paid
-        ? { ...track, locked: !entitled, exam: track.exam && Boolean(entitled), study: track.study && Boolean(entitled) }
-        : track);
+      const tracks = catalogFor(policy).map(track => applySubscriptionGate(track, track.id === paid, Boolean(entitled)));
       const staff = readStaffPrincipal(req.headers.cookie, tenant);
       return res.json({ ...settings, policy, tracks, signedIn: Boolean(learner), billingAvailable: billingAvailable(),
         adminWorkspace: staff?.permissions.includes('admin.dashboard.read') ?? false });
@@ -71,6 +70,12 @@ export default async function handler(req, res) {
         const staff = signOut ? null : readStaffPrincipal(cookie.split(';', 1)[0], tenant);
         return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
       }
+    }
+    if (action === 'certification-roster') {
+      if (req.method !== 'GET') throw new RequestError(405, 'This roster is read-only.');
+      const staff = staffContext(req, tenant, 'admin.certifications.read');
+      return res.json(await scoped(tenant, '', client => certificationRoster(client, tenant, policy, req.query),
+        { rosterAdmin: staff.id }));
     }
     if (action === 'admin-users') {
       if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');

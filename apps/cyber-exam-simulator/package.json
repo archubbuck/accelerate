@@ -16,6 +16,7 @@
     "verify:smoke": "node test/smoke-preview.mjs",
     "verify:staff-operations": "node test/verify-staff-operations.mjs",
     "verify:invitations": "node test/verify-invitations.mjs",
+    "verify:roster": "node test/verify-certification-roster.mjs",
     "verify:admin": "node test/verify-admin.mjs",
     "verify:support-mail": "node test/verify-support-mail.mjs",
     "verify:support-triage": "node test/verify-support-triage.mjs",

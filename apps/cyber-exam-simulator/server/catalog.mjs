@@ -43,3 +43,9 @@ export function trackPolicy(policy, id) {
 export function catalogFor(policy) {
   return Object.entries(tracks).map(([id, track]) => ({ id, ...track, ...trackPolicy(policy, id) }));
 }
+
+
+export function applySubscriptionGate(rules, subscriptionRequired, entitled) {
+  if (!subscriptionRequired) return rules;
+  return { ...rules, locked: !entitled, exam: rules.exam && entitled, study: rules.study && entitled };
+}

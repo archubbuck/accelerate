@@ -9,12 +9,15 @@ export default async function handler(_req, res) {
         AND row_security_active(relation.oid)
         AND NOT pg_has_role(relation.relowner, 'USAGE')
       ) AND (
-        SELECT count(*) = 3
+        SELECT count(*) = 6
         FROM pg_policy
         WHERE (polrelid, polname) IN (
           (to_regclass('public.simulator_membership'), 'simulator_membership_dashboard'),
           (to_regclass('public.simulator_attempt'), 'simulator_attempt_dashboard'),
-          (to_regclass('public.simulator_support_ticket'), 'simulator_support_ticket_dashboard')
+          (to_regclass('public.simulator_support_ticket'), 'simulator_support_ticket_dashboard'),
+          (to_regclass('public.simulator_membership'), 'simulator_membership_roster_read'),
+          (to_regclass('public.simulator_learner_invitation'), 'simulator_invitation_roster_read'),
+          (to_regclass('public.simulator_billing'), 'simulator_billing_roster_read')
         )
       ) AS ready
       FROM pg_class AS relation
