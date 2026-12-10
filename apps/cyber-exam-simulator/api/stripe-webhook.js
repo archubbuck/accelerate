@@ -3,7 +3,7 @@ import { billingAvailable, syncStripeEvent, verifyStripeEvent } from '../server/
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!previewEnabled() || !billingAvailable() || req.method !== 'POST') {
+  if ((!previewEnabled() && process.env.VERCEL_ENV !== 'production') || !billingAvailable() || req.method !== 'POST') {
     return res.status(404).json({ error: 'Endpoint unavailable.' });
   }
 

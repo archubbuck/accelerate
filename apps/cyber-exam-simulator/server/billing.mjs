@@ -1,5 +1,7 @@
 import Stripe from 'stripe';
-import { tenants, tracks } from './catalog.mjs';
+import { tenants } from './catalog.mjs';
+import { subscriptionBank, subscriptionTracks } from './exam-content.mjs';
+import { productionIdentityConfig } from './production-identity.mjs';
 import { scoped } from './database.mjs';
 
 const watchedEvents = new Set([
@@ -8,10 +10,12 @@ const watchedEvents = new Set([
 ]);
 const ended = new Set(['canceled', 'incomplete_expired']);
 
-export function paidTrack() {
-  const track = process.env.EXAM_STRIPE_PAID_TRACK;
-  return process.env.VERCEL_ENV !== 'production'
-    && Object.hasOwn(tracks, track) && track !== 'comptia-network' ? track : null;
+const liveMode = () => process.env.VERCEL_ENV === 'production';
+
+export function checkoutEnabled() {
+  return process.env.EXAM_STRIPE_CHECKOUT_ENABLED === '1'
+    && (!liveMode() || process.env.EXAM_STRIPE_LIVE_CHECKOUT_ENABLED === '1')
+    && subscriptionTracks.some(track => subscriptionBank(track).length > 0);
 }
 
 function config() {
@@ -19,7 +23,10 @@ function config() {
   const price = process.env.EXAM_STRIPE_PRICE;
   const secret = process.env.EXAM_STRIPE_WEBHOOK_SECRET;
   const origin = process.env.EXAM_STRIPE_RETURN_ORIGIN;
-  if (!paidTrack() || !/^(sk|rk)_test_/.test(key ?? '')
+  const live = liveMode();
+  const keyPrefix = live ? /^(sk|rk)_live_/ : /^(sk|rk)_test_/;
+  const identity = live ? productionIdentityConfig() : null;
+  if ((live && (!identity || identity.origin !== origin)) || !keyPrefix.test(key ?? '')
     || !price?.startsWith('price_') || !secret?.startsWith('whsec_')) return null;
   try {
     const url = new URL(origin);
@@ -27,7 +34,7 @@ function config() {
   } catch {
     return null;
   }
-  return { key, price, secret, origin };
+  return { key, price, secret, origin, live };
 }
 
 export function billingAvailable() {
@@ -40,12 +47,12 @@ const lockLearner = (client, tenant, learner) =>
   client.query("SELECT pg_advisory_xact_lock(hashtextextended('billing:' || $1 || ':' || $2, 0))", [tenant, learner]);
 
 async function billingRow(client) {
-  const { rows: [record] } = await client.query('SELECT * FROM simulator_billing');
+  const { rows: [record] } = await client.query('SELECT * FROM simulator_billing WHERE live_mode = $1', [liveMode()]);
   return record;
 }
 
 export async function hasPaidAccess(client) {
-  const { rows: [record] } = await client.query('SELECT paid_through > clock_timestamp() AS active FROM simulator_billing');
+  const { rows: [record] } = await client.query('SELECT paid_through > clock_timestamp() AS active FROM simulator_billing WHERE live_mode = $1', [liveMode()]);
   return record?.active === true;
 }
 
@@ -53,6 +60,7 @@ export async function billingStatus(client) {
   const record = await billingRow(client);
   return {
     available: billingAvailable(),
+    canCheckout: checkoutEnabled() && billingAvailable(),
     canManage: Boolean(record),
     subscribed: Boolean(record?.stripe_subscription && !ended.has(record.subscription_status)),
     hasPaidAccess: Boolean(record?.paid_through && record.paid_through.getTime() > Date.now()),
@@ -63,6 +71,9 @@ export async function billingStatus(client) {
 }
 
 export async function startBilling(client, tenant, learner, action) {
+  if (action === 'billing-checkout' && !checkoutEnabled()) {
+    return { status: 503, error: 'New subscriptions are paused.' };
+  }
   const settings = config();
   if (!settings) return { status: 503, error: 'Sandbox billing is unavailable.' };
   const stripe = stripeFor(settings);
@@ -81,9 +92,9 @@ export async function startBilling(client, tenant, learner, action) {
   if (!record) {
     const customer = await stripe.customers.create({
       metadata: { simulator_tenant: tenant, simulator_learner: learner }
-    }, { idempotencyKey: 'exam-customer:' + tenant + ':' + learner });
-    await client.query('INSERT INTO simulator_billing (tenant, learner, stripe_customer) VALUES ($1, $2, $3)',
-      [tenant, learner, customer.id]);
+    }, { idempotencyKey: 'exam-customer:' + tenant + ':' + learner + ':' + settings.live });
+    await client.query('INSERT INTO simulator_billing (tenant, learner, stripe_customer, live_mode) VALUES ($1, $2, $3, $4)',
+      [tenant, learner, customer.id, settings.live]);
     record = { stripe_customer: customer.id };
   }
 
@@ -129,7 +140,7 @@ function subscriptionId(event) {
 
 export async function syncStripeEvent(event) {
   const settings = config();
-  if (!settings || event.livemode !== false || !watchedEvents.has(event.type)) return;
+  if (!settings || event.livemode !== settings.live || !watchedEvents.has(event.type)) return;
   const customerId = event.data.object.customer;
   const id = subscriptionId(event);
   if (typeof customerId !== 'string' || typeof id !== 'string') return;
@@ -145,7 +156,7 @@ export async function syncStripeEvent(event) {
     const record = await billingRow(client);
     if (record?.stripe_customer !== customerId) return;
     const subscription = await stripe.subscriptions.retrieve(id, { expand: ['latest_invoice'] });
-    if (subscription.customer !== customerId || subscription.livemode !== false) return;
+    if (subscription.customer !== customerId || subscription.livemode !== settings.live) return;
 
     const item = subscription.items.data.find(entry => entry.price.id === settings.price);
     const sameSubscription = record.stripe_subscription === subscription.id;

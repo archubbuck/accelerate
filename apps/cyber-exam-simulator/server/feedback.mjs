@@ -1,3 +1,4 @@
+import { hasPaidAccess } from './billing.mjs';
 import { randomUUID } from 'node:crypto';
 import { RequestError } from './attempts.mjs';
 import { reviewStudyResource } from './study-resources.mjs';
@@ -132,7 +133,7 @@ export async function createFeedback(client, tenant, learner, body) {
   let resource;
   if (attemptId) {
     const { rows: [attempt] } = await client.query(`
-      SELECT track, question.value, question.position::integer AS "questionPosition", answers -> $2::text AS selected
+      SELECT track, requires_subscription, question.value, question.position::integer AS "questionPosition", answers -> $2::text AS selected
       FROM simulator_attempt
       LEFT JOIN LATERAL (
         SELECT value, position FROM jsonb_array_elements(questions) WITH ORDINALITY AS question(value, position)
@@ -141,6 +142,9 @@ export async function createFeedback(client, tenant, learner, body) {
       WHERE id = $1 AND ${scored}
     `, [attemptId, questionId]);
     if (!attempt) throw new RequestError(404, 'That scored exam is unavailable.');
+    if (questionId && attempt.requires_subscription && !await hasPaidAccess(client)) {
+      throw new RequestError(403, 'A subscription is required for this certification.');
+    }
     questionPosition = attempt.questionPosition;
     if (questionId && questionPosition === null) throw new RequestError(404, 'That question is unavailable in this exam.');
     if (studyResourceId) {

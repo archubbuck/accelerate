@@ -1,3 +1,5 @@
+import { sampleBank, subscriptionBank, subscriptionTracks } from './exam-content.mjs';
+
 export const tenants = {
   'trial-lab': { name: 'Fieldstone Training', color: '#ac5238', grants: ['Trial'] },
   'basic-lab': { name: 'Northline Security', color: '#365dad', grants: ['Trial', 'Basic'] }
@@ -26,20 +28,36 @@ export const tracks = {
   'comptia-network': { name: 'CompTIA Network+', summary: 'Connectivity, routing, network operations, hardening and troubleshooting.' }
 };
 
-export function trackPolicy(policy, id) {
+export function trackPolicy(policy, id, tier = 'free') {
   if (!Object.hasOwn(tracks, id)) return null;
+  if (tier === 'subscription') {
+    if (!subscriptionTracks.includes(id)) return null;
+    const count = subscriptionBank(id).length;
+    return {
+      exam: count > 0, study: count > 0, examCount: Math.min(count, policy.examCount),
+      examMinutes: policy.examMinutes, studyLimit: Math.min(count, policy.studyLimit),
+      sample: process.env.VERCEL_ENV !== 'production'
+    };
+  }
   const network = id === 'comptia-network';
   const sample = id !== 'isc2-cc';
+  const sampleSize = sample ? sampleBank(id).length : 0;
   return {
     exam: !network,
     study: !network || policy.networkStudy,
-    examCount: sample ? 5 : policy.examCount,
+    examCount: sample ? sampleSize : policy.examCount,
     examMinutes: sample ? 10 : policy.examMinutes,
-    studyLimit: sample ? Math.min(5, policy.studyLimit) : policy.studyLimit,
+    studyLimit: sample ? Math.min(sampleSize, policy.studyLimit) : policy.studyLimit,
     sample
   };
 }
 
-export function catalogFor(policy) {
-  return Object.entries(tracks).map(([id, track]) => ({ id, ...track, ...trackPolicy(policy, id) }));
+export function catalogFor(policy, entitled = false) {
+  return Object.entries(tracks).map(([id, track]) => {
+    const paid = trackPolicy(policy, id, 'subscription');
+    return {
+      id, ...track, ...trackPolicy(policy, id),
+      ...(paid && { subscription: { ...paid, locked: !entitled } })
+    };
+  });
 }

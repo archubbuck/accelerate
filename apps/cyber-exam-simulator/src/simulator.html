@@ -19,6 +19,9 @@
       @if (organization.adminWorkspace && !attempt()) {
         <a class="admin-entry" [routerLink]="['/t', tenant, 'admin']">Admin workspace</a>
       }
+      @if (organization.signedIn && !attempt() && organization.publishableKey; as key) {
+        <exam-production-sign-in [publishableKey]="key" [signedIn]="true" />
+      }
     </div>
   }
 </header>
@@ -44,7 +47,12 @@
           </div>
         </div>
         <div class="controls">
-          <button (click)="enter()" [disabled]="busy()">Enter preview</button>
+          @if (organization.publishableKey; as key) {
+            <exam-production-sign-in [publishableKey]="key" [signedIn]="!!organization.identitySignedIn"
+              [accessDenied]="!!organization.identitySignedIn" />
+          } @else {
+            <button (click)="enter()" [disabled]="busy()">Enter preview</button>
+          }
           <a class="secondary-link" [routerLink]="['/t', tenant, 'support-queue']">Staff support</a>
         </div>
       } @else {
@@ -134,9 +142,6 @@
                     </div>
                     @if (track.sample) { <p class="muted sample-label">Preview question set</p> }
                     <div class="track-actions">
-                      @if (track.locked && organization.billingAvailable) {
-                        <a [routerLink]="['/t', tenant, 'billing']">View subscription</a>
-                      }
                       @if (activeExam(); as active) {
                         @if (active.track === track.id) {
                           <button type="button" (click)="openAttempt(active.id)"
@@ -149,6 +154,18 @@
                           [attr.aria-label]="(replacement ? 'Start new exam for ' : 'Start exam for ') + track.name" [disabled]="busy()">
                           {{ replacement ? 'Start new exam' : 'Start exam' }}
                         </button>
+                      }
+                      @if (track.subscription; as paid) {
+                        @if (paid.exam && paid.locked && organization.billingAvailable) {
+                          <a [routerLink]="['/t', tenant, 'billing']">View subscription</a>
+                        } @else if (paid.exam && !paid.locked) {
+                          <button type="button" (click)="openSetup(track, 'exam', 'subscription')" [disabled]="busy()">
+                            {{ paid.sample ? 'Start paid Preview exam' : 'Start full exam' }}
+                          </button>
+                          <button type="button" class="secondary" (click)="openSetup(track, 'study', 'subscription')" [disabled]="busy()">
+                            Study subscriber questions
+                          </button>
+                        }
                       }
                       @if (track.study) {
                         <button type="button" class="secondary" (click)="openSetup(track, 'study')"
@@ -182,9 +199,10 @@
               @if (current.status === 'past_due' || current.status === 'unpaid') {
                 <p>There is a payment issue. Update your payment method in Manage billing.</p>
               }
+              @if (!current.canCheckout) { <p>New subscriptions are paused.</p> }
               @if (current.available) {
                 <div class="controls">
-                  @if (!current.subscribed && checkoutResult !== 'success') {
+                  @if (current.canCheckout && !current.subscribed && checkoutResult !== 'success') {
                     <button type="button" (click)="openBilling('billing-checkout')" [disabled]="busy()">Subscribe with Stripe</button>
                   }
                   @if (current.canManage) {
@@ -192,7 +210,7 @@
                   }
                 </div>
               } @else {
-                <p>Sandbox billing is unavailable.</p>
+                <p>Billing is unavailable.</p>
               }
             </section>
           }
@@ -501,7 +519,9 @@
           @if (current.status === 'expired') { <p class="muted">Time expired. Your saved answers were scored.</p> }
           <div class="controls" aria-label="Exam report">
             <a class="report-download" [href]="endpoint('report-pdf', current.id)">Download PDF report</a>
-            <button class="secondary" (click)="emailReport(current.id)" [disabled]="busy() || !!emailReceipt()">Email PDF report</button>
+            @if (!organization.publishableKey) {
+              <button class="secondary" (click)="emailReport(current.id)" [disabled]="busy() || !!emailReceipt()">Email PDF report</button>
+            }
             <a class="secondary-link" [routerLink]="['/t', tenant, 'support']"
               [queryParams]="{type: 'exam', id: current.id}">Report an issue</a>
           </div>
