@@ -79,6 +79,7 @@ class Simulator {
   private readonly injector = inject(Injector);
   private readonly setupHeading = viewChild<ElementRef<HTMLElement>>('setupHeading');
   private readonly certificationsHeading = viewChild<ElementRef<HTMLElement>>('certificationsHeading');
+  private readonly questionHeading = viewChild<ElementRef<HTMLElement>>('questionHeading');
   readonly tenant = this.route.snapshot.paramMap.get('tenant') ?? '';
   readonly catalog = signal<Catalog | null>(null);
   readonly attempt = signal<Attempt | null>(null);
@@ -240,6 +241,17 @@ class Simulator {
     return this.update(this.editingAnswer() ? 'change-answer' : 'answer', index);
   }
 
+  answerLabel(index: number) {
+    let position = index + 1;
+    let label = '';
+    while (position > 0) {
+      position--;
+      label = String.fromCharCode(65 + position % 26) + label;
+      position = Math.floor(position / 26);
+    }
+    return label;
+  }
+
   reviewFlagged() {
     const first = this.attempt()?.flagged.at(0);
     if (first !== undefined) return this.update('move', first);
@@ -255,8 +267,12 @@ class Simulator {
     const active = this.attempt();
     if (!active) return;
     return this.run(async () => {
-      this.showAttempt(await this.request<Attempt>('attempt', { id: active.id, revision: active.revision, operation, value }));
+      const updated = await this.request<Attempt>('attempt', { id: active.id, revision: active.revision, operation, value });
+      this.showAttempt(updated);
       this.confirmation.set(null);
+      if (operation === 'move' && updated.status === 'active') {
+        afterNextRender(() => this.questionHeading()?.nativeElement.focus(), { injector: this.injector });
+      }
     });
   }
 

@@ -261,25 +261,45 @@
           @if (current.deadline) { <div class="timer" aria-label="Time remaining">{{ clock() }}</div> }
         </div>
         <div class="runner-meta">
-          <span>Question {{ current.cursor + 1 }} of {{ current.count }}</span>
+          <span id="question-position">Question {{ current.cursor + 1 }} of {{ current.count }}</span>
           @if (current.mode === 'exam') {
-            <span>{{ current.answered }} answered</span><span>{{ current.flagged.length }} flagged</span>
+            <span>{{ current.answered }} of {{ current.count }} answered</span>
           }
         </div>
-        @if (current.flagged.length) {
-          <div class="flags" aria-label="Flagged questions">
-            @for (index of current.flagged; track index) {
-              <button class="secondary" [disabled]="busy()" (click)="update('move', index)">Question {{ index + 1 }}</button>
-            }
-          </div>
+        @if (current.mode === 'exam') {
+          <progress class="exam-progress" aria-label="Questions answered" [value]="current.answered" [max]="current.count"></progress>
+          @if (current.flagged.length) {
+            <nav class="flagged-questions" aria-labelledby="flagged-heading">
+              <h2 id="flagged-heading">Flagged questions <span>({{ current.flagged.length }})</span></h2>
+              <div class="flag-links">
+                @for (index of current.flagged; track index) {
+                  <button type="button" class="secondary" [disabled]="busy()"
+                    [attr.aria-current]="index === current.cursor ? 'true' : null"
+                    [attr.aria-label]="'Jump to flagged question ' + (index + 1)"
+                    (click)="update('move', index)">{{ index + 1 }}</button>
+                }
+              </div>
+            </nav>
+          }
         }
         <section class="panel question">
-          <p class="muted">{{ current.question.domain }}</p>
-          <h2>{{ current.question.prompt }}</h2>
+          <div class="question-meta">
+            <p class="muted">{{ current.question.domain }}</p>
+            @if (current.mode === 'exam') {
+              <button type="button" class="secondary flag-toggle" [disabled]="busy()" (click)="update('flag')">
+                <span aria-hidden="true">⚑</span>
+                {{ current.flagged.includes(current.cursor) ? 'Remove flag' : 'Flag question' }}
+              </button>
+            }
+          </div>
+          <h2 #questionHeading tabindex="-1" aria-describedby="question-position">{{ current.question.prompt }}</h2>
           <div class="answers" role="group" aria-label="Answer choices">
             @for (option of current.question.options; track $index) {
-              <button class="answer" [attr.aria-pressed]="current.question.selected === $index"
-                [disabled]="busy() || current.question.correct !== undefined || (current.mode === 'exam' && current.question.selected !== null && !editingAnswer())" (click)="selectAnswer($index)">{{ option }}</button>
+              <button type="button" class="answer" [attr.aria-pressed]="current.question.selected === $index"
+                [disabled]="busy() || current.question.correct !== undefined || (current.mode === 'exam' && current.question.selected !== null && !editingAnswer())" (click)="selectAnswer($index)">
+                <span class="answer-label">{{ answerLabel($index) }}</span>
+                <span>{{ option }}</span>
+              </button>
             }
           </div>
           @if (current.mode === 'exam' && current.question.selected !== null) {
@@ -306,8 +326,6 @@
           <button class="secondary" [disabled]="busy() || current.cursor === 0" (click)="update('move', current.cursor - 1)">Previous</button>
           @if (current.mode === 'study') {
             <button class="secondary" [disabled]="busy() || current.question.correct !== undefined" (click)="update('reveal')">Reveal answer</button>
-          } @else {
-            <button class="secondary" [disabled]="busy()" (click)="update('flag')">{{ current.flagged.includes(current.cursor) ? 'Remove flag' : 'Flag question' }}</button>
           }
           @if (current.cursor + 1 < current.count) {
             <button [disabled]="busy() || (current.mode === 'exam' && current.question.selected === null)" (click)="update('move', current.cursor + 1)">Next</button>
