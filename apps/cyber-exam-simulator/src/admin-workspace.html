@@ -1,0 +1,91 @@
+@let page = dashboard();
+<header class="masthead admin-masthead">
+  <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
+  @if (page.state === 'ready') {
+    <span class="masthead-tenant">{{ page.name }}</span>
+  }
+</header>
+
+<main class="content">
+  <div class="workspace-heading">
+    <div>
+      <h1>Admin workspace</h1>
+      @if (page.state === 'ready') { <p class="muted">Tenant overview and tools</p> }
+    </div>
+    <a class="secondary-link" [routerLink]="['/t', tenant()]">Learner portal</a>
+  </div>
+
+  @switch (page.state) {
+    @case ('ready') {
+      <div class="workspace-layout">
+        <nav class="workspace-sidebar panel" aria-label="Admin sections">
+          <ng-container *ngTemplateOutlet="sections" />
+        </nav>
+        <details class="workspace-drawer panel">
+          <summary>Admin sections</summary>
+          <nav aria-label="Admin sections"><ng-container *ngTemplateOutlet="sections" /></nav>
+        </details>
+        <div class="workspace-body">
+          <section aria-labelledby="overview-heading">
+            <div class="workspace-section-heading">
+              <div>
+                <h2 id="overview-heading">Dashboard</h2>
+                <p class="muted">Updated <time [attr.datetime]="page.summary.refreshedAt">{{ page.summary.refreshedAt | date:'medium' }}</time></p>
+              </div>
+              <button type="button" class="secondary" [attr.aria-disabled]="refreshing()" (click)="reload()">Refresh</button>
+            </div>
+            @if (refreshing()) { <p class="muted" role="status">Refreshing dashboard…</p> }
+            <dl class="workspace-metrics" [attr.aria-busy]="refreshing()">
+              <div class="panel"><dt>Learner enrollments</dt><dd>{{ page.summary.enrollments | number }}</dd></div>
+              <div class="panel"><dt>Submitted timed exams</dt><dd>{{ page.summary.submittedExams | number }}</dd></div>
+              <div class="panel"><dt>Open support tickets</dt><dd>{{ page.summary.openTickets | number }}</dd></div>
+            </dl>
+          </section>
+
+          @if (supportTools().length) {
+            <section aria-labelledby="tools-heading">
+              <h2 id="tools-heading">Platform tools</h2>
+              @for (tool of supportTools(); track tool.label) {
+                <a class="panel workspace-tool" [routerLink]="tool.path">
+                  <strong>{{ tool.label }}</strong>
+                  <span class="muted">{{ tool.description }}</span>
+                </a>
+              }
+            </section>
+          }
+        </div>
+      </div>
+    }
+    @case ('loading') {
+      <p class="notice" role="status">Loading the admin dashboard…</p>
+    }
+    @case ('signed-out') {
+      <section class="panel">
+        <h2>Staff sign-in required</h2>
+        <p>Sign in with a staff account for this tenant to continue.</p>
+        <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Go to staff sign-in</a>
+      </section>
+    }
+    @case ('forbidden') {
+      <section class="panel">
+        <h2>Admin access required</h2>
+        <p>Your staff account can use the support queue for this tenant.</p>
+        <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Open support queue</a>
+      </section>
+    }
+    @case ('error') {
+      <p class="notice error" role="alert">{{ page.message }}</p>
+      <button class="secondary" type="button" (click)="reload()">Try again</button>
+    }
+  }
+</main>
+
+<ng-template #sections>
+  <a class="workspace-nav-link" [routerLink]="['/t', tenant(), 'admin']" aria-current="page">Dashboard</a>
+  @if (supportTools().length) {
+    <p class="workspace-nav-group muted">Platform</p>
+    @for (tool of supportTools(); track tool.label) {
+      <a class="workspace-nav-link" [routerLink]="tool.path">{{ tool.label }}</a>
+    }
+  }
+</ng-template>

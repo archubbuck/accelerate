@@ -2,7 +2,7 @@
 
 This Angular and Vercel Functions app verifies ISC2 Certified in Cybersecurity workflows for two synthetic tenant portals. Fieldstone Training has Trial access with a ten-question study cap and a ten-question, 20-minute exam. Northline Security has Basic plus Trial with a 100-question study cap and a 100-question, 120-minute exam.
 
-The preview uses original development questions based on 25 concepts in four settings. Use a separately reviewed question bank for production publication. Preview entry creates a session-specific synthetic learner and signed tenant cookie. All eight reference catalog entries are listed. ISC2 CC keeps both verified blueprints. The other tracks use original five-question previews, with Network+ study available to Basic + Trial and its timed exam locked in both tenants. The preview generates a practice readiness report after three submitted exams for an eligible learner on one track. This is the preview's rule. Real identity enrollment and tenant administration are outside this slice.
+The preview uses original development questions based on 25 concepts in four settings. Use a separately reviewed question bank for production publication. Preview entry creates a session-specific synthetic learner and signed tenant cookie. All eight reference catalog entries are listed. ISC2 CC keeps both verified blueprints. The other tracks use original five-question previews, with Network+ study available to Basic + Trial and its timed exam locked in both tenants. The preview generates a practice readiness report after three submitted exams for an eligible learner on one track. This is the preview's rule. Real identity enrollment and production tenant administration are outside Preview.
 
 ## Develop and verify
 
@@ -34,3 +34,12 @@ Run `npm run verify:support-triage` with the same Preview origin and optional ac
 ## Learner feedback
 
 Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam-link ownership, retry deduplication, and pagination.
+
+
+## Tenant admin dashboard
+
+Apply `db/009-admin-dashboard.sql` as the schema owner on the verified Preview database after the support-triage migration. The migration adds the three tenant-scoped dashboard read policies. Migration 008 is reserved for the billing branch.
+
+Staff configured in `EXAM_SUPPORT_STAFF_PREVIEW` can sign in through their tenant's support queue. An account entry with `"role":"admin"` can also open `/t/:tenant/admin`. An omitted role or `"role":"support"` grants support access. Existing support sessions remain valid. Changing or removing an admin grant invalidates the old admin session. Use separate synthetic accounts for each tenant and role.
+
+Run `npm run verify:admin` with the protected Preview origin and its optional access cookie. Provide `EXAM_ADMIN_TEST_TRIAL_TOKEN`, `EXAM_ADMIN_TEST_BASIC_TOKEN`, `EXAM_SUPPORT_TEST_TRIAL_TOKEN`, and `EXAM_SUPPORT_TEST_BASIC_TOKEN` in the verification client. The dashboard counts synthetic learner enrollments, submitted timed exams and tickets in the Open status. The endpoint is read-only and all metrics are tenant-scoped.

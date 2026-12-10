@@ -1,7 +1,8 @@
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { createFeedback, listFeedback } from '../server/feedback.mjs';
+import { adminSummary } from '../server/admin.mjs';
 import { scoped } from '../server/database.mjs';
-import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffSession } from '../server/session.mjs';
+import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal } from '../server/session.mjs';
 import { loadExamReport, renderExamPdf, reportFilename } from '../server/exam-report.mjs';
 import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
@@ -9,6 +10,13 @@ import { RequestError, changeAttempt, history, loadAttempt, present, startAttemp
 import {
   createSupportTicket, loadSupportTicket, supportContext, supportHistory, supportQueue, updateSupportTicket
 } from '../server/support.mjs';
+
+function staffContext(req, tenant, permission, missingStatus = 401) {
+  const staff = readStaffPrincipal(req.headers.cookie, tenant);
+  if (!staff) throw new RequestError(missingStatus, 'Staff access is required for this tenant.');
+  if (!staff.permissions.includes(permission)) throw new RequestError(403, 'You do not have permission to use this tool.');
+  return staff;
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -19,7 +27,11 @@ export default async function handler(req, res) {
     const settings = tenants[tenant];
     const policy = policyFor(settings);
     const learner = readSession(req.headers.cookie, tenant);
-    if (req.method === 'GET' && action === 'catalog') return res.json({ ...settings, policy, tracks: catalogFor(policy), signedIn: Boolean(learner) });
+    if (req.method === 'GET' && action === 'catalog') {
+      const staff = readStaffPrincipal(req.headers.cookie, tenant);
+      return res.json({ ...settings, policy, tracks: catalogFor(policy), signedIn: Boolean(learner),
+        adminWorkspace: staff?.permissions.includes('admin.dashboard.read') ?? false });
+    }
     if (req.method === 'POST') {
       const scheme = process.env.VERCEL ? 'https' : 'http';
       if (req.headers.origin !== `${scheme}://${req.headers.host}`) throw new RequestError(403, 'Request origin is unavailable.');
@@ -36,7 +48,10 @@ export default async function handler(req, res) {
     }
     if (action === 'support-staff-session') {
       const secure = Boolean(process.env.VERCEL);
-      if (req.method === 'GET') return res.json({ signedIn: Boolean(readStaffSession(req.headers.cookie, tenant)) });
+      if (req.method === 'GET') {
+        const staff = readStaffPrincipal(req.headers.cookie, tenant);
+        return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
+      }
       if (req.method === 'POST') {
         const signOut = req.body?.signOut === true;
         const cookie = signOut
@@ -44,22 +59,27 @@ export default async function handler(req, res) {
           : newStaffSession(tenant, req.body?.token, secure);
         if (!cookie) throw new RequestError(401, 'The staff access token is unavailable for this tenant.');
         res.setHeader('Set-Cookie', cookie);
-        return res.json({ signedIn: !signOut });
+        const staff = signOut ? null : readStaffPrincipal(cookie.split(';', 1)[0], tenant);
+        return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
       }
     }
+    if (action === 'admin-summary') {
+      if (req.method !== 'GET') throw new RequestError(405, 'This dashboard is read-only.');
+      const staff = staffContext(req, tenant, 'admin.dashboard.read');
+      return res.json(await scoped(tenant, '', client => adminSummary(client, tenant), { dashboardReader: staff.id }));
+    }
     if (action === 'support-queue' || action === 'support-staff-ticket') {
-      const staff = readStaffSession(req.headers.cookie, tenant);
-      if (!staff) throw new RequestError(403, 'Staff access is required for this tenant.');
+      const staff = staffContext(req, tenant, req.method === 'POST' ? 'support.update' : 'support.read', 403);
       const result = await scoped(tenant, '', client => {
         if (req.method === 'GET' && action === 'support-queue') return supportQueue(client, req.query);
         if (req.method === 'GET' && action === 'support-staff-ticket') {
           return loadSupportTicket(client, req.query.id, { staff: true });
         }
         if (req.method === 'POST' && action === 'support-staff-ticket') {
-          return updateSupportTicket(client, { id: staff, role: 'staff' }, req.body ?? {});
+          return updateSupportTicket(client, { id: staff.id, role: 'staff' }, req.body ?? {});
         }
         throw new RequestError(404, 'Endpoint unavailable.');
-      }, { supportStaff: staff });
+      }, { supportStaff: staff.id });
       return res.json(result);
     }
     if (!learner) throw new RequestError(401, 'Enter the preview before continuing.');

@@ -13,6 +13,7 @@
     "verify": "node test/verify-preview.mjs",
     "verify:feedback": "node test/verify-feedback.mjs",
     "verify:smoke": "node test/smoke-preview.mjs",
+    "verify:admin": "node test/verify-admin.mjs",
     "verify:support-triage": "node test/verify-support-triage.mjs",
     "dev:api": "node --env-file-if-exists=.env.local server/dev.mjs"
   },

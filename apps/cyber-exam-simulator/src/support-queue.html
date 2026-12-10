@@ -1,6 +1,11 @@
 <header class="masthead">
   <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
-  <span class="masthead-tenant">{{ catalog()?.name }}</span>
+  <div class="masthead-tenant">
+    <span>{{ catalog()?.name }}</span>
+    @if (canViewAdmin()) {
+      <a class="admin-entry" [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a>
+    }
+  </div>
 </header>
 <main class="content">
   @if (signedIn()) {
