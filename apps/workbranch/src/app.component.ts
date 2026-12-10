@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus } from '@lucide/angular';
+import { LucideGitBranch as GitBranch, LucideDynamicIcon, LucideGripHorizontal as GripHorizontal, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus } from '@lucide/angular';
 import { ActivatedRoute } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
 import { BoardStore } from './board-store';
@@ -11,6 +11,11 @@ import type { EditorSession } from './item-editor.component';
 import { applyDefaults } from './work-item-types';
 
 type CanvasFields = Pick<ItemFields, 'title' | 'type' | 'status'>;
+
+const ARROW_DIRECTIONS: Record<string, Point> = {
+  ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
+};
 
 interface View extends Point { scale: number }
 
@@ -46,6 +51,7 @@ export class AppComponent {
   readonly preview = signal<(Point & { id: string }) | null>(null);
   readonly placing = signal(false);
   readonly linkFrom = signal<string | null>(null);
+  readonly selectedLink = signal<string | null>(null);
   readonly linkMessage = signal('');
   private readonly linkPoint = signal<Point | null>(null);
   readonly editor = signal<EditorSession | null>(null);
@@ -83,7 +89,7 @@ export class AppComponent {
       height: Math.max(...items.map(item => item.y)) + CARD_HEIGHT - y,
     };
   });
-  readonly icons = { GitBranch, Maximize, Minus, Plus };
+  readonly icons = { GitBranch, GripHorizontal, Maximize, Minus, Plus };
   readonly typeIcons = TYPE_ICONS;
   readonly statuses = STATUSES;
   readonly displayId = displayId;
@@ -289,6 +295,17 @@ export class AppComponent {
     this.closeEditor();
   }
 
+  moveNodeByKey(event: KeyboardEvent, id: string): void {
+    const direction = ARROW_DIRECTIONS[event.key];
+    const item = this.items().find(candidate => candidate.id === id);
+    if (!direction || !item || this.gesture || this.linkGesture) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 48 : 12;
+    const position = { x: item.x + direction.x * step, y: item.y + direction.y * step };
+    this.store.move(id, position);
+    this.reveal(position);
+  }
+
   activateOutput(event: MouseEvent, parent: WorkItem): void {
     // Pointer input is handled on release. Native keyboard and assistive clicks have no click count.
     if (event.detail === 0) this.toggleLink(parent.id);
@@ -341,7 +358,29 @@ export class AppComponent {
     this.linkMessage.set('Parent and child linked.');
   }
 
+  activateInput(child: WorkItem): void {
+    if (this.linkFrom()) {
+      this.connectTo(child.id);
+      return;
+    }
+    if (!child.parentId || this.selectedLink() === child.id) {
+      this.cancelLink();
+      return;
+    }
+    this.selectedLink.set(child.id);
+    this.linkMessage.set('Parent link selected.');
+  }
+
+  removeSelectedLink(): void {
+    const childId = this.selectedLink();
+    if (!childId || !this.store.setParent(childId, '')) return;
+    this.cancelLink();
+    this.linkMessage.set('Parent link removed.');
+    this.viewport()?.nativeElement.focus({ preventScroll: true });
+  }
+
   private selectLink(parentId: string): void {
+    this.selectedLink.set(null);
     this.linkFrom.set(parentId);
     this.linkMessage.set('Select the top dot of the child card.');
   }
@@ -355,6 +394,7 @@ export class AppComponent {
     this.linkGesture = undefined;
     this.linkPoint.set(null);
     this.linkFrom.set(null);
+    this.selectedLink.set(null);
     this.linkMessage.set('');
   }
 
@@ -376,7 +416,7 @@ export class AppComponent {
       return;
     }
     const id = event.target.closest<HTMLElement>('[data-node-id]')?.dataset['nodeId'];
-    const item = this.placing() ? undefined : this.items().find(candidate => candidate.id === id);
+    const item = this.items().find(candidate => candidate.id === id);
     this.gesture = { pointerId: event.pointerId, start: point, view: this.view(), item, moved: false };
     if (!item) viewport.setPointerCapture(event.pointerId);
   }
@@ -432,7 +472,7 @@ export class AppComponent {
       const preview = this.preview();
       if (preview) this.store.move(preview.id, { x: preview.x, y: preview.y });
       if (!gesture.moved) {
-        if (this.linkFrom()) this.cancelLink();
+        if (this.linkFrom() || this.selectedLink()) this.cancelLink();
         else if (!gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
       }
     }
@@ -453,7 +493,7 @@ export class AppComponent {
   }
 
   canvasKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && this.linkFrom()) {
+    if (event.key === 'Escape' && (this.linkFrom() || this.selectedLink())) {
       event.preventDefault();
       this.cancelLink();
       return;
@@ -468,13 +508,9 @@ export class AppComponent {
       this.placeInCenter();
       return;
     }
-    const pan: Record<string, Point> = {
-      ArrowUp: { x: 0, y: 48 }, ArrowDown: { x: 0, y: -48 },
-      ArrowLeft: { x: 48, y: 0 }, ArrowRight: { x: -48, y: 0 },
-    };
-    const move = pan[event.key];
-    if (!move) return;
+    const direction = ARROW_DIRECTIONS[event.key];
+    if (!direction) return;
     event.preventDefault();
-    this.view.update(view => ({ ...view, x: view.x + move.x, y: view.y + move.y }));
+    this.view.update(view => ({ ...view, x: view.x - direction.x * 48, y: view.y - direction.y * 48 }));
   }
 }

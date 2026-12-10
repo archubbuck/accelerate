@@ -25,6 +25,7 @@
           Drag the canvas or use the arrow keys to pan. Pinch or use the mouse wheel to zoom.
           Edit the title, type, or status on a card. Open the work item ID for more fields.
           To link cards, connect the parent’s bottom dot to the child’s top dot.
+          To remove a link, select the child’s connected top dot, then choose Remove link.
         }
       </p>
       <p class="canvas-link-status" [class.canvas-help]="!linkFrom()" role="status">{{ linkMessage() }}</p>
@@ -32,7 +33,8 @@
       <div class="world" [style.transform]="'translate(' + view().x + 'px,' + view().y + 'px) scale(' + view().scale + ')'">
         <svg class="connections" aria-hidden="true">
           @for (edge of edges(); track edge.id) {
-            <path class="connector" [attr.data-type]="edge.color" [attr.d]="edge.path" />
+            <path class="connector" [class.connector-selected]="edge.id === selectedLink()"
+              [attr.data-type]="edge.color" [attr.d]="edge.path" />
           }
           @if (linkPreview(); as path) {
             <path class="connector connector-preview" [attr.d]="path" />
@@ -47,8 +49,11 @@
               [attr.aria-label]="displayId(node) + ' ' + node.title">
               <button type="button" class="port input-port" data-canvas-control
                 [attr.data-link-input]="node.id" [class.connected]="node.parentId"
-                [attr.aria-label]="'Connect ' + displayId(node) + ' as child'" title="Connect as child"
-                (focus)="revealFocusedNode($event, node)" (click)="connectTo(node.id)"></button>
+                [attr.aria-label]="'Connect ' + displayId(node) + ' as child'"
+                [attr.aria-description]="node.parentId ? 'Select its parent link to remove it' : null"
+                [attr.aria-pressed]="selectedLink() === node.id"
+                [title]="node.parentId && !linkFrom() ? 'Select parent link' : 'Connect as child'"
+                (focus)="revealFocusedNode($event, node)" (click)="activateInput(node)"></button>
               <span class="node-meta">
                 <span class="node-type node-choice" data-canvas-control>
                   <svg [lucideIcon]="typeIcons[type?.icon ?? 'Task']" [size]="14" aria-hidden="true" />
@@ -72,16 +77,24 @@
                 [value]="node.title" [title]="node.title" [attr.aria-label]="'Title for ' + displayId(node)"
                 (focus)="revealFocusedNode($event, node)" (change)="saveTitle(node, titleInput)"
                 (keydown.enter)="titleInput.blur()" (keydown.escape)="cancelTitle($event, titleInput, node.title)">
-              <span class="node-status node-choice" [attr.data-status]="node.status" data-canvas-control>
-                <span aria-hidden="true"></span><span aria-hidden="true">{{ node.status }}</span>
-                <select [attr.aria-label]="'Status for ' + displayId(node)" [value]="node.status"
-                  (focus)="revealFocusedNode($event, node)"
-                  (change)="saveCanvasField(node.id, 'status', $any($event.target).value)">
-                  @for (status of statuses; track status) {
-                    <option [value]="status" [selected]="status === node.status">{{ status }}</option>
-                  }
-                </select>
-              </span>
+              <div class="node-footer">
+                <span class="node-status node-choice" [attr.data-status]="node.status" data-canvas-control>
+                  <span aria-hidden="true"></span><span aria-hidden="true">{{ node.status }}</span>
+                  <select [attr.aria-label]="'Status for ' + displayId(node)" [value]="node.status"
+                    (focus)="revealFocusedNode($event, node)"
+                    (change)="saveCanvasField(node.id, 'status', $any($event.target).value)">
+                    @for (status of statuses; track status) {
+                      <option [value]="status" [selected]="status === node.status">{{ status }}</option>
+                    }
+                  </select>
+                </span>
+                <button type="button" class="node-grip" [attr.aria-label]="'Move ' + displayId(node)"
+                  aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                  title="Drag to move or use the arrow keys"
+                  (focus)="revealFocusedNode($event, node)" (keydown)="moveNodeByKey($event, node.id)">
+                  <svg [lucideIcon]="icons.GripHorizontal" [size]="18" aria-hidden="true" />
+                </button>
+              </div>
               <button #outputPort type="button" class="port output-port" data-canvas-control
                 [attr.aria-label]="'Connect ' + displayId(node) + ' as parent'" title="Connect as parent"
                 [attr.aria-pressed]="linkFrom() === node.id"
@@ -107,7 +120,9 @@
       }
 
       <div class="canvas-tools" data-canvas-control>
-        @if (placing()) {
+        @if (selectedLink()) {
+          <button class="acc-button" data-variant="secondary" type="button" (click)="removeSelectedLink()">Remove link</button>
+        } @else if (placing()) {
           <button class="acc-button" data-variant="secondary" type="button" (click)="placeInCenter()">Place in center</button>
         }
         <button #quickAddTool class="acc-button add-icon-button" type="button" aria-label="Quick add nodes"
