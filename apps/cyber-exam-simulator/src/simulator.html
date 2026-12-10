@@ -1,6 +1,15 @@
-<header class="masthead">
+<header class="masthead" [class.learner-masthead]="catalog()?.signedIn && !attempt()">
   <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
-  @if (catalog(); as organization) { <span>{{ organization.name }}</span> }
+  @if (catalog(); as organization) {
+    @if (organization.signedIn && !attempt()) {
+      <nav class="learner-nav" aria-label="Learner sections">
+        <button type="button" [attr.aria-current]="view() === 'home' ? 'page' : null" (click)="showView('home')" [disabled]="busy()">Home</button>
+        <button type="button" [attr.aria-current]="view() === 'progress' ? 'page' : null" (click)="showView('progress')" [disabled]="busy()">Progress</button>
+        <button type="button" [attr.aria-current]="view() === 'readiness' ? 'page' : null" (click)="showView('readiness')" [disabled]="busy()">Readiness reports</button>
+      </nav>
+    }
+    <span class="masthead-tenant">{{ organization.name }}</span>
+  }
 </header>
 
 <main class="content" [style.--tenant-accent]="catalog()?.color">
@@ -22,12 +31,7 @@
         </div>
         <button (click)="enter()" [disabled]="busy()">Enter preview</button>
       } @else {
-        <nav class="controls section-nav" aria-label="Learner sections">
-          <button class="secondary" [attr.aria-current]="view() === 'catalog' ? 'page' : null" (click)="showView('catalog')" [disabled]="busy()">Certifications</button>
-          <button class="secondary" [attr.aria-current]="view() === 'progress' ? 'page' : null" (click)="showView('progress')" [disabled]="busy()">Progress</button>
-          <button class="secondary" [attr.aria-current]="view() === 'readiness' ? 'page' : null" (click)="showView('readiness')" [disabled]="busy()">Readiness reports</button>
-        </nav>
-        @if (view() === 'catalog') {
+        @if (view() === 'home') {
           @if (selectedTrack(); as track) {
             <button class="secondary" (click)="chooseTrack(null)" [disabled]="busy()">Back to certifications</button>
             <div class="intro track-intro">
@@ -72,26 +76,53 @@
               </section>
             </div>
           } @else {
-            <div class="intro">
-              <h1>Choose your certification</h1>
-              <div class="badges" aria-label="Membership grants">
-                @for (grant of organization.grants; track grant) { <span>{{ grant }}</span> }
+            <div class="home-overview">
+              <section class="panel practice-panel" aria-labelledby="practice-heading">
+                <h1 id="practice-heading">Your practice</h1>
+                @if (activeExam(); as active) {
+                  <p class="lede">{{ trackName(active.track) }} · {{ active.count }} questions</p>
+                  <button type="button" (click)="openAttempt(active.id)" [disabled]="busy()">Resume exam</button>
+                } @else {
+                  <p class="lede">Choose a certification to study or take a timed exam.</p>
+                  <button type="button" (click)="certificationsHeading.focus()" [disabled]="busy()">Start practicing</button>
+                }
+              </section>
+              <section class="panel progress-panel" aria-labelledby="summary-heading">
+                <h2 id="summary-heading">Your progress</h2>
+                @if (progressData()?.all; as summary) {
+                  <dl class="home-stats">
+                    <div><dt>Completed exams</dt><dd>{{ summary.completed }}</dd></div>
+                    <div><dt>Average score</dt><dd>{{ summary.completed ? summary.average + '%' : '—' }}</dd></div>
+                    <div><dt>Best score</dt><dd>{{ summary.completed ? summary.best + '%' : '—' }}</dd></div>
+                  </dl>
+                } @else {
+                  <p class="muted" role="status">{{ busy() ? 'Loading progress…' : 'Progress is temporarily unavailable.' }}</p>
+                }
+                <button type="button" class="secondary" (click)="showView('progress')" [disabled]="busy()">View progress</button>
+              </section>
+            </div>
+            <section class="home-catalog" aria-labelledby="certifications-heading">
+              <div class="catalog-heading">
+                <h2 id="certifications-heading" #certificationsHeading tabindex="-1">Certifications</h2>
+                <div class="badges" aria-label="Membership grants">
+                  @for (grant of organization.grants; track grant) { <span>{{ grant }}</span> }
+                </div>
               </div>
-            </div>
-            <div class="grid catalog-grid">
-              @for (track of organization.tracks; track track.id) {
-                <article class="panel track-card">
-                  <h2>{{ track.name }}</h2>
-                  <p>{{ track.summary }}</p>
-                  <div class="badges">
-                    <span>{{ track.exam ? 'Exam available' : 'Exam locked' }}</span>
-                    <span>{{ track.study ? 'Study available' : 'Study locked' }}</span>
-                  </div>
-                  @if (track.sample) { <p class="muted sample-label">Preview question set</p> }
-                  <button class="secondary" (click)="chooseTrack(track)" [attr.aria-label]="'View ' + track.name">View certification</button>
-                </article>
-              }
-            </div>
+              <div class="grid catalog-grid">
+                @for (track of organization.tracks; track track.id) {
+                  <article class="panel track-card">
+                    <h3>{{ track.name }}</h3>
+                    <p>{{ track.summary }}</p>
+                    <div class="badges">
+                      <span>{{ track.exam ? 'Exam available' : 'Exam locked' }}</span>
+                      <span>{{ track.study ? 'Study available' : 'Study locked' }}</span>
+                    </div>
+                    @if (track.sample) { <p class="muted sample-label">Preview question set</p> }
+                    <button class="secondary" (click)="chooseTrack(track)" [attr.aria-label]="'View ' + track.name">View certification</button>
+                  </article>
+                }
+              </div>
+            </section>
           }
           <section class="history">
             <h2>Exam history</h2>

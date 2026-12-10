@@ -85,7 +85,7 @@ class Simulator {
   readonly emailReceipt = signal<EmailReceipt | null>(null);
   readonly studyCount = signal(2);
   readonly now = signal(Date.now());
-  readonly view = signal<'catalog' | 'progress' | 'readiness'>('catalog');
+  readonly view = signal<'home' | 'progress' | 'readiness'>('home');
   readonly selectedTrack = signal<Track | null>(null);
   readonly progressData = signal<{ all: ProgressSummary; byTrack: Record<string, ProgressSummary> } | null>(null);
   readonly filter = signal('');
@@ -179,9 +179,9 @@ class Simulator {
     if (track) this.studyCount.set(Math.min(2, track.studyLimit));
   }
 
-  showView(view: 'catalog' | 'progress' | 'readiness') {
+  showView(view: 'home' | 'progress' | 'readiness') {
     this.view.set(view);
-    if (view === 'catalog') {
+    if (view === 'home') {
       this.chooseTrack(null);
       return;
     }
@@ -194,7 +194,10 @@ class Simulator {
   private async refresh() {
     const catalog = await this.request<Catalog>('catalog');
     this.catalog.set(catalog);
-    this.history.set(catalog.signedIn ? await this.request<History[]>('history') : []);
+    if (catalog.signedIn) {
+      this.history.set(await this.request<History[]>('history'));
+      this.progressData.set(await this.request('progress'));
+    }
   }
 
   enter() {
@@ -244,6 +247,7 @@ class Simulator {
   }
 
   leave() {
+    if (this.attempt()?.mode === 'exam' && this.view() === 'home') this.chooseTrack(null);
     this.attempt.set(null);
     this.emailReceipt.set(null);
     this.confirmation.set(null);
