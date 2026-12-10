@@ -39,6 +39,9 @@ interface Attempt {
   question: Question; review?: Question[]; score: number | null; revision: number;
   startedAt: string; finishedAt: string | null;
 }
+type EmailReceipt =
+  | { status: 'captured'; recipient: string; filename: string }
+  | { status: 'accepted' };
 interface History { id: string; track: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
 
 @Component({
@@ -79,6 +82,7 @@ class Simulator {
   readonly history = signal<History[]>([]);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly emailReceipt = signal<EmailReceipt | null>(null);
   readonly studyCount = signal(2);
   readonly now = signal(Date.now());
   readonly view = signal<'catalog' | 'progress' | 'readiness'>('catalog');
@@ -123,8 +127,19 @@ class Simulator {
     });
   }
 
+  endpoint(action: string, id?: string) {
+    const suffix = id ? `?id=${encodeURIComponent(id)}` : '';
+    return `/api/v1/tenants/${encodeURIComponent(this.tenant)}/${action}${suffix}`;
+  }
+
+  emailReport(id: string) {
+    return this.run(async () => {
+      this.emailReceipt.set(await this.request<EmailReceipt>('report-email', { id }));
+    });
+  }
+
   private async request<T>(action: string, body?: object, id?: string): Promise<T> {
-    const result = await fetch(`/api/v1/tenants/${encodeURIComponent(this.tenant)}/${action}${id ? `?id=${encodeURIComponent(id)}` : ''}`, {
+    const result = await fetch(this.endpoint(action, id), {
       credentials: 'same-origin',
       ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     });
@@ -198,6 +213,7 @@ class Simulator {
   }
 
   private showAttempt(attempt: Attempt) {
+    this.emailReceipt.set(null);
     this.now.set(Date.now());
     this.attempt.set(attempt);
     this.editingAnswer.set(false);
@@ -229,6 +245,7 @@ class Simulator {
 
   leave() {
     this.attempt.set(null);
+    this.emailReceipt.set(null);
     this.confirmation.set(null);
     return this.run(() => this.refresh());
   }

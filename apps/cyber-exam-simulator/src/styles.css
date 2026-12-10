@@ -157,3 +157,16 @@ select { font: inherit; color: var(--acc-text); background: var(--acc-surface); 
 .chart-row meter { width: 100%; }
 .chart-row strong { text-align: right; }
 .history-row > strong { flex-shrink: 0; }
+
+.report-download {
+  display: inline-flex;
+  align-items: center;
+  padding: .65rem 1rem;
+  border: 1px solid var(--acc-primary);
+  border-radius: .5rem;
+  background: var(--acc-primary);
+  color: var(--acc-on-primary);
+  font-weight: 650;
+  text-decoration: none;
+}
+.report-download:hover { background: var(--acc-primary-hover); }

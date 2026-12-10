@@ -1,6 +1,8 @@
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { scoped } from '../server/database.mjs';
 import { newSession, previewEnabled, readSession } from '../server/session.mjs';
+import { loadExamReport, renderExamPdf, reportFilename } from '../server/exam-report.mjs';
+import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
 
@@ -29,6 +31,18 @@ export default async function handler(req, res) {
       return res.json({ signedIn: true });
     }
     if (!learner) throw new RequestError(401, 'Enter the preview before continuing.');
+    if (req.method === 'POST' && action === 'report-email') {
+      return res.json(await deliverReport(tenant, learner, req.body?.id, settings.name));
+    }
+    if (req.method === 'GET' && (action === 'report-pdf' || action === 'report-email-attachment')) {
+      const { id } = req.query;
+      const attachment = action === 'report-email-attachment'
+        ? await scoped(tenant, learner, client => capturedAttachment(client, id, settings.name))
+        : await renderExamPdf(await scoped(tenant, learner, client => loadExamReport(client, id, settings.name)));
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${reportFilename(id)}"`);
+      return res.end(attachment);
+    }
     const result = await scoped(tenant, learner, async client => {
       if (req.method === 'GET' && action === 'history') return history(client);
       if (req.method === 'GET' && action === 'progress') return progress(client);

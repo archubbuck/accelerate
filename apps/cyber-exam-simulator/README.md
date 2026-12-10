@@ -6,8 +6,15 @@ The preview uses original development questions based on 25 concepts in four set
 
 ## Develop and verify
 
-Install with `npm ci`. Apply `db/001-preview.sql` and `db/002-catalog-readiness.sql` in order to a dedicated nonproduction PostgreSQL database as the schema owner after creating a limited `exam_runtime` login. Set `DATABASE_URL` to the runtime role's connection string, `EXAM_PREVIEW_ENABLED=1`, and `EXAM_SESSION_SECRET` to a strong random value of at least 32 characters. Keep local values in an untracked `.env.local`. Use `npm run dev:api` and `npm run dev` for the local API and app.
+Install with `npm ci`. Apply `db/001-preview.sql`, `db/002-catalog-readiness.sql`, and `db/003-exam-report-email.sql` in order to a dedicated nonproduction PostgreSQL database as the schema owner after creating a limited `exam_runtime` login. Set `DATABASE_URL` to the runtime role's connection string, `EXAM_PREVIEW_ENABLED=1`, and `EXAM_SESSION_SECRET` to a strong random value of at least 32 characters. Keep local values in an untracked `.env.local`. Use `npm run dev:api` and `npm run dev` for the local API and app.
 
 Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` with `PREVIEW_ORIGIN` set to the deployed origin and `PREVIEW_ACCESS_COOKIE` supplied through the environment when Vercel Deployment Protection requires one. The hosted verification completes both exam lengths, checks answer reveal and repair of stale state via reload, and checks cross-learner authorization.
 
 The Vercel project root is `apps/cyber-exam-simulator`. Set runtime variables only in Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
+
+
+## Exam report delivery
+
+Scored exams offer a PDF download. The PDF includes score, completion information and question review. Email uses the same PDF. Tenant and learner ownership apply to all report actions.
+
+The default Preview email mode stores the email and PDF in a tenant-scoped capture mailbox with a synthetic address. The results screen shows a capture receipt and an attachment link. To test with real inboxes in a protected environment, set `EXAM_REPORT_MAIL_MODE=resend`, a verified `EXAM_REPORT_FROM`, a sensitive `RESEND_API_KEY`, and `EXAM_REPORT_MAILBOXES` to a JSON map of tenant slugs to explicitly designated test mailboxes. The API does not accept client-selected recipients. In Resend mode the receipt confirms provider acceptance. The hosted verification script exercises capture mode.

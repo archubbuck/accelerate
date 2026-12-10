@@ -1,0 +1,106 @@
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { RequestError, loadAttempt, present } from './attempts.mjs';
+import { tracks } from './catalog.mjs';
+
+const margin = 52;
+const width = 612;
+const height = 792;
+const ink = rgb(.11, .10, .21);
+const muted = rgb(.33, .31, .43);
+
+export async function loadExamReport(client, id, organization) {
+  const attempt = present(await loadAttempt(client, id));
+  if (attempt.score === null || !attempt.review || !attempt.finishedAt) {
+    throw new RequestError(404, 'A scored exam report is unavailable.');
+  }
+  return { ...attempt, organization, certification: tracks[attempt.track]?.name ?? attempt.track };
+}
+
+function printable(value) {
+  return String(value).normalize('NFKD').replace(/\p{Mark}/gu, '')
+    .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-')
+    .replace(/[^\x20-\x7e\n]/g, '?');
+}
+
+function wrap(value, font, size) {
+  const available = width - margin * 2;
+  const lines = [];
+  for (const paragraph of printable(value).split('\n')) {
+    let line = '';
+    for (const word of paragraph.split(/\s+/)) {
+      if (line && font.widthOfTextAtSize(`${line} ${word}`, size) > available) {
+        lines.push(line);
+        line = '';
+      }
+      if (font.widthOfTextAtSize(word, size) <= available) {
+        line = line ? `${line} ${word}` : word;
+      } else {
+        for (const character of word) {
+          if (font.widthOfTextAtSize(line + character, size) > available) {
+            lines.push(line);
+            line = '';
+          }
+          line += character;
+        }
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+export const reportFilename = id => `exam-report-${id}.pdf`;
+
+export async function renderExamPdf(report) {
+  const document = await PDFDocument.create({ updateMetadata: false });
+  const normal = await document.embedFont(StandardFonts.Helvetica);
+  const bold = await document.embedFont(StandardFonts.HelveticaBold);
+  const finished = new Date(report.finishedAt);
+  document.setTitle(printable(`${report.certification} exam report`));
+  document.setAuthor(printable(report.organization));
+  document.setCreationDate(finished);
+  document.setModificationDate(finished);
+
+  let page;
+  let y;
+  function addPage() {
+    page = document.addPage([width, height]);
+    page.drawText('CERTIFICATION PRACTICE', { x: margin, y: height - 38, size: 9, font: bold, color: muted });
+    page.drawLine({ start: { x: margin, y: height - 47 }, end: { x: width - margin, y: height - 47 }, thickness: .7, color: muted });
+    page.drawText(`Page ${document.getPageCount()}`, { x: margin, y: 30, size: 9, font: normal, color: muted });
+    y = height - 71;
+  }
+
+  function paragraph(value, { font = normal, color = ink, size = 10, spaceAfter = 5 } = {}) {
+    for (const line of wrap(value, font, size)) {
+      if (y < margin + size) addPage();
+      if (line) page.drawText(line, { x: margin, y, font, size, color });
+      y -= size + 4;
+    }
+    y -= spaceAfter;
+  }
+
+  addPage();
+  paragraph('Exam report', { font: bold, size: 25, spaceAfter: 10 });
+  paragraph(report.certification, { font: bold, size: 15 });
+  paragraph(report.organization, { color: muted, spaceAfter: 9 });
+  const seconds = Math.max(0, Math.floor((finished - new Date(report.startedAt)) / 1000));
+  const percentage = Math.round(report.score / report.count * 1000) / 10;
+  paragraph(`Score: ${report.score}/${report.count} (${percentage}%)`, { font: bold, size: 15 });
+  paragraph(`Correct: ${report.score} | Incorrect or unanswered: ${report.count - report.score}`);
+  paragraph(`Completed: ${finished.toISOString()} | Time taken: ${Math.floor(seconds / 60)}m ${seconds % 60}s`);
+  paragraph(`Status: ${report.status === 'expired' ? 'Time expired' : 'Submitted'}`, { spaceAfter: 15 });
+  paragraph('Question review', { font: bold, size: 16, spaceAfter: 10 });
+  for (const [index, item] of report.review.entries()) {
+    if (y < margin + 100) addPage();
+    const status = item.selected === null ? 'Unanswered' : item.selected === item.correct ? 'Correct' : 'Incorrect';
+    paragraph(`${index + 1}. ${status} | ${item.domain}`, { font: bold, size: 11 });
+    paragraph(item.prompt);
+    paragraph(`Your answer: ${item.selected === null ? 'Unanswered' : item.options[item.selected]}`);
+    paragraph(`Correct answer: ${item.options[item.correct]}`);
+    paragraph(item.explanation);
+    if (item.reference) paragraph(`Reference: ${item.reference}`, { color: muted });
+    y -= 12;
+  }
+  return Buffer.from(await document.save());
+}

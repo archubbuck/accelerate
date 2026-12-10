@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { PDFDocument } from 'pdf-lib';
 import { questions } from '../server/questions.mjs';
 import { trackQuestions } from '../server/track-questions.mjs';
 
@@ -9,7 +10,7 @@ const keys = new Map([...questions, ...Object.values(trackQuestions).flat()].map
 
 function learner(tenant) {
   let cookie;
-  return async (action, { body, id, status = 200 } = {}) => {
+  return async (action, { body, id, status = 200, pdf = false } = {}) => {
     const response = await fetch(`${origin}/api/v1/tenants/${tenant}/${action}${id ? `?id=${id}` : ''}`, {
       headers: {
         ...(access || cookie ? { cookie: [access, cookie].filter(Boolean).join('; ') } : {}),
@@ -20,6 +21,12 @@ function learner(tenant) {
     assert.equal(response.status, status, `${tenant} ${action}: ${response.status} ${(await response.clone().text()).slice(0, 120)}`);
     const session = response.headers.getSetCookie().find(entry => entry.startsWith('exam_'));
     if (session) cookie = session.split(';')[0];
+    if (pdf) {
+      assert.match(response.headers.get('content-type') ?? '', /^application\/pdf/);
+      assert.equal(response.headers.get('content-disposition'), `attachment; filename="exam-report-${id}.pdf"`);
+      assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+      return Buffer.from(await response.arrayBuffer());
+    }
     return response.json();
   };
 }
@@ -51,6 +58,8 @@ async function verify(tenant, count, minutes, grants) {
   assert.equal(exam.count, count);
   assert.ok(Math.abs(Date.parse(exam.deadline) - started - minutes * 60_000) < 20_000);
   assert.equal(exam.question.correct, undefined);
+  await request('report-pdf', { id: exam.id, status: 404 });
+  await request('report-email', { body: { id: exam.id }, status: 404 });
   await change(exam, 'submit', undefined, 400);
   const stale = exam;
   exam = await change(exam, 'flag');
@@ -76,6 +85,18 @@ async function verify(tenant, count, minutes, grants) {
   assert.equal(exam.status, 'submitted');
   assert.equal(exam.score, count);
   assert.equal(exam.review.length, count);
+  const pdf = await request('report-pdf', { id: exam.id, pdf: true });
+  const document = await PDFDocument.load(pdf);
+  assert.match(document.getTitle() ?? '', /ISC2 Certified in Cybersecurity exam report/);
+  assert.ok(document.getPageCount() > 1);
+  await request('report-email-attachment', { id: exam.id, status: 404 });
+  const email = await request('report-email', { body: { id: exam.id, recipient: 'ignored@example.invalid' } });
+  assert.deepEqual(email, {
+    status: 'captured', recipient: `learner@${tenant}.example.invalid`, filename: `exam-report-${exam.id}.pdf`
+  });
+  assert.deepEqual(await request('report-email', { body: { id: exam.id } }), email);
+  const attachment = await request('report-email-attachment', { id: exam.id, pdf: true });
+  assert.deepEqual(attachment, pdf);
   assert.deepEqual(await change(beforeSubmit, 'submit'), exam);
   assert.equal((await request('history')).length, 1);
 
@@ -121,7 +142,7 @@ async function verify(tenant, count, minutes, grants) {
   assert.equal(dashboard.byTrack['comptia-cloud'].completed, initialReadiness.required);
   assert.equal(dashboard.byTrack['isc2-cc'].completed, 1);
   assert.equal(dashboard.all.completed, initialReadiness.required + 1);
-  console.log(`${tenant}: ${count} questions, ${minutes} minutes, study/reveal, resume, scored review, catalog locks, progress and readiness verified`);
+  console.log(`${tenant}: ${count} questions, ${minutes} minutes, study/reveal, resume, scored review, catalog, progress, readiness, PDF and email capture verified`);
   return { request, id: exam.id };
 }
 
@@ -147,6 +168,9 @@ const [trial, basic] = await Promise.all([
 ]);
 await trial.request('attempt', { id: basic.id, status: 404 });
 await basic.request('attempt', { id: trial.id, status: 404 });
+await trial.request('report-pdf', { id: basic.id, status: 404 });
+await basic.request('report-email', { body: { id: trial.id }, status: 404 });
+await basic.request('report-email-attachment', { id: trial.id, status: 404 });
 const anotherTrialLearner = learner('trial-lab');
 await anotherTrialLearner('session', { body: {} });
 await anotherTrialLearner('attempt', { id: trial.id, status: 404 });

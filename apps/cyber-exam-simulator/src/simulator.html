@@ -302,6 +302,20 @@
             <div><dt>Completed</dt><dd>{{ current.finishedAt | date:'medium' }}</dd></div>
           </dl>
           @if (current.status === 'expired') { <p class="muted">Time expired. Your saved answers were scored.</p> }
+          <div class="controls" aria-label="Exam report">
+            <a class="report-download" [href]="endpoint('report-pdf', current.id)">Download PDF report</a>
+            <button class="secondary" (click)="emailReport(current.id)" [disabled]="busy() || !!emailReceipt()">Email PDF report</button>
+          </div>
+          @if (emailReceipt(); as email) {
+            <div class="notice" role="status">
+              @if (email.status === 'captured') {
+                <p>Report email captured for {{ email.recipient }}.</p>
+                <a [href]="endpoint('report-email-attachment', current.id)">Download captured attachment</a>
+              } @else {
+                <p>Report email accepted for delivery.</p>
+              }
+            </div>
+          }
           <section class="history">
             <h2>Question review</h2>
             @for (item of current.review; track item.id) {
