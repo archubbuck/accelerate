@@ -10,9 +10,19 @@ Install with `npm ci`. Apply the numbered migrations in `db/` in order to a dedi
 
 Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` with `PREVIEW_ORIGIN` set to the deployed origin and `PREVIEW_ACCESS_COOKIE` supplied through the environment when Vercel Deployment Protection requires one. The hosted verification completes both exam lengths, checks answer reveal and repair of stale state via reload, and checks cross-learner authorization.
 
-The Vercel project root is `apps/cyber-exam-simulator`. Set runtime variables only in Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
+The Vercel project root is `apps/cyber-exam-simulator`. Scope synthetic session variables to Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
 
 Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on the tenant data tables and confirms that the dashboard read policies exist.
+
+## Production sign-in
+
+Apply the common migrations through `db/015-support-assignment.sql` and then `db/017-production-identity.sql` to an isolated production database using the schema owner. Use a non-owner `exam_runtime` role for the app. Configure a live Clerk instance and associate its frontend with the app’s canonical HTTPS origin. The embedded Clerk sign-in returns to the tenant page where it opened. In Vercel Production only, set `DATABASE_URL`, `CLERK_PUBLISHABLE_KEY`, sensitive `CLERK_SECRET_KEY`, and `EXAM_PRODUCTION_AUTH_ORIGIN` with the exact HTTPS origin and no trailing slash. Set `EXAM_PRODUCTION_AUTH_ENABLED=1` when those are ready. Production ignores the synthetic Preview sessions and staff tokens.
+
+Provision a row in `simulator_production_access` for each approved Clerk user ID and tenant. For learner access, first provision a new application UUID in `simulator_membership` for that tenant. Set the transaction-local `exam.tenant` and `exam.learner` when inserting that row as the schema owner. Link the UUID in `learner_id`. For staff access, set `support_staff_id` to an independent UUID. An account that needs both roles can have both columns populated. The runtime role only reads grants. Set `revoked_at` to revoke the grant, which takes effect on subsequent requests. Retain existing UUIDs when updating a grant so ticket and exam ownership remain stable.
+
+The API validates the Clerk session and looks up a local grant on each request. Sign-in alone does not grant access to any tenant. The authenticated `learner-email-status` action returns a verification boolean. Email resolution uses the live Clerk user’s verified primary address and an active learner grant. Production support and exam report delivery are disabled, including retries, even if a send-mode variable is set.
+
+Run `npm run verify:production-identity` on a disposable migrated database with `DATABASE_URL` for the runtime role and `EXAM_VERIFY_OWNER_DATABASE_URL` for the schema owner. The test creates temporary fixture accounts and exercises role grants, tenant isolation, revocation, and verified-email lookup with a stubbed identity-provider response. To verify live sign-in, use provisioned identities and the configured live Clerk instance on the canonical origin.
 
 
 ## Exam report delivery

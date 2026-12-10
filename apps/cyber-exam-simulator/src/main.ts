@@ -8,7 +8,9 @@ import { FeedbackQueue } from './feedback-queue';
 import { FeedbackDialog, type FeedbackEntry } from './feedback-dialog';
 import { FeedbackPage } from './feedback-page';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
-import { simulatorEndpoint, simulatorRequest } from './simulator-api';
+import { loadSimulatorCatalog, simulatorEndpoint, simulatorRequest } from './simulator-api';
+import type { ProductionCatalog } from './production-auth';
+import { ProductionSignIn } from './production-sign-in';
 import { Support } from './support';
 import { SupportQueue } from './support-queue';
 
@@ -22,7 +24,7 @@ interface Track {
   id: string; name: string; summary: string; exam: boolean; study: boolean;
   examCount: number; examMinutes: number; studyLimit: number; sample: boolean; locked?: boolean;
 }
-interface Catalog { adminWorkspace: boolean; name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[]; billingAvailable: boolean }
+interface Catalog extends ProductionCatalog { adminWorkspace: boolean; name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[]; billingAvailable: boolean }
 interface Domain { domain: string; total: number; correct: number; accuracy: number }
 interface ProgressSummary {
   completed: number; passed: number; average: number; best: number; latest: number;
@@ -98,7 +100,7 @@ class Landing {}
 
 @Component({
   standalone: true,
-  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support, FeedbackPage, FeedbackDialog],
+  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support, FeedbackPage, FeedbackDialog, ProductionSignIn],
   templateUrl: './simulator.html'
 })
 class Simulator {
@@ -278,7 +280,7 @@ class Simulator {
   }
 
   private async refresh() {
-    const catalog = await this.request<Catalog>('catalog');
+    const catalog = await loadSimulatorCatalog<Catalog>(this.tenant);
     this.catalog.set(catalog);
     if (!catalog.signedIn) return;
 

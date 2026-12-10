@@ -1,0 +1,70 @@
+import { createClerkClient, verifyToken } from '@clerk/backend';
+import { scoped } from './database.mjs';
+
+export function productionIdentityConfig(env = process.env) {
+  if (env.VERCEL_ENV !== 'production' || env.EXAM_PRODUCTION_AUTH_ENABLED !== '1') return null;
+  const { CLERK_PUBLISHABLE_KEY: publishableKey, CLERK_SECRET_KEY: secretKey } = env;
+  if (!publishableKey?.startsWith('pk_live_') || !secretKey?.startsWith('sk_live_')) return null;
+  try {
+    const frontend = Buffer.from(publishableKey.slice('pk_live_'.length), 'base64').toString();
+    if (!/^[a-z0-9.-]+\$$/i.test(frontend)) return null;
+    const issuer = 'https://' + frontend.slice(0, -1);
+    const allowedOrigin = new URL(env.EXAM_PRODUCTION_AUTH_ORIGIN ?? '');
+    if (allowedOrigin.protocol !== 'https:' || allowedOrigin.origin !== env.EXAM_PRODUCTION_AUTH_ORIGIN) return null;
+    return { publishableKey, secretKey, issuer, origin: allowedOrigin.origin };
+  } catch {
+    return null;
+  }
+}
+
+function sessionToken(headers) {
+  if (typeof headers.authorization === 'string') {
+    return /^Bearer ([^\s]+)$/i.exec(headers.authorization)?.[1];
+  }
+  return headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith('__session='))?.slice(10);
+}
+
+export async function verifiedProductionSubject(headers, config, verify = verifyToken) {
+  const token = sessionToken(headers);
+  if (!token || token.length > 8192) return null;
+  try {
+    const claims = await verify(token, { secretKey: config.secretKey, authorizedParties: [config.origin] });
+    if (claims.iss !== config.issuer || claims.azp !== config.origin || typeof claims.sid !== 'string'
+      || typeof claims.sub !== 'string' || !claims.sub.startsWith('user_')
+      || (claims.sts != null && claims.sts !== 'active') || claims.act != null) return null;
+    return claims.sub;
+  } catch {
+    return null;
+  }
+}
+
+export async function productionPrincipal(headers, tenant, config, verify) {
+  const subject = await verifiedProductionSubject(headers, config, verify);
+  if (!subject) return null;
+  const { rows: [membership] } = await scoped(tenant, '', client => client.query(`
+    SELECT learner_id, support_staff_id FROM simulator_production_access WHERE subject = $1
+  `, [subject]), { identitySubject: subject });
+  return { learner: membership?.learner_id ?? null, staff: membership?.support_staff_id ?? null };
+}
+
+export function verifiedPrimaryEmail(user) {
+  const address = user.emailAddresses.find(item => item.id === user.primaryEmailAddressId);
+  return !user.banned && !user.locked && address?.verification?.status === 'verified' && address.emailAddress
+    ? address.emailAddress : null;
+}
+
+export async function resolveVerifiedLearnerEmail(tenant, learner, config, clerk = createClerkClient({
+  secretKey: config.secretKey
+})) {
+  const { rows: [membership] } = await scoped(tenant, learner, client => client.query(`
+    SELECT subject FROM simulator_production_access WHERE learner_id = $1
+  `, [learner]));
+  if (!membership) return null;
+  try {
+    const user = await clerk.users.getUser(membership.subject);
+    return user.id === membership.subject ? verifiedPrimaryEmail(user) : null;
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
+  }
+}

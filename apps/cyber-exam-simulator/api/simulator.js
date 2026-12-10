@@ -11,12 +11,12 @@ import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
 import { deliverSupportMail } from '../server/support-mail.mjs';
+import { productionIdentityConfig, productionPrincipal, resolveVerifiedLearnerEmail } from '../server/production-identity.mjs';
 import {
   createSupportTicket, loadSupportTicket, supportContext, supportHistory, supportQueue, updateSupportTicket
 } from '../server/support.mjs';
 
-function staffContext(req, tenant, permission, missingStatus = 401) {
-  const staff = readStaffPrincipal(req.headers.cookie, tenant);
+function staffContext(staff, permission, missingStatus = 401) {
   if (!staff) throw new RequestError(missingStatus, 'Staff access is required for this tenant.');
   if (!staff.permissions.includes(permission)) throw new RequestError(403, 'You do not have permission to use this tool.');
   return staff;
@@ -25,28 +25,41 @@ function staffContext(req, tenant, permission, missingStatus = 401) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   try {
-    if (!previewEnabled()) throw new RequestError(404, 'Preview unavailable.');
+    const production = productionIdentityConfig();
+    if (!production && !previewEnabled()) throw new RequestError(404, 'Simulator unavailable.');
     const { tenant, action } = req.query;
     if (typeof tenant !== 'string' || !Object.hasOwn(tenants, tenant)) throw new RequestError(404, 'Organization unavailable.');
     const settings = tenants[tenant];
     const policy = policyFor(settings);
-    const learner = readSession(req.headers.cookie, tenant);
+    if (production && req.headers.host !== new URL(production.origin).host) {
+      throw new RequestError(403, 'Request origin is unavailable.');
+    }
+    if (req.method === 'POST') {
+      const scheme = process.env.VERCEL ? 'https' : 'http';
+      if (req.headers.origin !== (production?.origin ?? `${scheme}://${req.headers.host}`)) {
+        throw new RequestError(403, 'Request origin is unavailable.');
+      }
+      if (!req.headers['content-type']?.startsWith('application/json')) throw new RequestError(415, 'Send JSON.');
+    }
+    const principal = production ? await productionPrincipal(req.headers, tenant, production) : null;
+    const learner = production ? principal?.learner : readSession(req.headers.cookie, tenant);
+    const identityStaff = production ? (principal?.staff ? {
+      id: principal.staff, permissions: ['support.read', 'support.update']
+    } : null) : readStaffPrincipal(req.headers.cookie, tenant);
     if (req.method === 'GET' && action === 'catalog') {
       const paid = paidTrack();
       const entitled = paid && learner && await scoped(tenant, learner, hasPaidAccess);
       const tracks = catalogFor(policy).map(track => track.id === paid
         ? { ...track, locked: !entitled, exam: track.exam && Boolean(entitled), study: track.study && Boolean(entitled) }
         : track);
-      const staff = readStaffPrincipal(req.headers.cookie, tenant);
-      return res.json({ ...settings, policy, tracks, signedIn: Boolean(learner), billingAvailable: billingAvailable(),
-        adminWorkspace: staff?.permissions.includes('admin.dashboard.read') ?? false });
-    }
-    if (req.method === 'POST') {
-      const scheme = process.env.VERCEL ? 'https' : 'http';
-      if (req.headers.origin !== `${scheme}://${req.headers.host}`) throw new RequestError(403, 'Request origin is unavailable.');
-      if (!req.headers['content-type']?.startsWith('application/json')) throw new RequestError(415, 'Send JSON.');
+      return res.json({
+        ...settings, policy, tracks, signedIn: Boolean(learner), billingAvailable: billingAvailable(),
+        adminWorkspace: identityStaff?.permissions.includes('admin.dashboard.read') ?? false,
+        ...(production && { publishableKey: production.publishableKey, identitySignedIn: Boolean(principal) })
+      });
     }
     if (req.method === 'POST' && action === 'session') {
+      if (production) throw new RequestError(404, 'Endpoint unavailable.');
       if (!learner) {
         const session = newSession(tenant, Boolean(process.env.VERCEL));
         await scoped(tenant, session.learner, client =>
@@ -56,6 +69,10 @@ export default async function handler(req, res) {
       return res.json({ signedIn: true });
     }
     if (action === 'support-staff-session') {
+      if (production) {
+        if (req.method !== 'GET') throw new RequestError(404, 'Endpoint unavailable.');
+        return res.json({ signedIn: Boolean(identityStaff), identitySignedIn: Boolean(principal), permissions: identityStaff?.permissions ?? [] });
+      }
       const secure = Boolean(process.env.VERCEL);
       if (req.method === 'GET') {
         const staff = readStaffPrincipal(req.headers.cookie, tenant);
@@ -72,9 +89,12 @@ export default async function handler(req, res) {
         return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
       }
     }
+    if (production && ['admin-users', 'accept-invitation'].includes(action)) {
+      throw new RequestError(404, 'Endpoint unavailable.');
+    }
     if (action === 'admin-users') {
       if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');
-      const staff = staffContext(req, tenant, req.method === 'POST' ? 'admin.users.invite' : 'admin.users.read');
+      const staff = staffContext(identityStaff, req.method === 'POST' ? 'admin.users.invite' : 'admin.users.read');
       return res.json(await scoped(tenant, '', client => req.method === 'POST'
         ? issueInvitation(client, tenant, staff.id, req.body ?? {})
         : directory(client, req.query), { directoryAdmin: staff.id }));
@@ -90,11 +110,11 @@ export default async function handler(req, res) {
     }
     if (action === 'admin-summary') {
       if (req.method !== 'GET') throw new RequestError(405, 'This dashboard is read-only.');
-      const staff = staffContext(req, tenant, 'admin.dashboard.read');
+      const staff = staffContext(identityStaff, 'admin.dashboard.read');
       return res.json(await scoped(tenant, '', client => adminSummary(client, tenant), { dashboardReader: staff.id }));
     }
     if (action === 'feedback-queue' || action === 'feedback-staff-item') {
-      const staff = staffContext(req, tenant, 'feedback.review', 403);
+      const staff = staffContext(identityStaff, 'feedback.review', 403);
       const result = await scoped(tenant, '', client => {
         if (req.method === 'GET' && action === 'feedback-queue') return staffFeedbackQueue(client, req.query);
         if (action === 'feedback-staff-item' && ['GET', 'POST'].includes(req.method)) {
@@ -105,16 +125,16 @@ export default async function handler(req, res) {
       return res.json(result);
     }
     if (['support-queue', 'support-staff-ticket', 'support-mail-retry', 'support-assignment'].includes(action)) {
-      const staff = staffContext(req, tenant, req.method === 'POST' ? 'support.update' : 'support.read', 403);
+      const staff = staffContext(identityStaff, req.method === 'POST' ? 'support.update' : 'support.read', 403);
       if (req.method === 'POST' && action === 'support-mail-retry') {
         return res.json(await deliverSupportMail(tenant, '', { staff: staff.id }));
       }
-      const roster = staffRoster(tenant);
+      const roster = production ? [] : staffRoster(tenant);
       const result = await scoped(tenant, '', async client => {
         if (req.method === 'GET' && action === 'support-queue') {
           return { ...await supportQueue(client, req.query, staff.id), roster };
         }
-        if (req.method === 'POST' && action === 'support-assignment') {
+        if (!production && req.method === 'POST' && action === 'support-assignment') {
           return assignSupportTicket(client, staff.id, roster, req.body ?? {});
         }
         if (req.method === 'GET' && action === 'support-staff-ticket') {
@@ -131,7 +151,14 @@ export default async function handler(req, res) {
       }
       return res.json(result);
     }
-    if (!learner) throw new RequestError(401, 'Enter the preview before continuing.');
+    if (!learner) throw new RequestError(principal ? 403 : 401,
+      production ? 'Learner access is required for this tenant.' : 'Enter the preview before continuing.');
+    if (production && req.method === 'GET' && action === 'learner-email-status') {
+      return res.json({ verified: Boolean(await resolveVerifiedLearnerEmail(tenant, learner, production)) });
+    }
+    if (production && (action === 'report-email' || action === 'report-email-attachment')) {
+      throw new RequestError(404, 'Endpoint unavailable.');
+    }
     if (req.method === 'GET' && action === 'billing-status') {
       return res.json(await scoped(tenant, learner, billingStatus));
     }

@@ -18,33 +18,41 @@
       } @else {
         <h1>Support queue</h1>
       }
-      <button class="secondary" type="button" [disabled]="sessionBusy()" (click)="changeSession()">Sign out</button>
+      @if (catalog()?.publishableKey; as key) {
+        <exam-production-sign-in [publishableKey]="key" [signedIn]="true" />
+      } @else {
+        <button class="secondary" type="button" [disabled]="sessionBusy()" (click)="changeSession()">Sign out</button>
+      }
     </div>
     @if (ticketId()) {
       @if (ticket(); as item) {
         <exam-support-ticket-detail [ticket]="item" [tenant]="tenant()" [tracks]="catalog()?.tracks ?? []"
           [staff]="true" (updated)="updateTicket($event)" />
-        <section class="panel assignment-panel" aria-labelledby="assignment-heading">
-          <h2 id="assignment-heading">Ticket assignment</h2>
-          <form (submit)="assign($event)">
-            <label for="ticket-assignee">Assignee</label>
-            <select id="ticket-assignee" name="assignee" [disabled]="assigning()">
-              <option value="" [selected]="!item.assignee">Unassigned</option>
-              @for (member of item.roster; track member.id) {
-                <option [value]="member.id" [selected]="member.id === item.assignee">{{ member.name }}</option>
-              }
-              @if (item.assignee && assigneeName(item.roster, item.assignee) === 'Former staff member') {
-                <option [value]="item.assignee" selected disabled>Former staff member</option>
-              }
-            </select>
-            <button class="secondary" type="submit" [disabled]="assigning()">Save assignment</button>
-          </form>
-          @if (assignmentNotice()) { <p class="notice" role="status">{{ assignmentNotice() }}</p> }
-          @if (assignmentError()) { <p class="notice error" role="alert">{{ assignmentError() }}</p> }
-        </section>
+        @if (!catalog()?.publishableKey) {
+          <section class="panel assignment-panel" aria-labelledby="assignment-heading">
+            <h2 id="assignment-heading">Ticket assignment</h2>
+            <form (submit)="assign($event)">
+              <label for="ticket-assignee">Assignee</label>
+              <select id="ticket-assignee" name="assignee" [disabled]="assigning()">
+                <option value="" [selected]="!item.assignee">Unassigned</option>
+                @for (member of item.roster; track member.id) {
+                  <option [value]="member.id" [selected]="member.id === item.assignee">{{ member.name }}</option>
+                }
+                @if (item.assignee && assigneeName(item.roster, item.assignee) === 'Former staff member') {
+                  <option [value]="item.assignee" selected disabled>Former staff member</option>
+                }
+              </select>
+              <button class="secondary" type="submit" [disabled]="assigning()">Save assignment</button>
+            </form>
+            @if (assignmentNotice()) { <p class="notice" role="status">{{ assignmentNotice() }}</p> }
+            @if (assignmentError()) { <p class="notice error" role="alert">{{ assignmentError() }}</p> }
+          </section>
+        }
       }
     } @else {
-      <button class="secondary" type="button" [disabled]="retryingMail()" (click)="retryMail()">Retry pending email</button>
+      @if (!catalog()?.publishableKey) {
+        <button class="secondary" type="button" [disabled]="retryingMail()" (click)="retryMail()">Retry pending email</button>
+      }
       @if (mailNotice()) { <p class="notice" role="status">{{ mailNotice() }}</p> }
       <div class="queue-filters" aria-label="Ticket filters" role="group">
         @for (filter of filters; track filter.field) {
@@ -97,12 +105,17 @@
   } @else if (signedIn() === false) {
     <section class="panel staff-login" aria-labelledby="staff-login">
       <h1 id="staff-login">Staff support</h1>
+      @if (catalog()?.publishableKey; as key) {
+        <exam-production-sign-in [publishableKey]="key" [signedIn]="!!catalog()?.identitySignedIn"
+          [accessDenied]="!!catalog()?.identitySignedIn" accessRole="support staff" />
+      } @else {
       <form (submit)="changeSession($event)">
         <label for="staff-access-token">Staff access token</label>
         <input id="staff-access-token" name="token" type="password" autocomplete="off" required
           [disabled]="sessionBusy()" />
         <button type="submit" [disabled]="sessionBusy()">Sign in</button>
       </form>
+      }
     </section>
   } @else if (!sessionError()) {
     <p class="notice" role="status">Checking staff access…</p>

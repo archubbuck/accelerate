@@ -2,6 +2,7 @@ import { scoped } from './database.mjs';
 import { sendResend } from './resend.mjs';
 
 export function queueSupportMail(client, ticket, kind, sourceId) {
+  if (process.env.VERCEL_ENV === 'production') return;
   return client.query(`
     INSERT INTO simulator_support_mail (id, tenant, learner, ticket_id, reference, kind)
     VALUES ($1, $2, $3, $4, $5, $6)
@@ -28,6 +29,7 @@ function envelopeFor(row) {
 }
 
 export async function deliverSupportMail(tenant, learner, { staff = '', ticketId = null, kind = null, send = fetch } = {}) {
+  if (process.env.VERCEL_ENV === 'production') return { status: 'disabled' };
   const scope = { supportStaff: staff };
   try {
     const id = await scoped(tenant, learner, async client => {

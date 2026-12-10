@@ -3,7 +3,9 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { supportActivity, supportCategories, supportPriorities, supportStatuses } from '../shared/support-options.mjs';
-import { simulatorRequest } from './simulator-api';
+import { loadSimulatorCatalog, simulatorRequest } from './simulator-api';
+import type { ProductionCatalog } from './production-auth';
+import { ProductionSignIn } from './production-sign-in';
 import type { Ticket, TicketSummary } from './support-model';
 import { SupportTicketDetail } from './support-ticket-detail';
 
@@ -23,12 +25,12 @@ interface QueuePage {
   before: string | null;
   roster: StaffAccount[];
 }
-interface StaffSession { signedIn: boolean; permissions: string[] }
-interface TenantCatalog { name: string; tracks: { id: string; name: string }[] }
+interface StaffSession { signedIn: boolean; permissions: string[]; identitySignedIn?: boolean }
+interface TenantCatalog extends ProductionCatalog { name: string; tracks: { id: string; name: string }[] }
 
 @Component({
   standalone: true,
-  imports: [DatePipe, RouterLink, SupportTicketDetail],
+  imports: [DatePipe, RouterLink, SupportTicketDetail, ProductionSignIn],
   templateUrl: './support-queue.html',
   styleUrl: './support-queue.css'
 })
@@ -94,12 +96,10 @@ export class SupportQueue {
     this.canReviewFeedback.set(false);
     this.sessionError.set('');
     try {
-      const [catalog, session] = await Promise.all([
-        simulatorRequest<TenantCatalog>(tenant, 'catalog', { signal }),
-        simulatorRequest<StaffSession>(tenant, 'support-staff-session', { signal })
-      ]);
+      const catalog = await loadSimulatorCatalog<TenantCatalog>(tenant, signal);
+      const session = await simulatorRequest<StaffSession>(tenant, 'support-staff-session', { signal });
       if (signal.aborted) return;
-      this.catalog.set(catalog);
+      this.catalog.set({ ...catalog, identitySignedIn: session.identitySignedIn });
       this.canViewAdmin.set(session.permissions.includes('admin.dashboard.read'));
       this.canReviewFeedback.set(session.permissions.includes('feedback.review'));
       this.signedIn.set(session.signedIn);
