@@ -22,3 +22,8 @@
 .queue-list + button, .staff-login form > button { margin-top: .75rem; }
 .queue-list + .muted, .panel > p:last-child { margin-bottom: 0; }
 .staff-login { max-width: 32rem; }
+
+.assignment-panel { margin-top: 1rem; }
+.assignment-panel form { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+.assignment-panel label { flex-basis: 100%; }
+.assignment-panel select { max-width: 100%; }

@@ -12,7 +12,7 @@ Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` w
 
 The Vercel project root is `apps/cyber-exam-simulator`. Set runtime variables only in Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
 
-Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all eight tenant data tables.
+Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on the tenant data tables and confirms that the dashboard read policies exist.
 
 
 ## Exam report delivery
@@ -47,6 +47,12 @@ Apply `db/012-feedback-resource-ticket.sql` after the question and readiness mig
 
 Run `npm run verify:feedback` against an enabled Preview using the same origin and access cookie. This check creates synthetic exams and feedback and verifies private history, exam, question, readiness, study resource, and ticket context ownership, retry deduplication, and pagination.
 
+### Staff feedback queue
+
+Apply `db/014-feedback-staff-queue.sql` before deploying the feedback queue. A Preview database with the same schema from the earlier 013 feedback migration already meets this requirement. Staff use `/t/:tenant/feedback-queue` with the same tenant-specific sign-in as the support queue. Feedback details show the linked context. Marking a submission as reviewed records the first reviewer and timestamp in an insert-only record.
+
+Run `npm run verify:feedback-queue` against protected Preview with the same staff test tokens and access cookie as support triage. Use capture mode for support email when running this test, which creates a synthetic ticket.
+
 ## Tenant admin dashboard
 
 Apply `db/013-admin-dashboard.sql` as the schema owner on the verified Preview database after the support-triage migration. The migration installs the three tenant-scoped dashboard read policies and can also run on Preview databases that already received those policies.
@@ -54,6 +60,12 @@ Apply `db/013-admin-dashboard.sql` as the schema owner on the verified Preview d
 Staff configured in `EXAM_SUPPORT_STAFF_PREVIEW` can sign in through their tenant's support queue. An account entry with `"role":"admin"` can also open `/t/:tenant/admin`. An omitted role or `"role":"support"` grants support access. Existing support sessions remain valid. Changing or removing an admin grant invalidates the old admin session. Use separate synthetic accounts for each tenant and role.
 
 Run `npm run verify:admin` with the protected Preview origin and its optional access cookie. Provide `EXAM_ADMIN_TEST_TRIAL_TOKEN`, `EXAM_ADMIN_TEST_BASIC_TOKEN`, `EXAM_SUPPORT_TEST_TRIAL_TOKEN`, and `EXAM_SUPPORT_TEST_BASIC_TOKEN` in the verification client. The dashboard counts synthetic learner enrollments, submitted timed exams and tickets in the Open status. The endpoint is read-only and all metrics are tenant-scoped.
+
+### Ticket assignment
+
+Apply `db/015-support-assignment.sql` before deploying. Staff can assign or unassign tickets within their tenant and filter by **Assigned to me** or **Unassigned**. The roster comes from the existing tenant staff configuration and supports an optional `displayName`. Changes record the acting staff member and time. Assignment details are available to staff only.
+
+Run `npm run verify:staff-operations` with the same four staff test tokens and Preview access cookie as `verify:admin`. Run with support email in capture mode.
 
 ## Stripe sandbox subscriptions
 

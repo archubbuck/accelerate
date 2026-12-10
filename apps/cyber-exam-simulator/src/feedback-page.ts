@@ -1,12 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, input, OnInit, signal } from '@angular/core';
-import { FeedbackDialog, feedbackClassifications, feedbackTypes, readFeedbackResponse, type FeedbackEntry, type ScoredExam } from './feedback-dialog';
+import { FeedbackDialog, feedbackTypes, readFeedbackResponse, type FeedbackEntry, type ScoredExam } from './feedback-dialog';
+
+import { FeedbackDetails } from './feedback-details';
 
 interface FeedbackHistory { items: FeedbackEntry[]; exams: ScoredExam[]; before: string | null }
 
 @Component({
   selector: 'exam-feedback-page',
-  imports: [DatePipe, FeedbackDialog],
+  imports: [DatePipe, FeedbackDialog, FeedbackDetails],
   templateUrl: './feedback-page.html',
   styleUrl: './feedback-page.css'
 })
@@ -27,10 +29,6 @@ export class FeedbackPage implements OnInit {
 
   typeName(type: string) {
     return feedbackTypes[type as keyof typeof feedbackTypes] ?? type;
-  }
-
-  classificationName(classification: string) {
-    return feedbackClassifications[classification as keyof typeof feedbackClassifications] ?? classification;
   }
 
   async load(before?: string) {

@@ -31,9 +31,13 @@ export class AdminWorkspace {
   readonly dashboard = signal<Dashboard>({ state: 'loading' });
   readonly supportTools = computed(() => {
     const dashboard = this.dashboard();
-    return dashboard.state === 'ready' && dashboard.permissions.includes('support.read')
-      ? [{ label: 'Support queue', description: 'Review and respond to learner tickets.', path: ['/t', this.tenant(), 'support-queue'] }]
-      : [];
+    if (dashboard.state !== 'ready') return [];
+    const tools = [
+      { permission: 'support.read', label: 'Support queue', description: 'Review and assign learner tickets.', route: 'support-queue' },
+      { permission: 'feedback.review', label: 'Feedback review', description: 'Review learner feedback and its linked context.', route: 'feedback-queue' }
+    ];
+    return tools.filter(tool => dashboard.permissions.includes(tool.permission))
+      .map(tool => ({ ...tool, path: ['/t', this.tenant(), tool.route] }));
   });
 
   constructor() {
