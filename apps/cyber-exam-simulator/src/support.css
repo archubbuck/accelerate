@@ -1,0 +1,61 @@
+:host { display: block; }
+.support-header, .dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+}
+.support-header { margin-bottom: 1.25rem; }
+.support-header h1 { margin: 0; }
+.tickets { padding: 0; margin: 0; list-style: none; }
+.tickets li { padding-block: .8rem; }
+.tickets li + li { border-top: 1px solid var(--acc-border); }
+.ticket-subject { color: var(--acc-text); display: inline-block; margin-bottom: .35rem; font-weight: 700; }
+.ticket-subject, .ticket h1, .description { overflow-wrap: anywhere; }
+.empty, .description:last-child, .ticket p:last-child { margin-bottom: 0; }
+.back { margin-bottom: 1rem; }
+.reference { margin-bottom: .45rem; }
+.ticket-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: .85rem;
+  margin: 1.25rem 0;
+}
+.ticket-meta dt { color: var(--acc-muted); font-size: .9rem; }
+.ticket-meta dd { margin: .3rem 0 0; }
+.description { white-space: pre-wrap; }
+.ticket-dialog {
+  width: min(39rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  color: var(--acc-text);
+  overflow: auto;
+}
+.ticket-dialog::backdrop { background: #0b081dc4; }
+.ticket-dialog fieldset { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
+.ticket-dialog label { display: block; margin-block: .85rem .4rem; font-weight: 650; }
+.ticket-dialog input, .ticket-dialog select, .ticket-dialog textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+}
+.ticket-dialog textarea {
+  resize: vertical;
+  font: inherit;
+  border: 1px solid var(--acc-control-border);
+  border-radius: .5rem;
+  background: var(--acc-surface);
+  color: inherit;
+  padding: .55rem .65rem;
+}
+.ticket-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 .75rem;
+}
+.context-note { margin-block: .4rem; }
+.dialog-actions { justify-content: flex-end; margin-top: 1.25rem; }
+@media (max-width: 30rem) {
+  .ticket-options { grid-template-columns: minmax(0, 1fr); }
+}

@@ -6,13 +6,13 @@ The preview uses original development questions based on 25 concepts in four set
 
 ## Develop and verify
 
-Install with `npm ci`. Apply the numbered migrations in `db/` in order to a dedicated nonproduction PostgreSQL database as the schema owner after creating a limited `exam_runtime` login. Apply `db/004-question-timing.sql` before deploying question timing to an existing Preview database. Set `DATABASE_URL` to the runtime role's connection string, `EXAM_PREVIEW_ENABLED=1`, and `EXAM_SESSION_SECRET` to a strong random value of at least 32 characters. Keep local values in an untracked `.env.local`. Use `npm run dev:api` and `npm run dev` for the local API and app.
+Install with `npm ci`. Apply the numbered migrations in `db/` in order to a dedicated nonproduction PostgreSQL database as the schema owner after creating a limited `exam_runtime` login. For an existing Preview database with migrations through 004 applied, apply `db/005-support-tickets.sql` before deploying Support. Set `DATABASE_URL` to the runtime role's connection string, `EXAM_PREVIEW_ENABLED=1`, and `EXAM_SESSION_SECRET` to a strong random value of at least 32 characters. Keep local values in an untracked `.env.local`. Use `npm run dev:api` and `npm run dev` for the local API and app.
 
 Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` with `PREVIEW_ORIGIN` set to the deployed origin and `PREVIEW_ACCESS_COOKIE` supplied through the environment when Vercel Deployment Protection requires one. The hosted verification completes both exam lengths, checks answer reveal and repair of stale state via reload, and checks cross-learner authorization.
 
 The Vercel project root is `apps/cyber-exam-simulator`. Set runtime variables only in Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
 
-Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint requires the runtime role to be subject to forced row-level security on all four tenant data tables.
+Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all five tenant data tables.
 
 
 ## Exam report delivery
@@ -20,3 +20,7 @@ Run `npm run verify:smoke` with the same Preview origin and optional access cook
 Scored exams offer a PDF download. The PDF includes score, completion information and question review. Email uses the same PDF. Tenant and learner ownership apply to all report actions.
 
 The default Preview email mode stores the email and PDF in a tenant-scoped capture mailbox with a synthetic address. The results screen shows a capture receipt and an attachment link. To test with real inboxes in a protected environment, set `EXAM_REPORT_MAIL_MODE=resend`, a verified `EXAM_REPORT_FROM`, a sensitive `RESEND_API_KEY`, and `EXAM_REPORT_MAILBOXES` to a JSON map of tenant slugs to explicitly designated test mailboxes. The API does not accept client-selected recipients. In Resend mode the receipt confirms provider acceptance. The hosted verification script exercises capture mode.
+
+## Learner support
+
+Signed-in preview learners can create a ticket, optionally link one of their recent timed exams or readiness reports, and reopen tickets from Support. The full Preview verification checks both context types, submission retries, direct ticket URLs, and isolation between tenants and between learners in the same tenant.

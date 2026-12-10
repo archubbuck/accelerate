@@ -5,6 +5,7 @@ import { loadExamReport, renderExamPdf, reportFilename } from '../server/exam-re
 import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
+import { createSupportTicket, loadSupportTicket, supportContext, supportHistory } from '../server/support.mjs';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -47,6 +48,12 @@ export default async function handler(req, res) {
       if (req.method === 'GET' && action === 'history') return history(client);
       if (req.method === 'GET' && action === 'progress') return progress(client);
       if (req.method === 'GET' && action === 'readiness') return readiness(client, policy);
+      if (req.method === 'GET' && action === 'support-tickets') return supportHistory(client);
+      if (req.method === 'GET' && action === 'support-ticket') return loadSupportTicket(client, req.query.id);
+      if (req.method === 'GET' && action === 'support-context') return supportContext(client);
+      if (req.method === 'POST' && action === 'support-tickets') {
+        return createSupportTicket(client, tenant, learner, req.body ?? {});
+      }
       if (req.method === 'GET' && action === 'attempt') return present(await loadAttempt(client, req.query.id));
       if (req.method === 'POST' && action === 'start') {
         return startAttempt(client, tenant, learner, policy, req.body ?? {});
