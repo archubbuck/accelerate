@@ -295,10 +295,10 @@ class Simulator {
 class Root {}
 
 bootstrapApplication(Root, { providers: [provideRouter([
-  { path: '', component: Landing },
+  { path: '', component: Landing, title: 'Certification Practice' },
   { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
-  { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' } },
-  { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' } },
-  { path: 't/:tenant', component: Simulator, runGuardsAndResolvers: 'always' },
+  { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
+  { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
+  { path: 't/:tenant', component: Simulator, runGuardsAndResolvers: 'always', title: 'Certification Practice' },
   { path: '**', redirectTo: '' }
 ])] }).catch(console.error);
