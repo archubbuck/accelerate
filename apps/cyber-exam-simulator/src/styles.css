@@ -358,3 +358,5 @@ select { font: inherit; color: var(--acc-text); background: var(--acc-surface); 
   text-decoration: none;
 }
 .secondary-link:hover { background: var(--acc-selected); }
+
+.context-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-top: 1rem; }

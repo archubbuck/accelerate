@@ -49,6 +49,8 @@ export class SupportQueue {
   readonly error = signal('');
   readonly loadMoreError = signal('');
   readonly loadingMore = signal(false);
+  readonly retryingMail = signal(false);
+  readonly mailNotice = signal('');
   readonly queue = signal<QueuePage | null>(null);
   readonly ticket = signal<Ticket | null>(null);
   private readonly refresh = signal(0);
@@ -126,6 +128,22 @@ export class SupportQueue {
 
   reload() {
     this.refresh.update(value => value + 1);
+  }
+
+  async retryMail() {
+    if (this.retryingMail()) return;
+    this.retryingMail.set(true);
+    this.mailNotice.set('');
+    try {
+      const { status } = await simulatorRequest<{ status: string }>(this.tenant(), 'support-mail-retry', { body: {} });
+      this.mailNotice.set(status === 'pending' ? 'Delivery is still pending.'
+        : status === 'none' ? 'No notifications are ready to retry.'
+        : status === 'captured' ? 'Notification captured.' : 'Notification accepted for delivery.');
+    } catch {
+      this.mailNotice.set('Could not retry notifications. Try again.');
+    } finally {
+      this.retryingMail.set(false);
+    }
   }
 
   private async load(tenant: string, id: string | null, query: Record<string, string>, signal: AbortSignal) {

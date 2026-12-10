@@ -23,6 +23,8 @@
           [staff]="true" (updated)="ticket.set($event)" />
       }
     } @else {
+      <button class="secondary" type="button" [disabled]="retryingMail()" (click)="retryMail()">Retry pending email</button>
+      @if (mailNotice()) { <p class="notice" role="status">{{ mailNotice() }}</p> }
       <div class="queue-filters" aria-label="Ticket filters" role="group">
         @for (filter of filters; track filter.field) {
           <div>
