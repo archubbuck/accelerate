@@ -1,0 +1,496 @@
+<header class="masthead" [class.learner-masthead]="catalog()?.signedIn && !attempt()">
+  <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
+  @if (catalog(); as organization) {
+    @if (organization.signedIn && !attempt()) {
+      <nav class="learner-nav" aria-label="Learner sections">
+        <a [routerLink]="['/t', tenant]" [attr.aria-current]="view === 'home' ? 'page' : null">Home</a>
+        <a [routerLink]="['/t', tenant, 'exam-history']" [attr.aria-current]="view === 'history' ? 'page' : null">Exam History</a>
+        <a [routerLink]="['/t', tenant, 'progress']" [attr.aria-current]="view === 'progress' ? 'page' : null">Progress</a>
+        <a [routerLink]="['/t', tenant, 'readiness']" [attr.aria-current]="view === 'readiness' ? 'page' : null">Readiness reports</a>
+      </nav>
+    }
+    <span class="masthead-tenant">{{ organization.name }}</span>
+  }
+</header>
+
+<main class="content" [style.--tenant-accent]="catalog()?.color">
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+    @if (attempt(); as current) {
+      <button class="secondary" (click)="openAttempt(current.id)" [disabled]="busy()">Reload attempt</button>
+    }
+  }
+  @if (catalog(); as organization) {
+    @if (!attempt()) {
+      @if (!organization.signedIn) {
+        <div class="intro">
+          <p class="organization">{{ organization.name }}</p>
+          <h1>Certification practice</h1>
+          <div class="badges" aria-label="Membership grants">
+            @for (grant of organization.grants; track grant) { <span>{{ grant }}</span> }
+          </div>
+        </div>
+        <button (click)="enter()" [disabled]="busy()">Enter preview</button>
+      } @else {
+        @if (view === 'home') {
+          @if (setup(); as session) {
+            @let track = session.track;
+            <button type="button" class="secondary" (click)="backToCatalog()" [disabled]="busy()">Back to certifications</button>
+            <section class="panel session-setup" aria-labelledby="setup-heading">
+              <p class="organization">{{ session.mode === 'exam' ? 'Timed exam' : 'Study mode' }}</p>
+              <h1 id="setup-heading" #setupHeading tabindex="-1">{{ track.name }}</h1>
+              @if (track.sample) { <p class="muted">Preview question set</p> }
+              @if (session.mode === 'study') {
+                <p>Reveal answers and explanations as you practice.</p>
+                <label for="count">Questions per session</label>
+                <input #countInput id="count" type="number" min="1" [max]="track.studyLimit" [value]="studyCount()"
+                  aria-describedby="study-limit" (input)="studyCount.set(countInput.valueAsNumber)" />
+                <p class="muted" id="study-limit">Up to {{ track.studyLimit }} questions</p>
+                <button type="button" (click)="start('study')"
+                  [disabled]="busy() || !countInput.validity.valid || !studyCount()">Begin studying</button>
+              } @else {
+                <dl class="exam-blueprint">
+                  <div><dt>Questions</dt><dd>{{ track.examCount }}</dd></div>
+                  <div><dt>Time limit</dt><dd>{{ track.examMinutes }} minutes</dd></div>
+                </dl>
+                <p>The timer starts when you begin the exam and keeps running if you leave.</p>
+                @if (activeExam(); as active) {
+                  <p>You have an active exam for {{ trackName(active.track) }}.</p>
+                  <div class="controls">
+                    <button type="button" (click)="openAttempt(active.id)" [disabled]="busy()">Resume exam</button>
+                    <button type="button" class="secondary" (click)="restartExamId.set(active.id)" [disabled]="busy()">Start new exam</button>
+                  </div>
+                  @if (restartExamId() === active.id) {
+                    <div class="notice" role="group" aria-label="Confirm starting a new exam">
+                      <p>Your current exam will be marked abandoned and will have no score.</p>
+                      <div class="controls">
+                        <button type="button" class="secondary" (click)="start('exam', undefined, active.id)" [disabled]="busy()">Abandon and start new exam</button>
+                        <button type="button" class="secondary" (click)="restartExamId.set(null)" [disabled]="busy()">Cancel</button>
+                      </div>
+                    </div>
+                  }
+                } @else {
+                  <button type="button" (click)="start('exam')" [disabled]="busy()">Begin exam</button>
+                }
+              }
+            </section>
+          } @else {
+            <div class="home-overview">
+              <section class="panel practice-panel" aria-labelledby="practice-heading">
+                <h1 id="practice-heading">Your practice</h1>
+                @if (activeExam(); as active) {
+                  <p class="lede">{{ trackName(active.track) }} · {{ active.count }} questions</p>
+                  <button type="button" (click)="openAttempt(active.id)" [disabled]="busy()">Resume exam</button>
+                } @else {
+                  <p class="lede">Choose a certification to study or take a timed exam.</p>
+                  <button type="button" (click)="certificationsHeading.focus()" [disabled]="busy()">Start practicing</button>
+                }
+              </section>
+              <section class="panel progress-panel" aria-labelledby="summary-heading">
+                <h2 id="summary-heading">Your progress</h2>
+                @if (progressData()?.all; as summary) {
+                  <dl class="home-stats">
+                    <div><dt>Completed exams</dt><dd>{{ summary.completed }}</dd></div>
+                    <div><dt>Average score</dt><dd>{{ summary.completed ? summary.average + '%' : '—' }}</dd></div>
+                    <div><dt>Best score</dt><dd>{{ summary.completed ? summary.best + '%' : '—' }}</dd></div>
+                  </dl>
+                } @else {
+                  <p class="muted" role="status">{{ busy() ? 'Loading progress…' : 'Progress is temporarily unavailable.' }}</p>
+                }
+                <a class="secondary-link" [routerLink]="['/t', tenant, 'progress']">View progress</a>
+              </section>
+            </div>
+            <section class="home-catalog" aria-labelledby="certifications-heading">
+              <div class="catalog-heading">
+                <h2 id="certifications-heading" #certificationsHeading tabindex="-1">Certifications</h2>
+                <div class="badges" aria-label="Membership grants">
+                  @for (grant of organization.grants; track grant) { <span>{{ grant }}</span> }
+                </div>
+              </div>
+              <div class="grid catalog-grid">
+                @for (track of organization.tracks; track track.id) {
+                  <article class="panel track-card">
+                    <h3>{{ track.name }}</h3>
+                    <p>{{ track.summary }}</p>
+                    <div class="badges">
+                      <span>{{ track.exam ? 'Exam available' : 'Exam locked' }}</span>
+                      <span>{{ track.study ? 'Study available' : 'Study locked' }}</span>
+                    </div>
+                    @if (track.sample) { <p class="muted sample-label">Preview question set</p> }
+                    <div class="track-actions">
+                      @if (activeExam(); as active) {
+                        @if (active.track === track.id) {
+                          <button type="button" (click)="openAttempt(active.id)"
+                            [attr.aria-label]="'Resume exam for ' + track.name" [disabled]="busy()">Resume exam</button>
+                        }
+                      }
+                      @if (track.exam) {
+                        @let replacement = activeExam()?.track === track.id;
+                        <button type="button" [class.secondary]="!!activeExam()" (click)="openSetup(track, 'exam')"
+                          [attr.aria-label]="(replacement ? 'Start new exam for ' : 'Start exam for ') + track.name" [disabled]="busy()">
+                          {{ replacement ? 'Start new exam' : 'Start exam' }}
+                        </button>
+                      }
+                      @if (track.study) {
+                        <button type="button" class="secondary" (click)="openSetup(track, 'study')"
+                          [attr.aria-label]="'Start studying for ' + track.name" [disabled]="busy()">Start studying</button>
+                      }
+                    </div>
+                  </article>
+                }
+              </div>
+            </section>
+          }
+        } @else if (view === 'history') {
+          <h1 #historyHeading tabindex="-1">Exam History</h1>
+          @if (history(); as items) {
+            @if (items.length) {
+              <ul class="panel exam-history-list" role="list">
+                @for (item of items; track item.id) {
+                  <li class="exam-history-attempt">
+                    <div>
+                      <h2>{{ trackName(item.track) }}</h2>
+                      <div class="exam-history-meta">
+                        <span class="attempt-status" [attr.data-status]="item.status">{{ historyStatusLabels[item.status] }}</span>
+                        <span>Started <time [attr.datetime]="item.startedAt">{{ item.startedAt | date:'medium' }}</time></span>
+                        @if (item.score !== null) {
+                          <strong>Score {{ item.score }}/{{ item.count }} ({{ item.score / item.count | percent:'1.0-1' }})</strong>
+                        } @else if (item.status === 'abandoned') {
+                          <span>Unscored</span>
+                        }
+                      </div>
+                    </div>
+                    @if (item.status === 'active') {
+                      <button type="button" (click)="openAttempt(item.id)" [disabled]="busy()">Resume exam</button>
+                    } @else if (item.score !== null) {
+                      <button type="button" class="secondary" (click)="openAttempt(item.id)" [disabled]="busy()">View results</button>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <section class="panel exam-history-list">
+                <p>No exam attempts yet.</p>
+                <a class="secondary-link" [routerLink]="['/t', tenant]">Browse certifications</a>
+              </section>
+            }
+          } @else if (busy()) {
+            <p role="status">Loading exam history…</p>
+          }
+        } @else if (view === 'progress') {
+          <h1 #progressHeading tabindex="-1">My progress</h1>
+          <label for="track-filter">Certification</label>
+          <select #filterInput id="track-filter" (change)="filter.set(filterInput.value)">
+            <option value="" [selected]="!filter()">All certifications</option>
+            @for (track of organization.tracks; track track.id) {
+              <option [value]="track.id" [selected]="filter() === track.id">{{ track.name }}</option>
+            }
+          </select>
+          @if (stats(); as data) {
+            @if (data.completed) {
+              <dl class="result-stats">
+                <div><dt>Completed exams</dt><dd>{{ data.completed }}</dd></div>
+                <div><dt>Passed / below 70%</dt><dd>{{ data.passed }} / {{ data.completed - data.passed }}</dd></div>
+                <div><dt>Average score</dt><dd>{{ data.average }}%</dd></div>
+                <div><dt>Best score</dt><dd>{{ data.best }}%</dd></div>
+                <div><dt>Most recent score</dt><dd>{{ data.latest }}%</dd></div>
+                <div><dt>Questions answered</dt><dd>{{ data.answered }} of {{ data.questions }}</dd></div>
+                <div><dt>Correct responses</dt><dd>{{ data.correct }}</dd></div>
+                <div><dt>All-question accuracy</dt><dd>{{ data.accuracy }}%</dd></div>
+                <div><dt>Flagged questions</dt><dd>{{ data.flags }}</dd></div>
+                <div><dt>Average completion time</dt><dd>{{ data.averageSeconds }} seconds</dd></div>
+              </dl>
+              <div class="grid progress-charts">
+                <section class="panel" aria-labelledby="trend-title">
+                  <h2 id="trend-title">Score and accuracy over time</h2>
+                  <p class="muted">
+                    @if (data.completed > data.attempts.length) { Last {{ data.attempts.length }} scored exams. }
+                    Score uses all questions. Answer accuracy uses answered questions.
+                  </p>
+                  <app-progress-chart class="progress-trend" unit="%" [options]="trendChart()" />
+                </section>
+                <section class="panel" aria-labelledby="monthly-title">
+                  <h2 id="monthly-title">Exam attempts by month</h2>
+                  <p class="muted">Submitted and expired exams by month (UTC).</p>
+                  <app-progress-chart class="progress-monthly" [options]="monthlyChart()" />
+                </section>
+              </div>
+              <div class="grid reporting">
+                <section class="panel">
+                  <h2 id="domain-performance-title">Domain strengths and weaknesses</h2>
+                  <p class="muted">Strong at 80% or higher, developing at 60–79%, and weak below 60%.</p>
+                  <table class="domain-performance" aria-labelledby="domain-performance-title">
+                    <thead><tr><th scope="col">Domain</th><th scope="col">Correct</th><th scope="col">Strength</th></tr></thead>
+                    <tbody>
+                      @for (item of data.domains; track item.domain) {
+                        @let strength = domainStrength(item.accuracy);
+                        <tr>
+                          <th scope="row">{{ item.domain }}</th>
+                          <td><strong>{{ item.accuracy }}%</strong><small>{{ item.correct }} of {{ item.total }}</small></td>
+                          <td><span class="domain-strength" [attr.data-strength]="strength">{{ strength }}</span></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </section>
+                <section class="panel" aria-labelledby="question-timing-title">
+                  <h2 id="question-timing-title">Question timing</h2>
+                  @if (data.timing.questionsTimed) {
+                    <p class="muted">Time recorded while an exam question is visible. Each question counts once per exam.</p>
+                    <dl class="timing-summary">
+                      <div><dt>Questions timed</dt><dd>{{ data.timing.questionsTimed }}</dd></div>
+                      <div><dt>Average per question</dt><dd>{{ questionDuration(data.timing.averageMilliseconds) }}</dd></div>
+                      <div><dt>Total recorded time</dt><dd>{{ questionDuration(data.timing.totalMilliseconds) }}</dd></div>
+                    </dl>
+                    <h3 class="timing-subheading">Slowest questions by average time</h3>
+                    <ul class="timing-questions" role="list">
+                      @for (item of data.timing.slowest; track item.track + ':' + item.id) {
+                        <li>
+                          <div>{{ item.prompt }}<small>{{ trackName(item.track) }} · {{ item.domain }}</small></div>
+                          <div><strong>{{ questionDuration(item.averageMilliseconds) }}</strong><small>{{ item.count }} {{ item.count === 1 ? 'exam' : 'exams' }}</small></div>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="muted">No question timing was recorded for these exams. Take a timed exam to see your pacing here.</p>
+                  }
+                </section>
+                <section class="panel">
+                  <h2>Study recommendations</h2>
+                  @if (data.domains[0]; as weakest) {
+                    @if (weakest.accuracy < 100) {
+                      <p>Start with {{ weakest.domain }}, your lowest-scoring domain.</p>
+                    } @else {
+                      <p>Try another practice session to expand your question coverage.</p>
+                    }
+                  }
+                  @if (data.missed.length) { <p>Review explanations for questions you missed before your next attempt.</p> }
+                  @if (data.completed < 3) { <p>Complete more exams to see how your scores change across attempts.</p> }
+                </section>
+                <section class="panel">
+                  <h2>Frequently missed questions</h2>
+                  @for (item of data.missed; track item.track + ':' + item.id) {
+                    <div class="history-row">
+                      <div>
+                        {{ item.prompt }}
+                        <div class="muted">{{ item.count }} missed @if (!filter()) { · {{ trackName(item.track) }} }</div>
+                      </div>
+                      <button #missedReviewButton type="button" class="secondary"
+                        [attr.aria-label]="'Review missed question · ' + item.prompt"
+                        (click)="openAttempt(item.attempt, item.id)" [disabled]="busy()">Review</button>
+                    </div>
+                  } @empty { <p class="muted">No missed questions.</p> }
+                </section>
+              </div>
+            } @else { <p class="notice">Complete a timed exam to see your progress.</p> }
+          } @else if (!busy()) { <p class="notice">No completed exams for this certification yet.</p> }
+        } @else if (view === 'readiness') {
+          <h1>Readiness reports</h1>
+          @if (readinessData(); as data) {
+            @if (data.eligible) {
+              <p class="notice">A preview report is generated after {{ data.required }} submitted exams for the same certification.</p>
+              <section class="panel">
+                <h2>Qualifying activity</h2>
+                @for (track of organization.tracks; track track.id) {
+                  @if (track.exam) {
+                    <div class="history-row"><span>{{ track.name }}</span><strong>{{ qualifyingCount(track.id) }} / {{ data.required }} submitted</strong></div>
+                  }
+                }
+              </section>
+            } @else {
+              <p class="notice">Your membership does not include new readiness reports. Previously generated reports remain available here.</p>
+            }
+            <section class="history">
+              <h2>Generated reports</h2>
+              @for (report of data.reports; track report.id) {
+                <details class="review panel">
+                  <summary>{{ trackName(report.track) }} · {{ report.createdAt | date:'mediumDate' }} · {{ report.snapshot.readiness }}</summary>
+                  @if (trackIsSample(report.track)) { <p class="muted">Based on short preview exams.</p> }
+                  <p>Average score {{ report.snapshot.average }}% across {{ report.snapshot.attemptCount }} submitted exams. Practice target {{ report.snapshot.threshold }}%.</p>
+                  <h3>Domain performance</h3>
+                  @for (domain of report.snapshot.domains; track domain.domain) {
+                    <div class="history-row"><span>{{ domain.domain }}</span><strong>{{ domain.accuracy }}%</strong></div>
+                  }
+                </details>
+              } @empty { <p class="muted">No readiness reports yet.</p> }
+            </section>
+          }
+        }
+      }
+    } @else {
+      @if (attempt(); as current) {
+      @if (current.status === 'active') {
+        <div class="runner-heading">
+          <div><p class="organization">{{ current.mode === 'exam' ? 'Timed exam' : 'Study mode' }}</p><h1>{{ trackName(current.track) }}</h1></div>
+          @if (current.deadline) { <div class="timer" aria-label="Time remaining">{{ clock() }}</div> }
+        </div>
+        <div class="runner-meta">
+          <span id="question-position">Question {{ current.cursor + 1 }} of {{ current.count }}</span>
+          @if (current.mode === 'exam') {
+            <span>{{ current.answered }} of {{ current.count }} answered</span>
+          }
+        </div>
+        @if (current.mode === 'exam') {
+          <progress class="exam-progress" aria-label="Questions answered" [value]="current.answered" [max]="current.count"></progress>
+          @if (current.flagged.length) {
+            <nav class="flagged-questions" aria-labelledby="flagged-heading">
+              <h2 id="flagged-heading">Flagged questions <span>({{ current.flagged.length }})</span></h2>
+              <div class="flag-links">
+                @for (index of current.flagged; track index) {
+                  <button type="button" class="secondary" [disabled]="busy()"
+                    [attr.aria-current]="index === current.cursor ? 'true' : null"
+                    [attr.aria-label]="'Jump to flagged question ' + (index + 1)"
+                    (click)="update('move', index)">{{ index + 1 }}</button>
+                }
+              </div>
+            </nav>
+          }
+        }
+        <section class="panel question">
+          <div class="question-meta">
+            <p class="muted">{{ current.question.domain }}</p>
+            @if (current.mode === 'exam') {
+              <button type="button" class="secondary flag-toggle" [disabled]="busy()" (click)="update('flag')">
+                <span aria-hidden="true">⚑</span>
+                {{ current.flagged.includes(current.cursor) ? 'Remove flag' : 'Flag question' }}
+              </button>
+            }
+          </div>
+          <h2 #questionHeading tabindex="-1" aria-describedby="question-position">{{ current.question.prompt }}</h2>
+          <div class="answers" role="group" aria-label="Answer choices">
+            @for (option of current.question.options; track $index) {
+              <button type="button" class="answer" [attr.aria-pressed]="current.question.selected === $index"
+                [disabled]="busy() || current.question.correct !== undefined || (current.mode === 'exam' && current.question.selected !== null && !editingAnswer())" (click)="selectAnswer($index)">
+                <span class="answer-label">{{ answerLabel($index) }}</span>
+                <span>{{ option }}</span>
+              </button>
+            }
+          </div>
+          @if (current.mode === 'exam' && current.question.selected !== null) {
+            <div class="controls" aria-live="polite">
+              @if (editingAnswer()) {
+                <span>Choose a replacement answer.</span>
+                <button class="secondary" (click)="editingAnswer.set(false)" [disabled]="busy()">Keep current answer</button>
+              } @else {
+                <span>Answer recorded.</span>
+                <button class="secondary" (click)="editingAnswer.set(true)" [disabled]="busy()">Change answer</button>
+              }
+            </div>
+          }
+          @if (current.question.correct !== undefined) {
+            <div class="notice"><strong>{{ current.question.options[current.question.correct] }}</strong>
+              <p>{{ current.question.explanation }}</p>
+              @if (current.question.reference) {
+                <a [href]="current.question.reference" target="_blank" rel="noopener noreferrer">Read the reference</a>
+              }
+            </div>
+          }
+        </section>
+        <div class="controls">
+          <button class="secondary" [disabled]="busy() || current.cursor === 0" (click)="update('move', current.cursor - 1)">Previous</button>
+          @if (current.mode === 'study') {
+            <button class="secondary" [disabled]="busy() || current.question.correct !== undefined" (click)="update('reveal')">Reveal answer</button>
+          }
+          @if (current.cursor + 1 < current.count) {
+            <button [disabled]="busy() || (current.mode === 'exam' && current.question.selected === null)" (click)="update('move', current.cursor + 1)">Next</button>
+          } @else if (current.mode === 'exam') {
+            <button [disabled]="busy() || current.answered !== current.count" (click)="confirmation.set('submit')">Finish exam</button>
+          } @else {
+            <button [disabled]="busy()" (click)="start('study', current.count)">Try again</button>
+          }
+        </div>
+        @if (confirmation(); as action) {
+          <section class="notice" aria-label="Confirm exam action">
+            <p>{{ action === 'submit' ? 'Submit your answers for scoring?' : 'This attempt will be recorded without a score.' }}</p>
+            @if (action === 'submit' && current.flagged.length) {
+              <p>Flagged questions: {{ current.flagged.length }}</p>
+            }
+            <div class="controls">
+              @if (action === 'submit' && current.flagged.length) {
+                <button class="secondary" (click)="reviewFlagged()" [disabled]="busy()">Review flagged questions</button>
+              }
+              <button (click)="update(action)" [disabled]="busy()">{{ action === 'submit' ? 'Submit exam' : 'Confirm abandon' }}</button>
+              <button class="secondary" (click)="confirmation.set(null)" [disabled]="busy()">Cancel</button>
+            </div>
+          </section>
+        }
+        <div class="controls exit">
+          <button class="secondary" [disabled]="busy()" (click)="leave()">{{ current.mode === 'exam' ? 'Save and leave' : 'Exit study mode' }}</button>
+          @if (current.mode === 'exam') {
+            <button class="secondary" [disabled]="busy()" (click)="confirmation.set('abandon')">Abandon exam</button>
+          }
+        </div>
+      } @else {
+        <h1>Exam results</h1>
+        @if (current.score !== null) {
+          <p class="score">{{ current.score }}/{{ current.count }}</p>
+          <dl class="result-stats">
+            <div><dt>Score</dt><dd>{{ current.score / current.count | percent:'1.0-1' }}</dd></div>
+            <div><dt>Incorrect or unanswered</dt><dd>{{ current.count - current.score }}</dd></div>
+            <div><dt>Time taken</dt><dd>{{ elapsed() }}</dd></div>
+            <div><dt>Completed</dt><dd>{{ current.finishedAt | date:'medium' }}</dd></div>
+          </dl>
+          @if (current.status === 'expired') { <p class="muted">Time expired. Your saved answers were scored.</p> }
+          <div class="controls" aria-label="Exam report">
+            <a class="report-download" [href]="endpoint('report-pdf', current.id)">Download PDF report</a>
+            <button class="secondary" (click)="emailReport(current.id)" [disabled]="busy() || !!emailReceipt()">Email PDF report</button>
+          </div>
+          @if (emailReceipt(); as email) {
+            <div class="notice" role="status">
+              @if (email.status === 'captured') {
+                <p>Report email captured for {{ email.recipient }}.</p>
+                <a [href]="endpoint('report-email-attachment', current.id)">Download captured attachment</a>
+              } @else {
+                <p>Report email accepted for delivery.</p>
+              }
+            </div>
+          }
+          <section class="history">
+            <h2>Question review</h2>
+            @for (item of current.review; track item.id) {
+              <details class="review" [open]="item.id === reviewQuestionId()">
+                <summary #reviewSummary>{{ $index + 1 }}. {{ item.selected === item.correct ? 'Correct' : item.selected === null ? 'Unanswered' : 'Incorrect' }} · {{ item.domain }}</summary>
+                <p>{{ item.prompt }}</p>
+                @if (item.selected === null) { <p class="muted">No answer selected.</p> }
+                <ul class="review-choices" role="list" aria-label="Answer choices">
+                  @for (option of item.options; track $index) {
+                    <li [class.review-correct]="$index === item.correct" [class.review-selected]="$index === item.selected">
+                      <span class="answer-label">{{ answerLabel($index) }}</span>
+                      <div>
+                        <span>{{ option }}</span>
+                        @if ($index === item.correct || $index === item.selected) {
+                          <div class="review-choice-markers">
+                            @if ($index === item.selected) { <span class="review-choice-marker">Your answer</span> }
+                            @if ($index === item.correct) { <span class="review-choice-marker">Correct answer</span> }
+                          </div>
+                        }
+                      </div>
+                    </li>
+                  }
+                </ul>
+                <p>{{ item.explanation }}</p>
+                @if (item.studyResource; as resource) {
+                  <div class="review-resource">
+                    <strong>Study resource</strong>
+                    <a [href]="resource.url" target="_blank" rel="noopener noreferrer">{{ resource.title }}</a>
+                  </div>
+                }
+                @if (item.reference && item.reference !== item.studyResource?.url) {
+                  <a [href]="item.reference" target="_blank" rel="noopener noreferrer">Read the reference</a>
+                }
+              </details>
+            }
+          </section>
+        } @else { <p>This attempt is {{ current.status }} and has no score.</p> }
+        <button (click)="leave()" [disabled]="busy()">
+          @switch (view) {
+            @case ('history') { Return to exam history }
+            @case ('progress') { Return to progress }
+            @default { Return to catalog }
+          }
+        </button>
+      }
+    }
+    }
+  } @else if (busy()) { <p role="status">Loading organization…</p> }
+</main>

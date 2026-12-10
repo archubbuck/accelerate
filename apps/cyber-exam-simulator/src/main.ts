@@ -1,0 +1,379 @@
+import { DatePipe, DOCUMENT, PercentPipe } from '@angular/common';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild, viewChildren } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
+import { answerLabel } from '../shared/answer-label.mjs';
+import { QuestionTimer } from '../shared/question-timer.mjs';
+import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
+
+interface Policy {
+  examCount: number;
+  examMinutes: number;
+  studyLimit: number;
+  readiness: boolean;
+}
+interface Track {
+  id: string; name: string; summary: string; exam: boolean; study: boolean;
+  examCount: number; examMinutes: number; studyLimit: number; sample: boolean;
+}
+interface Catalog { name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[] }
+interface Domain { domain: string; total: number; correct: number; accuracy: number }
+interface ProgressSummary {
+  completed: number; passed: number; average: number; best: number; latest: number;
+  questions: number; answered: number; correct: number; accuracy: number; flags: number; averageSeconds: number;
+  attempts: ProgressAttempt[];
+  months: ProgressMonth[];
+  domains: Domain[];
+  missed: { id: string; track: string; prompt: string; count: number; attempt: string }[];
+  timing: {
+    questionsTimed: number; totalMilliseconds: number; averageMilliseconds: number;
+    slowest: { id: string; track: string; domain: string; prompt: string; count: number; averageMilliseconds: number }[];
+  };
+}
+interface Readiness {
+  eligible: boolean; required: number; counts: { track: string; count: number }[];
+  reports: { id: string; track: string; createdAt: string; snapshot: {
+    average: number; readiness: string; threshold: number; domains: Domain[]; attemptCount: number;
+  }}[];
+}
+interface Question {
+  id: string; domain: string; prompt: string; options: string[]; selected: number | null;
+  correct?: number; explanation?: string; reference?: string;
+}
+interface ReviewQuestion extends Question {
+  correct: number;
+  explanation: string;
+  studyResource?: { title: string; url: string };
+}
+interface Attempt {
+  id: string; track: string; mode: 'study' | 'exam'; status: 'active' | 'submitted' | 'abandoned' | 'expired';
+  count: number; cursor: number; deadline: string | null; answered: number; flagged: number[];
+  question: Question; review?: ReviewQuestion[]; score: number | null; revision: number;
+  startedAt: string; finishedAt: string | null;
+}
+type EmailReceipt =
+  | { status: 'captured'; recipient: string; filename: string }
+  | { status: 'accepted' };
+interface History { id: string; track: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
+type LearnerView = 'home' | 'history' | 'progress' | 'readiness';
+
+@Component({
+  standalone: true,
+  imports: [RouterLink],
+  template: `
+    <header class="masthead">
+      <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
+    </header>
+    <main class="content landing">
+      <div class="landing-copy">
+        <h1>Practice for your cybersecurity certification</h1>
+        <p class="lede">Study at your own pace or take a timed ISC2 Certified in Cybersecurity practice exam.</p>
+      </div>
+      <section class="portal-picker" aria-labelledby="portal-heading">
+        <h2 id="portal-heading">Choose your organization</h2>
+        <div class="grid">
+          <a class="panel tenant" routerLink="/t/trial-lab"><strong>Fieldstone Training</strong><span>Trial only</span></a>
+          <a class="panel tenant" routerLink="/t/basic-lab"><strong>Northline Security</strong><span>Basic + Trial</span></a>
+        </div>
+      </section>
+    </main>
+  `
+})
+class Landing {}
+
+@Component({
+  standalone: true,
+  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart],
+  templateUrl: './simulator.html'
+})
+class Simulator {
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  private readonly questionTimer = new QuestionTimer();
+  private readonly setupHeading = viewChild<ElementRef<HTMLElement>>('setupHeading');
+  private readonly certificationsHeading = viewChild<ElementRef<HTMLElement>>('certificationsHeading');
+  private readonly questionHeading = viewChild<ElementRef<HTMLElement>>('questionHeading');
+  private readonly historyHeading = viewChild<ElementRef<HTMLElement>>('historyHeading');
+  private readonly progressHeading = viewChild<ElementRef<HTMLElement>>('progressHeading');
+  private readonly reviewSummaries = viewChildren<ElementRef<HTMLElement>>('reviewSummary');
+  private readonly missedReviewButtons = viewChildren<ElementRef<HTMLButtonElement>>('missedReviewButton');
+  readonly tenant = this.route.snapshot.paramMap.get('tenant') ?? '';
+  readonly view: LearnerView = this.route.snapshot.data['view'] ?? 'home';
+  readonly catalog = signal<Catalog | null>(null);
+  readonly attempt = signal<Attempt | null>(null);
+  readonly reviewQuestionId = signal<string | null>(null);
+  readonly history = signal<History[] | null>(null);
+  readonly historyStatusLabels: Record<History['status'], string> = {
+    active: 'In progress',
+    submitted: 'Completed',
+    expired: 'Expired',
+    abandoned: 'Abandoned'
+  };
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly emailReceipt = signal<EmailReceipt | null>(null);
+  readonly studyCount = signal(2);
+  readonly now = signal(Date.now());
+  readonly setup = signal<{ track: Track; mode: Attempt['mode'] } | null>(null);
+  readonly progressData = signal<{ all: ProgressSummary; byTrack: Record<string, ProgressSummary> } | null>(null);
+  readonly filter = signal('');
+  readonly stats = computed(() => {
+    const data = this.progressData();
+    return this.filter() ? data?.byTrack[this.filter()] : data?.all;
+  });
+  readonly trendChart = computed(() => trendOptions(this.stats()?.attempts ?? []));
+  readonly monthlyChart = computed(() => monthlyOptions(this.stats()?.months ?? []));
+  readonly readinessData = signal<Readiness | null>(null);
+  readonly editingAnswer = signal(false);
+  readonly restartExamId = signal<string | null>(null);
+  readonly activeExam = computed(() => this.history()?.find(item => item.status === 'active'));
+  readonly elapsed = computed(() => {
+    const attempt = this.attempt();
+    if (!attempt?.finishedAt) return '';
+    const seconds = Math.max(0, Math.floor((Date.parse(attempt.finishedAt) - Date.parse(attempt.startedAt)) / 1000));
+    return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  });
+  readonly confirmation = signal<'submit' | 'abandon' | null>(null);
+  readonly clock = computed(() => {
+    const deadline = this.attempt()?.deadline;
+    if (!deadline) return '';
+    const seconds = Math.max(0, Math.ceil((Date.parse(deadline) - this.now()) / 1000));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  });
+
+  constructor() {
+    const timer = setInterval(() => {
+      this.now.set(Date.now());
+      const current = this.attempt();
+      if (current?.status === 'active' && current.deadline && this.clock() === '0:00' && !this.busy()) {
+        void this.openAttempt(current.id);
+      }
+    }, 1000);
+    const onVisibilityChange = () => this.syncQuestionTimer();
+    this.document.addEventListener('visibilitychange', onVisibilityChange);
+    this.destroy.onDestroy(() => {
+      clearInterval(timer);
+      this.document.removeEventListener('visibilitychange', onVisibilityChange);
+    });
+    void this.run(async () => {
+      await this.refresh();
+      const catalog = this.catalog();
+      if (catalog) this.studyCount.set(Math.min(2, catalog.policy.studyLimit));
+    });
+  }
+
+  endpoint(action: string, id?: string) {
+    const suffix = id ? `?id=${encodeURIComponent(id)}` : '';
+    return `/api/v1/tenants/${encodeURIComponent(this.tenant)}/${action}${suffix}`;
+  }
+
+  emailReport(id: string) {
+    return this.run(async () => {
+      this.emailReceipt.set(await this.request<EmailReceipt>('report-email', { id }));
+    });
+  }
+
+  private async request<T>(action: string, body?: object, id?: string): Promise<T> {
+    const result = await fetch(this.endpoint(action, id), {
+      credentials: 'same-origin',
+      ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    });
+    const data = await result.json();
+    if (!result.ok) throw new Error(data.error ?? 'The request failed.');
+    return data;
+  }
+
+  private async run(operation: () => Promise<void>) {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.syncQuestionTimer();
+    this.error.set('');
+    try {
+      await operation();
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'The request failed.');
+    } finally {
+      this.busy.set(false);
+      this.syncQuestionTimer();
+    }
+  }
+
+  private syncQuestionTimer() {
+    const current = this.attempt();
+    this.questionTimer.setRunning(
+      current?.mode === 'exam' && current.status === 'active' && !this.busy() && !this.document.hidden
+    );
+  }
+
+  trackName(id: string) {
+    return this.catalog()?.tracks.find(track => track.id === id)?.name ?? id;
+  }
+
+  trackIsSample(id: string) {
+    return this.catalog()?.tracks.find(track => track.id === id)?.sample ?? false;
+  }
+
+  qualifyingCount(id: string) {
+    return this.readinessData()?.counts.find(track => track.track === id)?.count ?? 0;
+  }
+
+  domainStrength(accuracy: number) {
+    if (accuracy >= 80) return 'Strong';
+    if (accuracy >= 60) return 'Developing';
+    return 'Weak';
+  }
+
+  questionDuration(milliseconds: number) {
+    if (milliseconds < 1000) return milliseconds < 100 ? '<0.1 s' : `${(milliseconds / 1000).toFixed(1)} s`;
+    const seconds = Math.round(milliseconds / 1000);
+    return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  }
+
+  openSetup(track: Track, mode: Attempt['mode']) {
+    this.setup.set({ track, mode });
+    this.restartExamId.set(null);
+    if (mode === 'study') this.studyCount.set(Math.min(2, track.studyLimit));
+    afterNextRender(() => this.setupHeading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  backToCatalog() {
+    this.clearSetup();
+    afterNextRender(() => this.certificationsHeading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private clearSetup() {
+    this.setup.set(null);
+    this.restartExamId.set(null);
+  }
+
+  private async refresh() {
+    const catalog = await this.request<Catalog>('catalog');
+    this.catalog.set(catalog);
+    if (!catalog.signedIn) return;
+
+    if (this.view === 'home' || this.view === 'history') {
+      this.history.set(await this.request<History[]>('history'));
+    }
+    if (this.view === 'home' || this.view === 'progress') {
+      this.progressData.set(await this.request('progress'));
+    }
+    if (this.view === 'readiness') {
+      this.readinessData.set(await this.request('readiness'));
+    }
+    if (this.view === 'history') {
+      afterNextRender(() => this.historyHeading()?.nativeElement.focus(), { injector: this.injector });
+    }
+  }
+
+  enter() {
+    return this.run(async () => {
+      await this.request('session', {});
+      await this.refresh();
+    });
+  }
+
+  start(mode: Attempt['mode'], count = this.studyCount(), replaceId?: string) {
+    return this.run(async () => {
+      const track = this.attempt()?.track ?? this.setup()?.track.id;
+      this.showAttempt(await this.request<Attempt>('start', { mode, count, replaceId, track }));
+      this.restartExamId.set(null);
+    });
+  }
+
+  private showAttempt(attempt: Attempt) {
+    this.questionTimer.reset();
+    this.emailReceipt.set(null);
+    this.now.set(Date.now());
+    this.attempt.set(attempt);
+    this.reviewQuestionId.set(null);
+    this.editingAnswer.set(false);
+  }
+
+  selectAnswer(index: number) {
+    return this.update(this.editingAnswer() ? 'change-answer' : 'answer', index);
+  }
+
+  readonly answerLabel = answerLabel;
+
+  reviewFlagged() {
+    const first = this.attempt()?.flagged.at(0);
+    if (first !== undefined) return this.update('move', first);
+  }
+
+  openAttempt(id: string, questionId?: string) {
+    return this.run(async () => {
+      const attempt = await this.request<Attempt>('attempt', undefined, id);
+      const index = questionId === undefined ? -1 : attempt.review?.findIndex(item => item.id === questionId) ?? -1;
+      if (questionId !== undefined && (attempt.score === null || index < 0)) {
+        throw new Error('This question is unavailable in the saved exam review.');
+      }
+      this.showAttempt(attempt);
+      if (questionId !== undefined) {
+        this.reviewQuestionId.set(questionId);
+        afterNextRender(() => {
+          const summary = this.reviewSummaries()[index]?.nativeElement;
+          summary?.focus({ preventScroll: true });
+          summary?.scrollIntoView({ block: 'start' });
+        }, { injector: this.injector });
+      }
+    });
+  }
+
+  update(operation: string, value?: number) {
+    const active = this.attempt();
+    if (!active) return;
+    return this.run(async () => {
+      const updated = await this.saveAttemptAction(active, operation, value);
+      this.showAttempt(updated);
+      this.confirmation.set(null);
+      if (operation === 'move' && updated.status === 'active') {
+        afterNextRender(() => this.questionHeading()?.nativeElement.focus(), { injector: this.injector });
+      }
+    });
+  }
+
+  private saveAttemptAction(attempt: Attempt, operation: string, value?: number) {
+    return this.request<Attempt>('attempt', {
+      id: attempt.id, revision: attempt.revision, operation, value,
+      ...(attempt.mode === 'exam' && { timingMs: this.questionTimer.milliseconds })
+    });
+  }
+
+  leave() {
+    return this.run(async () => {
+      const current = this.attempt();
+      const reviewQuestionId = this.reviewQuestionId();
+      if (current?.mode === 'exam') {
+        if (current.status === 'active') await this.saveAttemptAction(current, 'save');
+        if (this.view === 'home') this.clearSetup();
+      }
+      this.questionTimer.reset();
+      this.attempt.set(null);
+      this.reviewQuestionId.set(null);
+      this.emailReceipt.set(null);
+      this.confirmation.set(null);
+      await this.refresh();
+      if (this.view === 'progress' && reviewQuestionId !== null) {
+        const index = this.stats()?.missed.findIndex(item => item.id === reviewQuestionId && item.attempt === current?.id) ?? -1;
+        afterNextRender(() => {
+          const target = this.missedReviewButtons()[index] ?? this.progressHeading();
+          target?.nativeElement.focus();
+        }, { injector: this.injector });
+      }
+    });
+  }
+}
+
+@Component({ selector: 'exam-root', standalone: true, imports: [RouterOutlet], template: '<div class="acc-theme"><router-outlet /></div>' })
+class Root {}
+
+bootstrapApplication(Root, { providers: [provideRouter([
+  { path: '', component: Landing, title: 'Certification Practice' },
+  { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
+  { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
+  { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
+  { path: 't/:tenant', component: Simulator, runGuardsAndResolvers: 'always', title: 'Certification Practice' },
+  { path: '**', redirectTo: '' }
+])] }).catch(console.error);
