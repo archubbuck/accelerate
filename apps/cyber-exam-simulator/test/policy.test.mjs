@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { catalogFor, policyFor, tenants } from '../server/catalog.mjs';
 import { present, sampleQuestions } from '../server/attempts.mjs';
 import { questions } from '../server/questions.mjs';
 import { summarize } from '../server/reporting.mjs';
-import { newSession, previewEnabled, readSession } from '../server/session.mjs';
+import { newSession, newStaffSession, previewEnabled, readSession, readStaffSession } from '../server/session.mjs';
 import { QuestionTimer } from '../shared/question-timer.mjs';
 
 test('trial and overlapping grants resolve independent study and exam limits', () => {
@@ -76,6 +77,35 @@ test('preview cookies are authenticated and bound to a tenant; preview auth is d
   assert.equal(previewEnabled(), false);
 });
 
+
+test('staff sessions are separate from learner sessions and expire on account rotation', t => {
+  const id = randomUUID();
+  const token = randomBytes(32).toString('base64url');
+  const tokenHash = secret => createHash('sha256').update(secret).digest('hex');
+  t.mock.method(Date, 'now', () => 1_800_000_000_000);
+  const previous = { ...process.env };
+  t.after(() => {
+    for (const name of ['EXAM_SESSION_SECRET', 'EXAM_SUPPORT_STAFF_PREVIEW']) {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    }
+  });
+  process.env.EXAM_SESSION_SECRET = 'preview-signing-key-that-is-long-enough';
+  process.env.EXAM_SUPPORT_STAFF_PREVIEW = JSON.stringify({ 'trial-lab': [{ id, tokenHash: tokenHash(token) }] });
+  const cookie = newStaffSession('trial-lab', token, true);
+  assert.match(cookie, /HttpOnly; SameSite=Strict; Max-Age=28800; Secure$/);
+  assert.equal(readStaffSession(cookie, 'trial-lab'), id);
+  assert.equal(readStaffSession(cookie.replace('support_staff_trial_lab', 'support_staff_basic_lab'), 'basic-lab'), null);
+  assert.equal(readSession(cookie.replace('support_staff_trial_lab', 'exam_trial_lab'), 'trial-lab'), null);
+  assert.equal(newStaffSession('basic-lab', token, true), null);
+  const learner = newSession('trial-lab', true);
+  assert.equal(readStaffSession(learner.cookie.replace('exam_trial_lab', 'support_staff_trial_lab'), 'trial-lab'), null);
+  process.env.EXAM_SUPPORT_STAFF_PREVIEW = JSON.stringify({
+    'trial-lab': [{ id, tokenHash: tokenHash(randomBytes(32).toString('base64url')) }]
+  });
+  assert.equal(readStaffSession(cookie, 'trial-lab'), null);
+  assert.equal(newStaffSession('trial-lab', token, true), null);
+});
 
 test('catalog lists all eight certifications and gates Network+ separately by mode', () => {
   for (const [name, basic] of [['trial-lab', false], ['basic-lab', true]]) {

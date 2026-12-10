@@ -1,5 +1,5 @@
 :host { display: block; }
-.support-header, .dialog-actions {
+.support-header, .support-actions, .dialog-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -12,19 +12,9 @@
 .tickets li { padding-block: .8rem; }
 .tickets li + li { border-top: 1px solid var(--acc-border); }
 .ticket-subject { color: var(--acc-text); display: inline-block; margin-bottom: .35rem; font-weight: 700; }
-.ticket-subject, .ticket h1, .description { overflow-wrap: anywhere; }
-.empty, .description:last-child, .ticket p:last-child { margin-bottom: 0; }
+.ticket-subject { overflow-wrap: anywhere; }
+.empty { margin-bottom: 0; }
 .back { margin-bottom: 1rem; }
-.reference { margin-bottom: .45rem; }
-.ticket-meta {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
-  gap: .85rem;
-  margin: 1.25rem 0;
-}
-.ticket-meta dt { color: var(--acc-muted); font-size: .9rem; }
-.ticket-meta dd { margin: .3rem 0 0; }
-.description { white-space: pre-wrap; }
 .ticket-dialog {
   width: min(39rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);

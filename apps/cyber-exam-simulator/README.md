@@ -6,13 +6,13 @@ The preview uses original development questions based on 25 concepts in four set
 
 ## Develop and verify
 
-Install with `npm ci`. Apply the numbered migrations in `db/` in order to a dedicated nonproduction PostgreSQL database as the schema owner after creating a limited `exam_runtime` login. Existing databases need both `db/005-feedback.sql` and `db/006-support-tickets.sql` before running this build. The Support migration was previously numbered 005 in the Support branch and only needs to run once. Set `DATABASE_URL` to the runtime role's connection string, `EXAM_PREVIEW_ENABLED=1`, and `EXAM_SESSION_SECRET` to a strong random value of at least 32 characters. Keep local values in an untracked `.env.local`. Use `npm run dev:api` and `npm run dev` for the local API and app.
+Install with `npm ci`. Apply the numbered migrations in `db/` in order to a dedicated nonproduction PostgreSQL database as the schema owner after creating a limited `exam_runtime` login. For existing databases with feedback and support tickets, apply `db/007-support-triage.sql` before deploying triage and replies. Set `DATABASE_URL` to the runtime role's connection string, `EXAM_PREVIEW_ENABLED=1`, and `EXAM_SESSION_SECRET` to a strong random value of at least 32 characters. Keep local values in an untracked `.env.local`. Use `npm run dev:api` and `npm run dev` for the local API and app.
 
 Use `npm run typecheck`, `npm test`, and `npm run build`. Run `npm run verify` with `PREVIEW_ORIGIN` set to the deployed origin and `PREVIEW_ACCESS_COOKIE` supplied through the environment when Vercel Deployment Protection requires one. The hosted verification completes both exam lengths, checks answer reveal and repair of stale state via reload, and checks cross-learner authorization.
 
 The Vercel project root is `apps/cyber-exam-simulator`. Set runtime variables only in Preview. Preview learner entry is disabled in production. For Vercel API and database access, keep the preview protected and use a database with only synthetic learner data.
 
-Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all six tenant data tables.
+Run `npm run verify:smoke` with the same Preview origin and optional access cookie for a short deployment check. It opens both tenant deep links, fetches the Angular bundle, checks JSON health and 404 responses, then starts and abandons one synthetic exam per portal. It confirms that each learner sees their own history and that the other tenant cannot read or change the exam. The health endpoint checks forced row-level security on all seven tenant data tables.
 
 
 ## Exam report delivery
@@ -24,6 +24,12 @@ The default Preview email mode stores the email and PDF in a tenant-scoped captu
 ## Learner support
 
 Signed-in preview learners can create a ticket, optionally link one of their recent timed exams or readiness reports, and reopen tickets from Support. The full Preview verification checks both context types, submission retries, direct ticket URLs, and isolation between tenants and between learners in the same tenant.
+
+Staff use `/t/:tenant/support-queue` to filter tickets, post replies, and set a status. Learners can view the conversation and reply from ticket detail. A learner reply to a ticket waiting for them moves it back to Open. A resolved ticket stays readable and staff can set it back to Open.
+
+Staff sign-in is available in protected Preview with configured synthetic accounts. Set `EXAM_SUPPORT_STAFF_PREVIEW` to a JSON object keyed by tenant slug, with an array of `{"id":"<UUID>","tokenHash":"<lowercase SHA-256 hex>"}` records per tenant. Generate a different 32-byte random base64url token and UUID for each test identity. Use the token to sign in and keep only its digest in the server configuration. Removing the account or rotating its token invalidates its staff session. Keep both tenant tokens separate from learner credentials and outside source control.
+
+Run `npm run verify:support-triage` with the same Preview origin and optional access cookie. Set `EXAM_SUPPORT_TEST_TRIAL_TOKEN` and `EXAM_SUPPORT_TEST_BASIC_TOKEN` in the test client to the tokens for the configured synthetic staff accounts.
 
 ## Learner feedback
 

@@ -8,6 +8,7 @@ import { FeedbackPage } from './feedback-page';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
 import { simulatorEndpoint, simulatorRequest } from './simulator-api';
 import { Support } from './support';
+import { SupportQueue } from './support-queue';
 
 interface Policy {
   examCount: number;
@@ -370,6 +371,8 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
   { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
+  { path: 't/:tenant/support-queue/:ticketId', component: SupportQueue, title: 'Staff Ticket | Certification Practice' },
+  { path: 't/:tenant/support-queue', component: SupportQueue, title: 'Support Queue | Certification Practice' },
   { path: 't/:tenant/support/:ticketId', component: Simulator, data: { view: 'support' }, title: 'Support Ticket | Certification Practice' },
   { path: 't/:tenant/support', component: Simulator, data: { view: 'support' }, title: 'Support | Certification Practice' },
   { path: 't/:tenant/feedback', component: Simulator, data: { view: 'feedback' }, title: 'Feedback | Certification Practice' },

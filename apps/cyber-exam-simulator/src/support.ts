@@ -2,38 +2,17 @@ import { DatePipe } from '@angular/common';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { supportCategories, supportLimits, supportPriorities } from '../shared/support-options.mjs';
+import { supportCategories, supportLimits, supportPriorities, supportStatuses } from '../shared/support-options.mjs';
 import { simulatorRequest } from './simulator-api';
-
-interface TicketSummary {
-  id: string;
-  reference: string;
-  subject: string;
-  category: keyof typeof supportCategories;
-  priority: keyof typeof supportPriorities;
-  status: 'open' | 'waiting' | 'resolved';
-  updatedAt: string;
-}
-
-interface TicketContext {
-  type: 'exam' | 'readiness';
-  id: string;
-  track: string;
-  date: string;
-}
-
-interface Ticket extends TicketSummary {
-  description: string;
-  createdAt: string;
-  context: TicketContext | null;
-}
+import type { Ticket, TicketContext, TicketSummary } from './support-model';
+import { SupportTicketDetail } from './support-ticket-detail';
 
 interface ContextOptions { attempts: TicketContext[]; reports: TicketContext[] }
 
 @Component({
   selector: 'exam-support',
   standalone: true,
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, SupportTicketDetail],
   templateUrl: './support.html',
   styleUrl: './support.css'
 })
@@ -64,7 +43,7 @@ export class Support {
   readonly categoryKeys = Object.keys(supportCategories) as (keyof typeof supportCategories)[];
   readonly priorityKeys = Object.keys(supportPriorities) as (keyof typeof supportPriorities)[];
   readonly limits = supportLimits;
-  readonly statusLabels = { open: 'Open', waiting: 'Waiting for learner', resolved: 'Resolved' };
+  readonly statusLabels = supportStatuses;
 
   constructor() {
     effect(onCleanup => {

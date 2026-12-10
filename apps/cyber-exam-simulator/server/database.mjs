@@ -11,11 +11,14 @@ export function database() {
   return connectionPool;
 }
 
-export async function scoped(tenant, learner, operation) {
+export async function scoped(tenant, learner, operation, { supportStaff = '' } = {}) {
   const client = await database().connect();
   try {
     await client.query('BEGIN');
-    await client.query("SELECT set_config('exam.tenant', $1, true), set_config('exam.learner', $2, true)", [tenant, learner]);
+    await client.query(`
+      SELECT set_config('exam.tenant', $1, true), set_config('exam.learner', $2, true),
+        set_config('exam.support_staff', $3, true)
+    `, [tenant, learner, supportStaff]);
     const result = await operation(client);
     await client.query('COMMIT');
     return result;

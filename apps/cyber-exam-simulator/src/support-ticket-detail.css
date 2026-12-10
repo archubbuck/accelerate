@@ -1,0 +1,39 @@
+:host { display: block; }
+.ticket h1, .message { overflow-wrap: anywhere; }
+.reference { margin-bottom: .45rem; }
+.ticket-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: .85rem;
+  margin: 1.25rem 0;
+}
+.ticket-meta dt, .event-meta { color: var(--acc-muted); font-size: .9rem; }
+.ticket-meta dd { margin: .3rem 0 0; }
+.message { white-space: pre-wrap; }
+.ticket p:last-child, .events p:last-child { margin-bottom: 0; }
+.ticket-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .65rem;
+  margin-top: 1rem;
+}
+.ticket-status select { min-height: 2.75rem; }
+.thread { margin-top: 1rem; }
+.events { list-style: none; margin: 0 0 1rem; padding: 0; }
+.events li { border-top: 1px solid var(--acc-border); padding: .8rem 0; }
+.event-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem; margin-bottom: .35rem; }
+.event-meta time { margin-inline-start: auto; }
+.event-meta strong { color: var(--acc-text); }
+.ticket-reply textarea {
+  display: block;
+  width: 100%;
+  margin-bottom: .65rem;
+  resize: vertical;
+  font: inherit;
+  border: 1px solid var(--acc-control-border);
+  border-radius: .5rem;
+  background: var(--acc-surface);
+  color: inherit;
+  padding: .55rem .65rem;
+}
