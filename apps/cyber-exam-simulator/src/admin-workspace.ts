@@ -33,11 +33,12 @@ export class AdminWorkspace {
     const dashboard = this.dashboard();
     if (dashboard.state !== 'ready') return [];
     const tools = [
-      { permission: 'support.read', label: 'Support queue', description: 'Review and assign learner tickets.', route: 'support-queue' },
-      { permission: 'feedback.review', label: 'Feedback review', description: 'Review learner feedback and its linked context.', route: 'feedback-queue' }
+      { permission: 'admin.users.read', label: 'User directory', description: 'Find learners and create invitations.', route: ['admin', 'users'] },
+      { permission: 'support.read', label: 'Support queue', description: 'Review and assign learner tickets.', route: ['support-queue'] },
+      { permission: 'feedback.review', label: 'Feedback review', description: 'Review learner feedback and its linked context.', route: ['feedback-queue'] }
     ];
     return tools.filter(tool => dashboard.permissions.includes(tool.permission))
-      .map(tool => ({ ...tool, path: ['/t', this.tenant(), tool.route] }));
+      .map(tool => ({ ...tool, path: ['/t', this.tenant(), ...tool.route] }));
   });
 
   constructor() {

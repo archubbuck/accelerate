@@ -12,7 +12,7 @@ const cookieName = tenant => `exam_${tenant.replaceAll('-', '_')}`;
 const supportPermissions = Object.freeze(['support.read', 'support.update', 'feedback.review']);
 const staffPermissions = Object.freeze({
   support: supportPermissions,
-  admin: Object.freeze(['admin.dashboard.read', ...supportPermissions])
+  admin: Object.freeze(['admin.dashboard.read', 'admin.users.read', 'admin.users.invite', ...supportPermissions])
 });
 
 const staffCookieName = tenant => `support_staff_${tenant.replaceAll('-', '_')}`;
