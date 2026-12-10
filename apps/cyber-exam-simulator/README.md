@@ -51,6 +51,8 @@ Run `npm run verify:feedback` against an enabled Preview using the same origin a
 
 Apply `db/014-feedback-staff-queue.sql` before deploying the feedback queue. A Preview database with the same schema from the earlier 013 feedback migration already meets this requirement. Staff use `/t/:tenant/feedback-queue` with the same tenant-specific sign-in as the support queue. Feedback details show the linked context. Marking a submission as reviewed records the first reviewer and timestamp in an insert-only record.
 
+The staff queue searches the full comment using case-insensitive literal text. Feedback type and issue classification can be combined with review status, including unclassified submissions. Filtered views keep their criteria when paging or returning from a submission.
+
 Run `npm run verify:feedback-queue` against protected Preview with the same staff test tokens and access cookie as support triage. Use capture mode for support email when running this test, which creates a synthetic ticket.
 
 ## Tenant admin dashboard
