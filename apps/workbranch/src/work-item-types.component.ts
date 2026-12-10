@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { LucideDynamicIcon } from '@lucide/angular';
+import { createDataTable } from '../../../packages/ui/src/data-table';
+import { SlideOutComponent } from './slide-out.component';
 import { BoardStore } from './board-store';
 import { CustomFieldControlComponent } from './custom-field-control.component';
 import { TYPE_ICONS, type TypeIcon } from './icons';
@@ -9,7 +11,7 @@ import type { FieldDefinition, TypeColor, WorkItemType } from './work-item-types
 @Component({
   selector: 'app-work-item-types',
   host: { class: 'workspace-route' },
-  imports: [CustomFieldControlComponent, LucideDynamicIcon],
+  imports: [CustomFieldControlComponent, LucideDynamicIcon, SlideOutComponent],
   templateUrl: './work-item-types.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -17,6 +19,12 @@ export class WorkItemTypesComponent {
   private readonly store = inject(BoardStore);
   readonly types = computed(() => this.store.board().types);
   readonly draft = signal<WorkItemType>(this.types()[0]);
+  readonly editing = signal(false);
+  private initialDraft = this.draft();
+  protected editorTrigger?: HTMLElement;
+  private readonly tableHost = viewChild<ElementRef<HTMLElement>>('typeTable');
+  private readonly addButton = viewChild<ElementRef<HTMLButtonElement>>('addType');
+  private readonly renderTable = createDataTable({ hideCaption: true });
   readonly savedType = computed(() => this.types().find(type => type.id === this.draft().id));
   readonly savedFieldIds = computed(() => new Set(this.savedType()?.fields.map(field => field.id)));
   readonly dirty = computed(() => this.draft() !== this.savedType());
@@ -32,32 +40,51 @@ export class WorkItemTypesComponent {
     Milestone: 'Flag', Epic: 'Layers', Task: 'Task list', Bug: 'Bug',
   };
 
-  select(type: WorkItemType): void {
-    if (type.id === this.draft().id) return;
-    if (!this.confirmSwitch()) return;
-    this.edit(type);
-  }
-
-  create(): void {
-    if (!this.confirmSwitch()) return;
-    this.edit({
-      id: crypto.randomUUID(), name: '', description: '', color: 'Task', icon: 'Task',
-      archived: false, fields: [],
+  constructor() {
+    effect(() => {
+      const host = this.tableHost()?.nativeElement;
+      if (!host) return;
+      const rows = this.types().map(type => {
+        const edit = host.ownerDocument.createElement('button');
+        edit.type = 'button';
+        edit.className = 'work-item-title';
+        edit.textContent = type.name;
+        edit.addEventListener('click', () => this.open(type, edit));
+        return [edit, type.description, type.archived ? 'Archived' : 'Active', String(type.fields.length)];
+      });
+      host.replaceChildren(this.renderTable('Work item types', ['Type', 'Description', 'Status', 'Custom fields'], rows));
     });
   }
 
-  confirmSwitch(): boolean {
-    return !this.dirty() || window.confirm('Discard unsaved changes to this work item type?');
+  create(trigger: HTMLElement): void {
+    this.open({
+      id: crypto.randomUUID(), name: '', description: '', color: 'Task', icon: 'Task',
+      archived: false, fields: [],
+    }, trigger);
   }
 
-  private edit(type: WorkItemType): void {
+  confirmSwitch(): boolean {
+    return !this.editing() || this.draft() === this.initialDraft
+      || window.confirm('Discard unsaved changes to this work item type?');
+  }
+
+  dismiss(): void {
+    if (this.confirmSwitch()) this.editing.set(false);
+  }
+
+  private open(type: WorkItemType, trigger: HTMLElement): void {
+    if (!this.confirmSwitch()) return;
+    this.editorTrigger = trigger;
+    this.initialDraft = type;
     this.draft.set(type);
     this.error.set('');
     this.notice.set('');
+    this.editing.set(true);
   }
 
   patch(changes: Partial<WorkItemType>): void {
-    this.edit({ ...this.draft(), ...changes });
+    this.draft.update(draft => ({ ...draft, ...changes }));
+    this.error.set('');
   }
 
   addField(): void {
@@ -91,8 +118,7 @@ export class WorkItemTypesComponent {
     this.patch({ fields: this.draft().fields.filter(field => field.id !== id) });
   }
 
-  save(event: SubmitEvent): void {
-    event.preventDefault();
+  save(): void {
     const draft = this.draft();
     const type = {
       ...draft,
@@ -104,6 +130,8 @@ export class WorkItemTypesComponent {
     this.error.set(error);
     if (error) return;
     this.draft.set(type);
+    this.editing.set(false);
     this.notice.set(`Saved ${type.name}.`);
+    requestAnimationFrame(() => this.addButton()?.nativeElement.focus());
   }
 }

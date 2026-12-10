@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideLocateFixed as LocateFixed, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
+import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideLink2 as Link, LucideLocateFixed as LocateFixed, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
 import { ActivatedRoute } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
 import { BoardStore } from './board-store';
@@ -31,14 +31,18 @@ export class AppComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');
+  private readonly changeParentButton = viewChild<ElementRef<HTMLButtonElement>>('changeParentButton');
   readonly showTable = inject(ActivatedRoute).snapshot.data['showTable'] === true;
   private gesture?: Gesture;
+  private readonly touches = new Map<number, Point>();
   private focusBeforeEditor?: HTMLElement;
   readonly view = signal<View>({ x: 0, y: 0, scale: 1 });
   readonly size = signal({ width: 0, height: 0 });
   readonly dragging = signal(false);
   readonly preview = signal<(Point & { id: string }) | null>(null);
   readonly placing = signal(false);
+  readonly relinking = signal<{ childId?: string } | null>(null);
+  readonly linkNotice = signal('');
   readonly editor = signal<EditorSession | null>(null);
   readonly items = computed(() => this.store.board().items);
   readonly types = computed(() => this.store.board().types);
@@ -47,10 +51,14 @@ export class AppComponent {
     const preview = this.preview();
     return this.items().map(item => preview?.id === item.id ? { ...item, ...preview } : item);
   });
+  readonly linkChild = computed(() => this.items().find(item => item.id === this.relinking()?.childId));
+  readonly linkParents = computed(() => {
+    const child = this.linkChild();
+    return new Set(child ? parentOptions(this.items(), child.id)
+      .filter(parent => parent.id !== child.parentId).map(parent => parent.id) : []);
+  });
   readonly parents = computed(() => parentOptions(this.items(), this.editor()?.item?.id ?? 'new'));
   readonly childCount = computed(() => this.items().filter(item => item.parentId === this.editor()?.item?.id).length);
-  readonly done = computed(() => this.items().filter(item => item.status === 'Done').length);
-  readonly progress = computed(() => Math.round(this.done() / (this.items().length || 1) * 100));
   readonly zoomPercent = computed(() => Math.round(this.view().scale * 100));
   readonly edges = computed(() => {
     const byId = new Map(this.nodes().map(item => [item.id, item]));
@@ -74,7 +82,7 @@ export class AppComponent {
     const { x, y, width, height } = this.bounds();
     return `${x - 35} ${y - 35} ${width + 70} ${height + 70}`;
   });
-  readonly icons = { Crosshair, GitBranch, LocateFixed, Maximize, Minus, Plus, X };
+  readonly icons = { Crosshair, GitBranch, Link, LocateFixed, Maximize, Minus, Plus, X };
   readonly typeIcons = TYPE_ICONS;
   readonly statuses = STATUSES;
   readonly cardWidth = CARD_WIDTH;
@@ -100,8 +108,12 @@ export class AppComponent {
     });
     observer.observe(viewport);
     const wheel = (event: WheelEvent) => {
+      const { deltaMode, deltaY } = event;
+      if (!deltaY) return;
       event.preventDefault();
-      this.zoom(Math.exp(-event.deltaY * 0.002), this.viewportPoint(event));
+      const pixelsPerUnit = deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+        : deltaMode === WheelEvent.DOM_DELTA_PAGE ? viewport.clientHeight : 1;
+      this.zoom(Math.exp(-deltaY * pixelsPerUnit * 0.002), this.viewportPoint(event));
     };
     viewport.addEventListener('wheel', wheel, { passive: false });
     this.destroyRef.onDestroy(() => {
@@ -114,20 +126,23 @@ export class AppComponent {
     const { width, height } = this.size();
     if (!width) return;
     const bounds = this.bounds();
-    const scale = Math.max(minimum, Math.min(1.04, (width - 50) / bounds.width, (height - 124) / bounds.height));
+    const topPadding = 60;
+    const bottomPadding = width <= 720 ? 68 : 134;
+    const availableHeight = height - topPadding - bottomPadding;
+    const scale = Math.max(minimum, Math.min(1.04, (width - 50) / bounds.width, availableHeight / bounds.height));
     this.view.set({
       x: (width - bounds.width * scale) / 2 - bounds.x * scale,
-      y: Math.max(22, (height - bounds.height * scale) / 2 - 18) - bounds.y * scale,
+      y: topPadding + Math.max(0, (availableHeight - bounds.height * scale) / 2) - bounds.y * scale,
       scale,
     });
   }
 
-  zoom(factor: number, at = this.viewCenter()): void {
+  zoom(factor: number, at = this.viewCenter(), from = at): void {
     this.view.update(view => {
       const scale = Math.min(2, Math.max(0.15, view.scale * factor));
       return {
-        x: at.x - (at.x - view.x) * scale / view.scale,
-        y: at.y - (at.y - view.y) * scale / view.scale,
+        x: at.x - (from.x - view.x) * scale / view.scale,
+        y: at.y - (from.y - view.y) * scale / view.scale,
         scale,
       };
     });
@@ -173,8 +188,52 @@ export class AppComponent {
     });
   }
 
+  addFromTable(trigger: HTMLButtonElement): void {
+    this.newItem(this.tableItemPosition(''));
+    this.focusBeforeEditor = trigger;
+  }
+
+  private tableItemPosition(parentId: string): Point {
+    const items = this.items();
+    const parent = items.find(item => item.id === parentId);
+    if (parent) return positionBelow(parent, items);
+    if (!items.length) return { x: 0, y: 0 };
+    const { x, y, width } = this.bounds();
+    return { x: x + width + 24, y };
+  }
+
   addChild(parent: WorkItem): void {
     this.newItem(positionBelow(parent, this.items()), parent.id);
+  }
+
+  startRelinking(): void {
+    this.linkNotice.set('');
+    this.relinking.set({});
+    this.viewport()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  stopRelinking(): void {
+    this.relinking.set(null);
+    requestAnimationFrame(() => this.changeParentButton()?.nativeElement.focus({ preventScroll: true }));
+  }
+
+  selectNode(item: WorkItem): void {
+    if (!this.relinking()) {
+      this.edit(item);
+      return;
+    }
+    if (!this.linkChild()) {
+      this.relinking.set({ childId: item.id });
+    } else if (this.linkParents().has(item.id)) {
+      this.changeParent(item);
+    }
+  }
+
+  changeParent(parent?: WorkItem): void {
+    const child = this.linkChild();
+    if (!child || !this.store.changeParent(child.id, parent?.id ?? '')) return;
+    this.linkNotice.set(parent ? `${child.title} is now linked to ${parent.title}.` : `Parent removed from ${child.title}.`);
+    this.stopRelinking();
   }
 
   edit(item: WorkItem): void {
@@ -198,9 +257,10 @@ export class AppComponent {
   save(fields: ItemFields): void {
     const session = this.editor();
     if (!session) return;
-    this.store.save(session.item, fields, session.position);
-    this.closeEditor(Boolean(session.item));
-    if (!session.item) this.reveal(session.position);
+    const position = this.showTable && !session.item ? this.tableItemPosition(fields.parentId) : session.position;
+    this.store.save(session.item, fields, position);
+    this.closeEditor(this.showTable || Boolean(session.item));
+    if (!this.showTable && !session.item) this.reveal(position);
   }
 
   revealFocusedNode(event: FocusEvent, item: WorkItem): void {
@@ -229,18 +289,39 @@ export class AppComponent {
   }
 
   beginGesture(event: PointerEvent): void {
-    if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+    if (event.button !== 0 || !(event.target instanceof Element)) return;
     if (event.target.closest('[data-canvas-control]')) return;
+    const point = this.viewportPoint(event);
+    const viewport = this.viewport()!.nativeElement;
+    if (event.pointerType === 'touch') {
+      if (this.gesture && !this.touches.has(this.gesture.pointerId)) return;
+      this.touches.set(event.pointerId, point);
+      if (this.touches.size > 1) {
+        this.resetGesture();
+        // Route releases to the canvas so a pinch that started on a node cannot activate it.
+        for (const pointerId of this.touches.keys()) viewport.setPointerCapture(pointerId);
+        return;
+      }
+    } else if (!event.isPrimary || this.touches.size) {
+      return;
+    }
     const id = event.target.closest<HTMLElement>('[data-node-id]')?.dataset['nodeId'];
     const item = this.items().find(candidate => candidate.id === id);
-    this.gesture = { pointerId: event.pointerId, start: this.viewportPoint(event), view: this.view(), item, moved: false };
-    if (!item) this.viewport()!.nativeElement.setPointerCapture(event.pointerId);
+    this.gesture = { pointerId: event.pointerId, start: point, view: this.view(), item, moved: false };
+    if (!item) viewport.setPointerCapture(event.pointerId);
   }
 
   moveGesture(event: PointerEvent): void {
+    const isTrackedTouch = this.touches.has(event.pointerId);
+    if (isTrackedTouch && this.touches.size > 1) {
+      this.movePinch(event);
+      return;
+    }
     const gesture = this.gesture;
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    if (!isTrackedTouch && gesture?.pointerId !== event.pointerId) return;
     const point = this.viewportPoint(event);
+    if (isTrackedTouch) this.touches.set(event.pointerId, point);
+    if (gesture?.pointerId !== event.pointerId) return;
     const dx = point.x - gesture.start.x;
     const dy = point.y - gesture.start.y;
     if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
@@ -250,7 +331,7 @@ export class AppComponent {
       gesture.moved = true;
       this.dragging.set(true);
     }
-    if (gesture.item) {
+    if (gesture.item && !this.relinking()) {
       this.preview.set({
         id: gesture.item.id,
         x: gesture.item.x + dx / gesture.view.scale,
@@ -261,23 +342,50 @@ export class AppComponent {
     this.view.set({ ...gesture.view, x: gesture.view.x + dx, y: gesture.view.y + dy });
   }
 
+  private movePinch(event: PointerEvent): void {
+    const [previousA, previousB] = this.touches.values();
+    this.touches.set(event.pointerId, this.viewportPoint(event));
+    const [nextA, nextB] = this.touches.values();
+    if (previousA === nextA && previousB === nextB) return;
+
+    const previousDistance = Math.max(1, Math.hypot(previousA.x - previousB.x, previousA.y - previousB.y));
+    const nextDistance = Math.max(1, Math.hypot(nextA.x - nextB.x, nextA.y - nextB.y));
+    this.zoom(
+      nextDistance / previousDistance,
+      { x: (nextA.x + nextB.x) / 2, y: (nextA.y + nextB.y) / 2 },
+      { x: (previousA.x + previousB.x) / 2, y: (previousA.y + previousB.y) / 2 },
+    );
+  }
+
   endGesture(event: PointerEvent): void {
     const gesture = this.gesture;
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
-    const preview = this.preview();
-    if (preview) this.store.move(preview.id, { x: preview.x, y: preview.y });
-    if (!gesture.moved && !gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
+    if (gesture?.pointerId === event.pointerId) {
+      const preview = this.preview();
+      if (preview) this.store.move(preview.id, { x: preview.x, y: preview.y });
+      if (!gesture.moved && !gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
+    }
     this.clearGesture(event);
   }
 
   clearGesture(event: PointerEvent): void {
-    if (this.gesture?.pointerId !== event.pointerId) return;
+    // A node can lose its implicit touch capture when the canvas takes over.
+    if (event.type === 'lostpointercapture' && event.target !== event.currentTarget) return;
+    this.touches.delete(event.pointerId);
+    if (this.gesture?.pointerId === event.pointerId) this.resetGesture();
+  }
+
+  private resetGesture(): void {
     this.gesture = undefined;
     this.preview.set(null);
     this.dragging.set(false);
   }
 
   canvasKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.relinking()) {
+      event.preventDefault();
+      this.stopRelinking();
+      return;
+    }
     if (event.key === 'Escape' && this.placing()) {
       this.placing.set(false);
       return;

@@ -1,38 +1,30 @@
-<main class="workspace types-workspace">
+<main class="acc-shell-content workspace types-workspace">
   <header class="project-header">
-    <div class="project-heading"><h1>Work item types</h1></div>
-    <button class="acc-button" type="button" (click)="create()">New type</button>
+    <div class="project-heading"><h1>Work Item Types</h1></div>
+    <button #addType class="acc-button add-icon-button" type="button" aria-label="Add work item type"
+      title="Add work item type" (click)="create(addType)">+</button>
   </header>
 
-  <div class="types-layout">
-    <nav class="types-list" aria-label="Work item types">
-      @for (type of types(); track type.id) {
-        <button type="button" [attr.aria-current]="draft().id === type.id ? 'true' : null" (click)="select(type)">
-          <span class="node-type" [attr.data-type]="type.color">
-            <svg [lucideIcon]="typeIcons[type.icon]" [size]="16" />
-          </span>
-          <span>{{ type.name }}</span>
-          @if (type.archived) { <small>Archived</small> }
-        </button>
-      }
-      @if (!savedType()) { <span class="type-list-draft">New type</span> }
-    </nav>
+  @if (notice()) { <p class="settings-help" role="status">{{ notice() }}</p> }
+  <div #typeTable></div>
 
-    <form class="type-settings" (submit)="save($event)" novalidate>
-      <header class="type-settings-heading">
-        <h2>{{ savedType()?.name ?? 'New work item type' }}</h2>
-        @if (savedType()) {
+  @if (editing()) {
+    <app-slide-out [title]="savedType()?.name ?? 'Add work item type'"
+      [saveLabel]="savedType() ? 'Save type' : 'Add work item type'" [saveDisabled]="!dirty()" [validate]="false" [returnFocusTo]="editorTrigger"
+      (dismissed)="dismiss()" (submitted)="save()">
+      @if (savedType()) {
+        <div class="type-settings-heading">
           <button type="button" class="acc-button" data-variant="secondary" (click)="patch({ archived: !draft().archived })">
             {{ draft().archived ? 'Restore type' : 'Archive type' }}
           </button>
-        }
-      </header>
+        </div>
+      }
       @if (draft().archived) {
         <p class="settings-help">Archived types can still be edited on existing items. They’re unavailable for new assignments.</p>
       }
       <div class="acc-field">
         <label for="type-name">Name</label>
-        <input class="acc-field-input" id="type-name" maxlength="40" required [value]="draft().name"
+        <input class="acc-field-input" id="type-name" maxlength="40" required autofocus [value]="draft().name"
           (input)="patch({ name: $any($event.target).value })">
       </div>
       <div class="acc-field">
@@ -129,11 +121,7 @@
         }
       </section>
 
-      <footer class="type-settings-footer">
-        @if (error()) { <p class="acc-field-error" role="alert">{{ error() }}</p> }
-        <p class="settings-help" role="status">{{ notice() }}</p>
-        <button class="acc-button" type="submit" [disabled]="!dirty()">Save type</button>
-      </footer>
-    </form>
-  </div>
+      @if (error()) { <p class="acc-field-error" role="alert">{{ error() }}</p> }
+    </app-slide-out>
+  }
 </main>

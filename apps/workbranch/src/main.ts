@@ -7,6 +7,8 @@ import { AppComponent } from './app.component';
 import { WorkItemTypesComponent } from './work-item-types.component';
 import { WorkspaceShellComponent } from './workspace-shell.component';
 
+const loadAdminConsole = () => import('./admin.component').then(module => module.AdminConsoleComponent);
+
 bootstrapApplication(WorkspaceShellComponent, {
   providers: [{
     provide: ACCELERATE_LOGGER,
@@ -16,14 +18,35 @@ bootstrapApplication(WorkspaceShellComponent, {
     }),
   }, provideRouter([
     { path: '', pathMatch: 'full', component: AppComponent, title: 'Workbranch · Canvas' },
-    { path: 'work-items', component: AppComponent, data: { showTable: true }, title: 'Workbranch · Work items' },
+    { path: 'work-items', component: AppComponent, data: { showTable: true }, title: 'Workbranch · Work Items' },
+    { path: 'settings/work-item-types', pathMatch: 'full', redirectTo: 'administration/work-item-types' },
     {
-      path: 'settings/work-item-types', component: WorkItemTypesComponent, title: 'Workbranch · Work item types',
-      canDeactivate: [(component: WorkItemTypesComponent) => component.confirmSwitch()],
-    },
-    {
-      path: 'administration', title: 'Workbranch · Administration',
+      path: 'administration',
       loadComponent: () => import('./admin.component').then(module => module.AdminComponent),
+      children: [
+        {
+          path: '', pathMatch: 'full', title: 'Workbranch · Roles',
+          data: { accessView: 'roles', heading: 'Roles' }, loadComponent: loadAdminConsole,
+        },
+        {
+          path: 'permissions', title: 'Workbranch · Permissions',
+          data: { accessView: 'permissions', heading: 'Permissions' }, loadComponent: loadAdminConsole,
+        },
+        {
+          path: 'users', title: 'Workbranch · Users',
+          data: { accessView: 'users', heading: 'Users' }, loadComponent: loadAdminConsole,
+        },
+        {
+          path: 'activity', title: 'Workbranch · Activity',
+          loadComponent: () => import('./admin-activity.component').then(module => module.AdminActivityComponent),
+        },
+        { path: 'audit-history', pathMatch: 'full', redirectTo: 'activity' },
+        { path: 'logs', pathMatch: 'full', redirectTo: 'activity' },
+        {
+          path: 'work-item-types', component: WorkItemTypesComponent, title: 'Workbranch · Work Item Types',
+          canDeactivate: [(component: WorkItemTypesComponent) => component.confirmSwitch()],
+        },
+      ],
     },
     { path: '**', redirectTo: '' },
   ])],
