@@ -23,7 +23,7 @@
     }
   }
   @if (catalog(); as organization) {
-    @if (view !== 'feedback') {
+    @if (view !== 'feedback' && view !== 'support') {
       <exam-feedback-dialog [endpoint]="endpoint('feedback')" (saved)="feedbackReceipt.set($event)" />
     }
     @if (!attempt()) {
@@ -497,6 +497,13 @@
                     <strong>Study resource</strong>
                     <a [href]="resource.url" target="_blank" rel="noopener noreferrer">{{ resource.title }}</a>
                   </div>
+                  <div class="context-feedback">
+                    <button #resourceFeedback type="button" class="secondary"
+                      (click)="feedbackReceipt.set(null); contextFeedback()?.open(resourceFeedback, {
+                        type: 'resource', attemptId: current.id, questionId: item.id, resourceId: resource.id, title: resource.title
+                      })">Give resource feedback</button>
+                    <span role="status">@if (feedbackReceipt()?.studyResource && feedbackReceipt()?.exam?.id === current.id && feedbackReceipt()?.question?.id === item.id) { Feedback submitted. }</span>
+                  </div>
                 }
                 @if (item.reference && item.reference !== item.studyResource?.url) {
                   <a [href]="item.reference" target="_blank" rel="noopener noreferrer">Read the reference</a>
@@ -509,7 +516,7 @@
                     })">Report a question issue</button>
                   <a class="secondary-link" [routerLink]="['/t', tenant, 'support']"
                     [queryParams]="{type: 'exam', id: current.id, question: item.id}">Report an issue</a>
-                  <span role="status">@if (feedbackReceipt()?.exam?.id === current.id && feedbackReceipt()?.question?.id === item.id) { Feedback submitted. }</span>
+                  <span role="status">@if (feedbackReceipt()?.type === 'question' && feedbackReceipt()?.exam?.id === current.id && feedbackReceipt()?.question?.id === item.id) { Feedback submitted. }</span>
                 </div>
               </details>
             }

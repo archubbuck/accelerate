@@ -133,3 +133,46 @@ assert.deepEqual((await basic.send('feedback')).items, [linkedReport, otherFeedb
 assert.deepEqual((await trial.send('feedback')).items[0], linkedQuestion);
 assert.deepEqual((await anotherBasic.send('feedback')).items, []);
 console.log('Verified question and readiness context, saved question ordering, replay, and learner and tenant isolation.');
+
+const missed = scoredAttempt.review.find(item => item.studyResource);
+const correct = scoredAttempt.review.find(item => item.selected === item.correct);
+assert.ok(missed && correct, 'The sample exam includes a missed and a correct answer');
+const resourceFeedback = {
+  type: 'resource', comment: 'Synthetic study resource feedback', submissionKey: randomUUID(),
+  attemptId: trialExam, questionId: missed.id, studyResourceId: missed.studyResource.id
+};
+await trial.send('feedback', { body: { ...resourceFeedback, studyResourceId: null }, status: 400 });
+await trial.send('feedback', { body: { ...resourceFeedback, studyResourceId: '0'.repeat(64) }, status: 404 });
+await trial.send('feedback', { body: { ...resourceFeedback, questionId: correct.id }, status: 404 });
+await trial.send('feedback', { body: { ...resourceFeedback, attemptId: basicExam }, status: 404 });
+await anotherTrial.send('feedback', { body: resourceFeedback, status: 404 });
+await basic.send('feedback', { body: resourceFeedback, status: 404 });
+const linkedResource = await trial.send('feedback', { body: resourceFeedback });
+assert.deepEqual(linkedResource.studyResource, missed.studyResource);
+assert.equal(linkedResource.exam.id, trialExam);
+assert.equal(linkedResource.question.id, missed.id);
+assert.deepEqual(await trial.send('feedback', { body: resourceFeedback }), linkedResource);
+await trial.send('feedback', { body: { ...resourceFeedback, studyResourceId: '0'.repeat(64) }, status: 409 });
+
+const ticketDraft = {
+  subject: 'Synthetic support experience', category: 'account', priority: 'low',
+  description: 'Synthetic ticket for feedback verification', submissionKey: randomUUID()
+};
+const supportTicket = await basic.send('support-tickets', { body: ticketDraft });
+const currentTicket = await basic.send(`support-ticket?id=${supportTicket.id}`);
+const ticketFeedback = {
+  type: 'ticket', comment: 'Synthetic support ticket feedback', submissionKey: randomUUID(), supportTicketId: supportTicket.id
+};
+await basic.send('feedback', { body: { ...ticketFeedback, supportTicketId: null }, status: 400 });
+await basic.send('feedback', { body: { ...ticketFeedback, supportTicketId: randomUUID() }, status: 404 });
+await anotherBasic.send('feedback', { body: ticketFeedback, status: 404 });
+await trial.send('feedback', { body: ticketFeedback, status: 404 });
+const linkedTicket = await basic.send('feedback', { body: ticketFeedback });
+assert.deepEqual(linkedTicket.supportTicket, { id: supportTicket.id, reference: supportTicket.reference, subject: supportTicket.subject });
+assert.deepEqual(await basic.send('feedback', { body: ticketFeedback }), linkedTicket);
+assert.deepEqual(await basic.send(`support-ticket?id=${supportTicket.id}`), currentTicket);
+assert.deepEqual((await trial.send('feedback')).items[0], linkedResource);
+assert.deepEqual((await basic.send('feedback')).items, [linkedTicket, linkedReport, otherFeedback]);
+assert.deepEqual((await anotherBasic.send('feedback')).items, []);
+assert.deepEqual((await anotherTrial.send('feedback')).items, []);
+console.log('Verified study resource and ticket ownership, unchanged ticket state, and private contextual history.');
