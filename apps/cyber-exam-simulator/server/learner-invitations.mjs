@@ -24,19 +24,25 @@ export async function directory(client, { before, search }, { enrolledOnly = fal
   }
   const { rows } = await client.query(`
     WITH entries AS (
+      ${enrolledOnly ? `
+      SELECT 1 AS group_order, learner AS id, NULL::text AS name, NULL::text AS email,
+        'active' AS status, NULL::timestamptz AS "expiresAt"
+      FROM simulator_membership
+      ` : `
       SELECT 0 AS group_order, id, name, email,
         CASE WHEN expires_at <= now() THEN 'expired' ELSE 'invited' END AS status, expires_at AS "expiresAt"
-      FROM simulator_learner_invitation WHERE learner IS NULL AND NOT $5::boolean
+      FROM simulator_learner_invitation WHERE learner IS NULL
       UNION ALL
       SELECT 1, m.learner, i.name, i.email, 'active', NULL
       FROM simulator_membership m
       LEFT JOIN simulator_learner_invitation i ON (i.tenant, i.learner) = (m.tenant, m.learner)
+      `}
     )
     SELECT * FROM entries
     WHERE ($1::text IS NULL OR strpos(lower(concat_ws(' ', name, email, id::text)), $1) > 0)
       AND ($2::int IS NULL OR (group_order, id) > ($2, $3::uuid))
     ORDER BY group_order, id LIMIT $4
-  `, [search?.trim().toLowerCase() || null, before ? Number(before[0]) : null, before?.slice(2) ?? null, pageSize + 1, enrolledOnly]);
+  `, [search?.trim().toLowerCase() || null, before ? Number(before[0]) : null, before?.slice(2) ?? null, pageSize + 1]);
   const last = rows[pageSize - 1];
   return {
     items: rows.slice(0, pageSize).map(({ group_order, ...item }) => item),

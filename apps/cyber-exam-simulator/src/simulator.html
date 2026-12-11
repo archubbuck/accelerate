@@ -49,7 +49,7 @@
         <div class="controls">
           @if (organization.publishableKey; as key) {
             <exam-production-sign-in [publishableKey]="key" [signedIn]="!!organization.identitySignedIn"
-              [accessDenied]="!!organization.identitySignedIn" />
+              [accessDenied]="!!organization.identitySignedIn && !organization.adminWorkspace" />
           } @else {
             <button (click)="enter()" [disabled]="busy()">Enter preview</button>
           }

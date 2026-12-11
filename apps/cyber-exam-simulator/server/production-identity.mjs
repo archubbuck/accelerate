@@ -38,13 +38,20 @@ export async function verifiedProductionSubject(headers, config, verify = verify
   }
 }
 
+export async function productionMembership(tenant, subject) {
+  const { rows: [membership] } = await scoped(tenant, '', client => client.query(`
+    SELECT learner_id, support_staff_id, is_admin FROM simulator_production_access WHERE subject = $1
+  `, [subject]), { identitySubject: subject });
+  return {
+    learner: membership?.learner_id ?? null,
+    staff: membership?.support_staff_id ?? null,
+    admin: membership?.is_admin === true
+  };
+}
+
 export async function productionPrincipal(headers, tenant, config, verify) {
   const subject = await verifiedProductionSubject(headers, config, verify);
-  if (!subject) return null;
-  const { rows: [membership] } = await scoped(tenant, '', client => client.query(`
-    SELECT learner_id, support_staff_id FROM simulator_production_access WHERE subject = $1
-  `, [subject]), { identitySubject: subject });
-  return { learner: membership?.learner_id ?? null, staff: membership?.support_staff_id ?? null };
+  return subject ? { subject, ...await productionMembership(tenant, subject) } : null;
 }
 
 export function verifiedPrimaryEmail(user) {
