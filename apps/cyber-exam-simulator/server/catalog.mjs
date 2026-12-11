@@ -28,11 +28,11 @@ export const tracks = {
   'comptia-network': { name: 'CompTIA Network+', summary: 'Connectivity, routing, network operations, hardening and troubleshooting.' }
 };
 
-export function trackPolicy(policy, id, tier = 'free') {
+export function trackPolicy(policy, id, tier = 'free', canaryAccess = false) {
   if (!Object.hasOwn(tracks, id)) return null;
   if (tier === 'subscription') {
     if (!subscriptionTracks.includes(id)) return null;
-    const count = subscriptionBank(id).length;
+    const count = subscriptionBank(id, canaryAccess).length;
     return {
       exam: count > 0, study: count > 0, examCount: Math.min(count, policy.examCount),
       examMinutes: Math.min(90, policy.examMinutes), studyLimit: Math.min(count, policy.studyLimit),
@@ -52,9 +52,9 @@ export function trackPolicy(policy, id, tier = 'free') {
   };
 }
 
-export function catalogFor(policy, entitled = false) {
+export function catalogFor(policy, entitled = false, canaryAccess = false) {
   return Object.entries(tracks).map(([id, track]) => {
-    const paid = trackPolicy(policy, id, 'subscription');
+    const paid = trackPolicy(policy, id, 'subscription', canaryAccess);
     return {
       id, ...track, ...trackPolicy(policy, id),
       ...(paid && { subscription: { ...paid, locked: !entitled } })

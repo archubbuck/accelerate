@@ -1,4 +1,4 @@
-import { hasPaidAccess } from './billing.mjs';
+import { hasPaidExamAccess } from './billing.mjs';
 import { randomInt, randomUUID } from 'node:crypto';
 import { questions } from './questions.mjs';
 import { sampleBank, subscriptionBank } from './exam-content.mjs';
@@ -21,8 +21,8 @@ function draw(questions, count) {
   return pool.slice(0, count);
 }
 
-export function sampleQuestions(count, track = 'isc2-cc', tier = 'free', mode = 'study') {
-  const pool = tier === 'subscription' ? subscriptionBank(track) : track === 'isc2-cc' ? questions : sampleBank(track);
+export function sampleQuestions(count, track = 'isc2-cc', tier = 'free', mode = 'study', canaryAccess = false) {
+  const pool = tier === 'subscription' ? subscriptionBank(track, canaryAccess) : track === 'isc2-cc' ? questions : sampleBank(track);
   if (tier !== 'subscription' || mode !== 'exam' || count === pool.length) return draw(pool, count);
 
   const domains = Map.groupBy(pool, question => question.domain);
@@ -89,11 +89,11 @@ export async function startAttempt(client, tenant, learner, policy, body) {
   const { mode, count, replaceId, track = 'isc2-cc', tier = 'free' } = body;
   if (tier !== 'free' && tier !== 'subscription') throw new RequestError(400, 'Invalid exam tier.');
   if (typeof track !== 'string') throw new RequestError(404, 'Certification unavailable.');
-  const rules = trackPolicy(policy, track, tier);
-  if (!rules) throw new RequestError(404, 'Certification unavailable.');
   if (mode !== 'exam' && mode !== 'study') throw new RequestError(400, 'Invalid mode.');
   const requiresSubscription = tier === 'subscription';
   if (requiresSubscription) await requireSubscription(client);
+  const rules = trackPolicy(policy, track, tier, requiresSubscription);
+  if (!rules) throw new RequestError(404, 'Certification unavailable.');
   if (!rules[mode]) throw new RequestError(403, 'This practice mode is unavailable for your membership.');
   if (mode === 'study' && (!Number.isInteger(count) || count < 1 || count > rules.studyLimit)) {
     throw new RequestError(400, `Choose between 1 and ${rules.studyLimit} questions.`);
@@ -116,7 +116,7 @@ export async function startAttempt(client, tenant, learner, policy, body) {
     }
   }
 
-  const selected = sampleQuestions(mode === 'exam' ? rules.examCount : count, track, tier, mode);
+  const selected = sampleQuestions(mode === 'exam' ? rules.examCount : count, track, tier, mode, requiresSubscription);
   const { rows } = await client.query(`INSERT INTO simulator_attempt
       (id, tenant, learner, mode, status, deadline, questions, track, requires_subscription)
     VALUES ($1, $2, $3, $4, 'active', CASE WHEN $4 = 'exam' THEN now() + make_interval(mins => $5) END, $6, $7, $8)
@@ -128,7 +128,7 @@ export async function startAttempt(client, tenant, learner, policy, body) {
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
 async function requireSubscription(client) {
-  if (!await hasPaidAccess(client)) throw new RequestError(403, 'A subscription is required for this certification.');
+  if (!await hasPaidExamAccess(client)) throw new RequestError(403, 'A subscription is required for this certification.');
 }
 
 export async function loadAttempt(client, id) {

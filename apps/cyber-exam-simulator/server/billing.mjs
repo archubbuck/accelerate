@@ -67,6 +67,35 @@ export async function hasPaidAccess(client) {
   return record?.active === true;
 }
 
+export async function hasPaidExamAccess(client) {
+  if (!liveMode()) return hasPaidAccess(client);
+
+  // Production banks can be exercised only by the one expiring synthetic billing grant.
+  let canary;
+  try {
+    canary = JSON.parse(process.env.EXAM_PRODUCTION_BANK_CANARY ?? 'null');
+  } catch {
+    return false;
+  }
+  if (!canary || canary.tenant !== 'basic-lab' || typeof canary.learner !== 'string'
+    || typeof canary.customer !== 'string' || typeof canary.expiresAt !== 'string'
+    || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(canary.learner)
+    || !/^cus_exam_bank_canary_[a-f0-9]{32}$/.test(canary.customer)
+    || !Number.isFinite(Date.parse(canary.expiresAt)) || Date.parse(canary.expiresAt) <= Date.now()) return false;
+
+  const { rows: [result] } = await client.query(`
+    SELECT EXISTS (
+      SELECT 1 FROM simulator_billing
+      WHERE tenant = $1 AND learner = $2::uuid AND stripe_customer = $3 AND live_mode
+        AND subscription_status = 'active' AND ${paidAccessPredicate}
+        AND tenant = current_setting('exam.tenant', true)
+        AND learner::text = current_setting('exam.learner', true)
+        AND $4::timestamptz > clock_timestamp()
+    ) AS active
+  `, [canary.tenant, canary.learner, canary.customer, canary.expiresAt]);
+  return result?.active === true;
+}
+
 export async function billingStatus(client) {
   const record = await billingRow(client);
   return {
