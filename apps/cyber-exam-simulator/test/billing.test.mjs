@@ -124,3 +124,32 @@ test('releasing production banks honors live entitlements independently of check
   assert.deepEqual(await startBilling(null, 'basic-lab', 'fixture', 'billing-checkout'),
     { status: 503, error: 'New subscriptions are paused.' });
 });
+
+test('the live checkout exception requires the exact unexpired tenant and learner', async t => {
+  const tenant = 'trial-lab';
+  const learner = '00000000-0000-4000-8000-000000000001';
+  const origin = 'https://exam.example.invalid';
+  const entry = { tenant, learner, expiresAt: new Date(Date.now() + 60 * 60_000).toISOString() };
+  t.mock.property(process, 'env', {
+    VERCEL_ENV: 'production', EXAM_PRODUCTION_AUTH_ENABLED: '1',
+    CLERK_PUBLISHABLE_KEY: 'pk_live_' + Buffer.from('clerk.example.invalid$').toString('base64'),
+    CLERK_SECRET_KEY: 'sk_live_fixture', EXAM_PRODUCTION_AUTH_ORIGIN: origin,
+    EXAM_PRODUCTION_SUBSCRIBER_BANKS_ENABLED: '1', EXAM_STRIPE_CHECKOUT_ENABLED: '0',
+    EXAM_STRIPE_LIVE_CHECKOUT_ENABLED: '0', EXAM_STRIPE_RETURN_ORIGIN: origin,
+    STRIPE_SECRET_KEY: 'rk_live_fixture', EXAM_STRIPE_PRICE: 'price_fixture',
+    EXAM_STRIPE_WEBHOOK_SECRET: 'whsec_fixture', EXAM_INTERNAL_LIVE_CHECKOUT: JSON.stringify(entry)
+  });
+  const client = { query: async (_sql, args) => {
+    assert.deepEqual(args, [true]);
+    return { rows: [] };
+  } };
+  assert.equal(checkoutEnabled(), false);
+  assert.equal((await billingStatus(client, tenant, learner)).canCheckout, true);
+  for (const [otherTenant, otherLearner] of [['basic-lab', learner], [tenant, 'different-learner']]) {
+    assert.equal((await billingStatus(client, otherTenant, otherLearner)).canCheckout, false);
+    assert.equal((await startBilling(null, otherTenant, otherLearner, 'billing-checkout')).status, 503);
+  }
+  process.env.EXAM_INTERNAL_LIVE_CHECKOUT = JSON.stringify({ ...entry, expiresAt: new Date(0).toISOString() });
+  assert.equal((await billingStatus(client, tenant, learner)).canCheckout, false);
+  assert.equal((await startBilling(null, tenant, learner, 'billing-checkout')).status, 503);
+});
