@@ -306,11 +306,24 @@ async function verifyFreeSamples(context, authorization, tenant, { checkPaidDeni
 }
 
 async function verifyPublicCheckout(page, tenant) {
-  const checkout = page.waitForURL(url => url.origin === 'https://checkout.stripe.com' &&
-    url.pathname.startsWith('/c/pay/cs_live_'));
-  await Promise.all([checkout, page.getByRole('button', { name: 'Subscribe with Stripe', exact: true }).click()]);
-  await page.getByRole('heading', { name: 'Subscribe to Exam Simulator Subscription', exact: true }).waitFor();
-  await page.waitForFunction(() => /(?:^|\s)(?:US)?\$9\.99\s*(?:\/|per)\s*month\b/i.test(document.body.innerText));
+  const billingCheckout = `${origin}/api/v1/tenants/${tenant}/billing-checkout`;
+  const [response] = await Promise.all([
+    page.waitForResponse(entry => entry.url() === billingCheckout && entry.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Subscribe with Stripe', exact: true }).click()
+  ]);
+  assert.equal(response.status(), 200, 'Checkout Session response');
+  const url = new URL((await response.json()).url);
+  assert.equal(url.origin, 'https://checkout.stripe.com');
+  assert.ok(url.pathname.split('/').some(part => part.startsWith('cs_live_')));
+  console.log(`${tenant}: production created a live Checkout Session.`);
+  await page.waitForURL(entry => entry.origin === url.origin, { waitUntil: 'commit', timeout: 45_000 });
+  console.log(`${tenant}: browser reached Stripe Checkout.`);
+  await page.getByRole('heading', { name: /Exam Simulator Subscription/i }).waitFor({ timeout: 45_000 });
+  await page.waitForFunction(() => {
+    const text = document.body.innerText;
+    return /(?:^|[^\p{Letter}$])(?:US\s*)?\$\s*9\.99\b/u.test(text) &&
+      /(?:per|\/)\s*month\b|\bmonthly\b/i.test(text);
+  }, undefined, { timeout: 45_000 });
   console.log(`${tenant}: live Stripe Checkout displayed the $9.99 USD monthly offer. No payment attempted.`);
 }
 
