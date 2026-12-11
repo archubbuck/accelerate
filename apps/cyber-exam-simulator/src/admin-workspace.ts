@@ -2,13 +2,16 @@ import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { simulatorRequest } from './simulator-api';
+import { ProductionSignIn } from './production-sign-in';
+import { loadSimulatorCatalog, simulatorRequest } from './simulator-api';
+import type { ProductionCatalog } from './production-auth';
 
 interface DashboardSummary {
   enrollments: number;
   submittedExams: number;
   openTickets: number;
   refreshedAt: string;
+  adminTenants?: { slug: string; name: string }[];
 }
 
 type Dashboard =
@@ -19,7 +22,7 @@ type Dashboard =
 
 @Component({
   standalone: true,
-  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink, ProductionSignIn],
   templateUrl: './admin-workspace.html',
   styleUrl: './admin-workspace.css'
 })
@@ -28,13 +31,14 @@ export class AdminWorkspace {
   private readonly refresh = signal(0);
   readonly tenant = computed(() => this.params().get('tenant') ?? '');
   readonly refreshing = signal(false);
+  readonly catalog = signal<ProductionCatalog | null>(null);
   readonly dashboard = signal<Dashboard>({ state: 'loading' });
   readonly supportTools = computed(() => {
     const dashboard = this.dashboard();
     if (dashboard.state !== 'ready') return [];
     const tools = [
       { permission: 'admin.certifications.read', label: 'Certification access roster', description: 'See learner access to timed exams and study.', route: ['admin', 'certification-access'] },
-      { permission: 'admin.users.read', label: 'User directory', description: 'Find learners and create invitations.', route: ['admin', 'users'] },
+      { permission: 'admin.users.read', label: 'User directory', description: dashboard.permissions.includes('admin.users.invite') ? 'Find learners and create invitations.' : 'Find enrolled learners.', route: ['admin', 'users'] },
       { permission: 'support.read', label: 'Support queue', description: 'Review and assign learner tickets.', route: ['support-queue'] },
       { permission: 'feedback.review', label: 'Feedback review', description: 'Review learner feedback and its linked context.', route: ['feedback-queue'] }
     ];
@@ -65,6 +69,9 @@ export class AdminWorkspace {
       this.dashboard.set({ state: 'loading' });
     }
     try {
+      const catalog = await loadSimulatorCatalog<ProductionCatalog & { name: string }>(tenant, signal);
+      if (signal.aborted) return;
+      this.catalog.set(catalog);
       const session = await simulatorRequest<{ signedIn: boolean; permissions: string[] }>(tenant, 'support-staff-session', { signal });
       if (signal.aborted) return;
       if (!session.signedIn) {
@@ -75,10 +82,7 @@ export class AdminWorkspace {
         this.dashboard.set({ state: 'forbidden' });
         return;
       }
-      const [catalog, summary] = await Promise.all([
-        simulatorRequest<{ name: string }>(tenant, 'catalog', { signal }),
-        simulatorRequest<DashboardSummary>(tenant, 'admin-summary', { signal })
-      ]);
+      const summary = await simulatorRequest<DashboardSummary>(tenant, 'admin-summary', { signal });
       if (!signal.aborted) this.dashboard.set({ state: 'ready', tenant, name: catalog.name, permissions: session.permissions, summary });
     } catch (error) {
       if (!signal.aborted) {

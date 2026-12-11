@@ -2,7 +2,12 @@
 <header class="masthead admin-masthead">
   <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
   @if (page.state === 'ready') {
-    <span class="masthead-tenant">{{ page.name }}</span>
+    <div class="masthead-tenant">
+      <span>{{ page.name }}</span>
+      @if (catalog()?.publishableKey; as key) {
+        <exam-production-sign-in [publishableKey]="key" [signedIn]="true" />
+      }
+    </div>
   }
 </header>
 
@@ -17,6 +22,14 @@
 
   @switch (page.state) {
     @case ('ready') {
+      @if ((page.summary.adminTenants?.length ?? 0) > 1) {
+        <nav class="controls" aria-label="Switch admin tenant">
+          @for (organization of page.summary.adminTenants; track organization.slug) {
+            <a class="secondary-link" [routerLink]="['/t', organization.slug, 'admin']"
+              [attr.aria-current]="organization.slug === tenant() ? 'page' : null">{{ organization.name }}</a>
+          }
+        </nav>
+      }
       <div class="workspace-layout">
         <nav class="workspace-sidebar panel" aria-label="Admin sections">
           <ng-container *ngTemplateOutlet="sections" />
@@ -63,7 +76,12 @@
       <section class="panel">
         <h2>Staff sign-in required</h2>
         <p>Sign in with a staff account for this tenant to continue.</p>
-        <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Go to staff sign-in</a>
+        @if (catalog()?.publishableKey; as key) {
+          <exam-production-sign-in [publishableKey]="key" [signedIn]="!!catalog()?.identitySignedIn"
+            [accessDenied]="!!catalog()?.identitySignedIn" accessRole="an administrator" />
+        } @else {
+          <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Go to staff sign-in</a>
+        }
       </section>
     }
     @case ('forbidden') {

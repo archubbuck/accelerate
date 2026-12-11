@@ -6,14 +6,14 @@ import { assignSupportTicket, latestAssignment } from '../server/support-assignm
 import { acceptInvitation, directory, inviteDigest, issueInvitation } from '../server/learner-invitations.mjs';
 import { adminSummary } from '../server/admin.mjs';
 import { scoped } from '../server/database.mjs';
-import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal, staffRoster } from '../server/session.mjs';
+import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal, staffPermissions, staffRoster } from '../server/session.mjs';
 import { loadExamReport, renderExamPdf, reportFilename } from '../server/exam-report.mjs';
 import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
 import { deliverSupportMail } from '../server/support-mail.mjs';
 import { prepareSupportCanary } from '../server/production-support-canary.mjs';
-import { productionIdentityConfig, productionPrincipal, resolveVerifiedLearnerEmail } from '../server/production-identity.mjs';
+import { productionIdentityConfig, productionMembership, productionPrincipal, resolveVerifiedLearnerEmail } from '../server/production-identity.mjs';
 import {
   createSupportTicket, loadSupportTicket, prepareLiveSupportReply, supportContext, supportHistory, supportQueue, updateSupportTicket
 } from '../server/support.mjs';
@@ -46,7 +46,9 @@ export default async function handler(req, res) {
     const principal = production ? await productionPrincipal(req.headers, tenant, production) : null;
     const learner = production ? principal?.learner : readSession(req.headers.cookie, tenant);
     const identityStaff = production ? (principal?.staff ? {
-      id: principal.staff, permissions: ['support.read', 'support.update']
+      id: principal.staff, permissions: principal.admin
+        ? staffPermissions.admin.filter(permission => permission !== 'admin.users.invite')
+        : ['support.read', 'support.update']
     } : null) : readStaffPrincipal(req.headers.cookie, tenant);
     if (req.method === 'GET' && action === 'catalog') {
       const entitled = learner && await scoped(tenant, learner, hasPaidExamAccess);
@@ -87,13 +89,13 @@ export default async function handler(req, res) {
         return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
       }
     }
-    if (production && ['admin-users', 'accept-invitation', 'certification-roster'].includes(action)) {
+    if (production && (action === 'accept-invitation' || (action === 'admin-users' && req.method === 'POST'))) {
       throw new RequestError(404, 'Endpoint unavailable.');
     }
     if (action === 'certification-roster') {
       if (req.method !== 'GET') throw new RequestError(405, 'This roster is read-only.');
       const staff = staffContext(identityStaff, 'admin.certifications.read');
-      const result = await scoped(tenant, '', client => certificationRoster(client, tenant, policy, req.query),
+      const result = await scoped(tenant, '', client => certificationRoster(client, tenant, policy, req.query, { production: Boolean(production) }),
         { rosterAdmin: staff.id });
       if ('csv' in result) {
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -107,7 +109,7 @@ export default async function handler(req, res) {
       const staff = staffContext(identityStaff, req.method === 'POST' ? 'admin.users.invite' : 'admin.users.read');
       return res.json(await scoped(tenant, '', client => req.method === 'POST'
         ? issueInvitation(client, tenant, staff.id, req.body ?? {})
-        : directory(client, req.query), { directoryAdmin: staff.id }));
+        : directory(client, req.query, { enrolledOnly: Boolean(production) }), { directoryAdmin: staff.id }));
     }
     if (req.method === 'POST' && action === 'accept-invitation') {
       if (learner) throw new RequestError(409, 'Open the invitation in a private browser window to keep your current learner session.');
@@ -121,7 +123,13 @@ export default async function handler(req, res) {
     if (action === 'admin-summary') {
       if (req.method !== 'GET') throw new RequestError(405, 'This dashboard is read-only.');
       const staff = staffContext(identityStaff, 'admin.dashboard.read');
-      return res.json(await scoped(tenant, '', client => adminSummary(client, tenant), { dashboardReader: staff.id }));
+      const summary = await scoped(tenant, '', client => adminSummary(client, tenant), { dashboardReader: staff.id });
+      if (!production) return res.json(summary);
+      const adminTenants = await Promise.all(Object.entries(tenants).map(async ([slug, settings]) => {
+        const allowed = slug === tenant || (await productionMembership(slug, principal.subject)).admin;
+        return allowed ? { slug, name: settings.name } : null;
+      }));
+      return res.json({ ...summary, adminTenants: adminTenants.filter(Boolean) });
     }
     if (action === 'feedback-queue' || action === 'feedback-staff-item') {
       const staff = staffContext(identityStaff, 'feedback.review', 403);

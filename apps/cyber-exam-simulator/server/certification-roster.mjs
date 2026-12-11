@@ -5,7 +5,7 @@ import { trackPolicy } from './catalog.mjs';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}[0-9a-f]{12}$/i;
 const pageSize = 25;
 
-export async function certificationRoster(client, tenant, policy, query) {
+export async function certificationRoster(client, tenant, policy, query, { production = false } = {}) {
   const { track, search, before, access = 'all', format = 'json' } = query;
   const rules = typeof track === 'string' ? trackPolicy(policy, track) : null;
   if (!rules) throw new RequestError(404, 'Certification unavailable.');
@@ -18,17 +18,21 @@ export async function certificationRoster(client, tenant, policy, query) {
   if (before != null && (typeof before !== 'string' || !uuid.test(before.replace(/^1:/, '')) || format === 'csv')) {
     throw new RequestError(400, 'Invalid roster page.');
   }
-  const paid = trackPolicy(policy, track, 'subscription');
+  const paid = trackPolicy(policy, track, 'subscription', production);
+  const name = production ? 'NULL::text' : 'i.name';
+  const email = production ? 'NULL::text' : 'i.email';
+  const invitationJoin = production ? ''
+    : 'LEFT JOIN simulator_learner_invitation i ON (i.tenant, i.learner) = (m.tenant, m.learner)';
   const { rows: [result] } = await client.query(`
     WITH enrollment AS MATERIALIZED (
-      SELECT m.learner AS id, i.name, i.email, b.paid_through AS "paidThrough",
+      SELECT m.learner AS id, ${name} AS name, ${email} AS email, b.paid_through AS "paidThrough",
         COALESCE(${paidAccessPredicate}, false) AS entitled
       FROM simulator_membership m
-      LEFT JOIN simulator_learner_invitation i ON (i.tenant, i.learner) = (m.tenant, m.learner)
+      ${invitationJoin}
       LEFT JOIN simulator_billing b ON $7::boolean AND (b.tenant, b.learner) = (m.tenant, m.learner)
         AND b.live_mode = $8
       WHERE m.tenant = $1
-        AND ($2::text IS NULL OR strpos(lower(concat_ws(' ', i.name, i.email, m.learner::text)), $2) > 0)
+        AND ($2::text IS NULL OR strpos(lower(concat_ws(' ', ${name}, ${email}, m.learner::text)), $2) > 0)
     ), roster AS (
       SELECT *, ($3::boolean OR $4::boolean OR (entitled AND ($5::boolean OR $6::boolean))) AS "hasAccess"
       FROM enrollment
