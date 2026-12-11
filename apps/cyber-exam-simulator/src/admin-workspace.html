@@ -49,7 +49,7 @@
         <section class="workspace-section" aria-labelledby="feedback-heading">
           <div class="workspace-section-heading">
             <h2 id="feedback-heading">Feedback review</h2>
-            <a [routerLink]="['/t', tenant(), 'feedback-queue']">View all feedback</a>
+            <a [routerLink]="['/t', tenant(), 'feedback-queue']" [queryParams]="{ review: 'all' }">View all feedback</a>
           </div>
           @if (queue.state === 'ready' && queue.items.length) {
             <div class="workspace-table panel">
@@ -58,7 +58,7 @@
                 <tbody>
                   @for (entry of queue.items; track entry.id) {
                     <tr>
-                      <td><a [routerLink]="['/t', tenant(), 'feedback-queue', entry.id]">{{ feedbackType(entry.type) }}</a>
+                      <td><a [routerLink]="['/t', tenant(), 'feedback-queue', entry.id]" [queryParams]="{ review: 'all' }">{{ feedbackType(entry.type) }}</a>
                         @if (entry.excerpt) { <span class="muted feedback-excerpt">{{ entry.excerpt }}</span> }</td>
                       <td>{{ entry.reviewedAt ? 'Reviewed' : 'Needs review' }}</td>
                       <td><time [attr.datetime]="entry.createdAt">{{ entry.createdAt | date:'mediumDate' }}</time></td>
