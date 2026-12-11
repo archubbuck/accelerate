@@ -12,13 +12,28 @@ export class RequestError extends Error {
   }
 }
 
-export function sampleQuestions(count, track = 'isc2-cc', tier = 'free') {
-  const pool = [...(tier === 'subscription' ? subscriptionBank(track) : track === 'isc2-cc' ? questions : sampleBank(track))];
+function draw(questions, count) {
+  const pool = [...questions];
   for (let index = 0; index < count; index++) {
     const other = randomInt(index, pool.length);
     [pool[index], pool[other]] = [pool[other], pool[index]];
   }
   return pool.slice(0, count);
+}
+
+export function sampleQuestions(count, track = 'isc2-cc', tier = 'free', mode = 'study') {
+  const pool = tier === 'subscription' ? subscriptionBank(track) : track === 'isc2-cc' ? questions : sampleBank(track);
+  if (tier !== 'subscription' || mode !== 'exam' || count === pool.length) return draw(pool, count);
+
+  const domains = Map.groupBy(pool, question => question.domain);
+  // Allocate shorter exams by bank proportions, then fill the leftover slots by largest remainder.
+  const quotas = [...domains.values()].map(items => {
+    const quota = count * items.length;
+    return { items, slots: Math.floor(quota / pool.length), remainder: quota % pool.length };
+  }).sort((a, b) => b.remainder - a.remainder);
+  const left = count - quotas.reduce((total, quota) => total + quota.slots, 0);
+  const selected = quotas.flatMap(({ items, slots }, index) => draw(items, slots + Number(index < left)));
+  return draw(selected, selected.length);
 }
 
 export function score(attempt) {
@@ -101,7 +116,7 @@ export async function startAttempt(client, tenant, learner, policy, body) {
     }
   }
 
-  const selected = sampleQuestions(mode === 'exam' ? rules.examCount : count, track, tier);
+  const selected = sampleQuestions(mode === 'exam' ? rules.examCount : count, track, tier, mode);
   const { rows } = await client.query(`INSERT INTO simulator_attempt
       (id, tenant, learner, mode, status, deadline, questions, track, requires_subscription)
     VALUES ($1, $2, $3, $4, 'active', CASE WHEN $4 = 'exam' THEN now() + make_interval(mins => $5) END, $6, $7, $8)

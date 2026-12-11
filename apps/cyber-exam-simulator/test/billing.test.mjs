@@ -9,7 +9,7 @@ test('Preview billing verifies the original webhook bytes and rejects live crede
   t.mock.method(Date, 'now', () => 1_800_000_000_000);
   t.mock.property(process, 'env', {
     ...process.env, VERCEL_ENV: 'preview', STRIPE_SECRET_KEY: 'sk_test_fixture',
-    EXAM_STRIPE_PRICE: 'price_fixture', EXAM_STRIPE_PAID_TRACK: 'comptia-cloud',
+    EXAM_STRIPE_PRICE: 'price_fixture',
     EXAM_STRIPE_RETURN_ORIGIN: 'https://example.invalid', EXAM_STRIPE_WEBHOOK_SECRET: 'whsec_fixture'
   });
   assert.ok(subscriptionBank('comptia-cloud').length);
@@ -31,7 +31,7 @@ test('Preview billing verifies the original webhook bytes and rejects live crede
 test('pausing new checkout preserves the entitlement and provider capability', async t => {
   t.mock.property(process, 'env', {
     VERCEL_ENV: 'preview', STRIPE_SECRET_KEY: 'sk_test_fixture',
-    EXAM_STRIPE_PRICE: 'price_fixture', EXAM_STRIPE_PREVIEW_PAID_FIXTURES: '1',
+    EXAM_STRIPE_PRICE: 'price_fixture',
     EXAM_STRIPE_RETURN_ORIGIN: 'https://example.invalid', EXAM_STRIPE_WEBHOOK_SECRET: 'whsec_fixture'
   });
   const client = { query: async (_query, params) => {
@@ -51,7 +51,7 @@ test('pausing new checkout preserves the entitlement and provider capability', a
 });
 
 test('free samples exclude protected Preview questions for both paid tracks', t => {
-  t.mock.property(process, 'env', { VERCEL_ENV: 'preview', EXAM_STRIPE_PREVIEW_PAID_FIXTURES: '1' });
+  t.mock.property(process, 'env', { VERCEL_ENV: 'preview' });
   const catalog = catalogFor(policyFor(tenants['trial-lab']));
   for (const id of ['comptia-cloud', 'comptia-security']) {
     const entry = catalog.find(track => track.id === id);

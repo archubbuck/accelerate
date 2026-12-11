@@ -160,7 +160,7 @@
                           <a [routerLink]="['/t', tenant, 'billing']">View subscription</a>
                         } @else if (paid.exam && !paid.locked) {
                           <button type="button" (click)="openSetup(track, 'exam', 'subscription')" [disabled]="busy()">
-                            {{ paid.sample ? 'Start paid Preview exam' : 'Start full exam' }}
+                            Start subscriber exam
                           </button>
                           <button type="button" class="secondary" (click)="openSetup(track, 'study', 'subscription')" [disabled]="busy()">
                             Study subscriber questions

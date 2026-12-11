@@ -35,8 +35,8 @@ export function trackPolicy(policy, id, tier = 'free') {
     const count = subscriptionBank(id).length;
     return {
       exam: count > 0, study: count > 0, examCount: Math.min(count, policy.examCount),
-      examMinutes: policy.examMinutes, studyLimit: Math.min(count, policy.studyLimit),
-      sample: process.env.VERCEL_ENV !== 'production'
+      examMinutes: Math.min(90, policy.examMinutes), studyLimit: Math.min(count, policy.studyLimit),
+      sample: false
     };
   }
   const network = id === 'comptia-network';
