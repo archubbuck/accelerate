@@ -19,6 +19,21 @@ export function checkoutEnabled() {
     && subscriptionTracks.some(track => subscriptionBank(track, productionBanksEnabled()).length > 0);
 }
 
+function internalCheckout(tenant, learner) {
+  if (!liveMode() || !productionBanksEnabled() || !tenant || !learner) return null;
+  try {
+    const entry = JSON.parse(process.env.EXAM_INTERNAL_LIVE_CHECKOUT ?? 'null');
+    const expiresAt = Date.parse(entry?.expiresAt);
+    const remaining = expiresAt - Date.now();
+    if (entry?.tenant === tenant && entry.learner === learner && remaining > 0 && remaining <= 2 * 60 * 60_000) {
+      return { expiresAt: Math.floor(expiresAt / 1000), reference: `exam-internal:${tenant}:${learner}` };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function config() {
   const key = process.env.STRIPE_SECRET_KEY;
   const price = process.env.EXAM_STRIPE_PRICE;
@@ -35,7 +50,9 @@ function config() {
   } catch {
     return null;
   }
-  return { key, price, secret, origin, live };
+  const portal = process.env.EXAM_STRIPE_PORTAL_CONFIGURATION;
+  if (portal && !/^bpc_[a-zA-Z0-9]+$/.test(portal)) return null;
+  return { key, price, secret, origin, live, portal };
 }
 
 export function billingAvailable() {
@@ -97,11 +114,11 @@ export async function hasPaidExamAccess(client) {
   return result?.active === true;
 }
 
-export async function billingStatus(client) {
+export async function billingStatus(client, tenant, learner) {
   const record = await billingRow(client);
   return {
     available: billingAvailable(),
-    canCheckout: checkoutEnabled() && billingAvailable(),
+    canCheckout: Boolean(checkoutEnabled() || internalCheckout(tenant, learner)) && billingAvailable(),
     canManage: Boolean(record),
     subscribed: Boolean(record?.stripe_subscription && !ended.has(record.subscription_status)),
     hasPaidAccess: Boolean(record?.paid_through && record.paid_through.getTime() > Date.now()),
@@ -112,7 +129,8 @@ export async function billingStatus(client) {
 }
 
 export async function startBilling(client, tenant, learner, action) {
-  if (action === 'billing-checkout' && !checkoutEnabled()) {
+  const internal = action === 'billing-checkout' ? internalCheckout(tenant, learner) : null;
+  if (action === 'billing-checkout' && !checkoutEnabled() && !internal) {
     return { status: 503, error: 'New subscriptions are paused.' };
   }
   const settings = config();
@@ -125,7 +143,8 @@ export async function startBilling(client, tenant, learner, action) {
   if (action === 'billing-portal') {
     if (!record) return { status: 404, error: 'Start checkout before opening the billing portal.' };
     const session = await stripe.billingPortal.sessions.create({
-      customer: record.stripe_customer, return_url: returnUrl.href
+      customer: record.stripe_customer, return_url: returnUrl.href,
+      ...(settings.portal && { configuration: settings.portal })
     });
     return { url: session.url };
   }
@@ -149,9 +168,15 @@ export async function startBilling(client, tenant, learner, action) {
 
   const sessions = stripe.checkout.sessions.list({ customer, status: 'open', limit: 10 });
   for await (const session of sessions) {
-    if (session.mode === 'subscription' && session.url) return { url: session.url };
+    if (session.mode === 'subscription' && session.url
+      && (!internal || (session.client_reference_id === internal.reference && session.expires_at <= internal.expiresAt))) {
+      return { url: session.url };
+    }
   }
 
+  if (internal && internal.expiresAt < Date.now() / 1000 + 30 * 60 + 10) {
+    return { status: 503, error: 'The internal checkout window is closing.' };
+  }
   returnUrl.searchParams.set('checkout', 'success');
   const successUrl = returnUrl.href;
   returnUrl.searchParams.set('checkout', 'canceled');
@@ -160,7 +185,8 @@ export async function startBilling(client, tenant, learner, action) {
     customer,
     line_items: [{ price: settings.price, quantity: 1 }],
     success_url: successUrl,
-    cancel_url: returnUrl.href
+    cancel_url: returnUrl.href,
+    ...(internal && { client_reference_id: internal.reference, expires_at: internal.expiresAt })
   });
   if (!session.url) throw new Error('Stripe did not return a hosted checkout URL');
   return { url: session.url };

@@ -169,7 +169,7 @@ export default async function handler(req, res) {
       throw new RequestError(404, 'Endpoint unavailable.');
     }
     if (req.method === 'GET' && action === 'billing-status') {
-      return res.json(await scoped(tenant, learner, billingStatus));
+      return res.json(await scoped(tenant, learner, client => billingStatus(client, tenant, learner)));
     }
     if (req.method === 'POST' && ['billing-checkout', 'billing-portal'].includes(action)) {
       const result = await scoped(tenant, learner, client => startBilling(client, tenant, learner, action));
