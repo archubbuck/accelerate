@@ -128,3 +128,6 @@ Run `npm run verify:invitations` with the same four staff test tokens and access
 Apply `db/018-certification-access-roster.sql` to the verified Preview database. Tenant administrators can choose a certification in `/t/:tenant/admin/certification-access` and search enrolled learners by name, email, or ID. The roster reports study and timed-exam access using the same tenant policy and paid-through entitlement cutoff as the simulator. Pending invitations and billing identifiers are excluded.
 
 Run `npm run verify:roster` with the Preview origin, optional access cookie, and the same four staff verification tokens used by `verify:admin`.
+
+
+The certification access roster counts all learners matching the current certification and search, with **Has access** defined as access to either timed exams or study. Export CSV applies the same filters to the full result set. Expand **View learner** to see the reason for each mode and the subscription expiration when available.

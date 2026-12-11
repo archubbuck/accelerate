@@ -21,6 +21,15 @@
           <button class="secondary" type="submit">Search</button>
         </form>
       </div>
+      <div class="roster-actions" aria-label="Access filters and export">
+        @for (option of accessFilters; track option.key) {
+          <button class="secondary" type="button" [attr.aria-pressed]="filter() === option.key"
+            (click)="filter.set(option.key)">
+            {{ option.label }} @if (page(); as result) { <span>({{ result.counts[option.key] }})</span> }
+          </button>
+        }
+        @if (page()) { <a class="secondary-link" [href]="exportLink()">Export CSV</a> }
+      </div>
       @if (page(); as result) {
         @if (result.items.length) {
           <div class="panel roster-table">
@@ -32,6 +41,17 @@
                     <th scope="row">
                       <strong>{{ learner.name || 'Preview learner' }}</strong>
                       <span class="muted">{{ learner.email || learner.id }}</span>
+                      <details class="learner-access">
+                        <summary>View learner</summary>
+                        <dl>
+                          <dt>Learner ID</dt><dd>{{ learner.id }}</dd>
+                          <dt>Timed exam</dt><dd>{{ learner.examAccess }}</dd>
+                          <dt>Study</dt><dd>{{ learner.studyAccess }}</dd>
+                          @if (learner.subscriptionExpiresAt; as expiration) {
+                            <dt>Subscription expiration</dt><dd>{{ expiration | date:'medium' }}</dd>
+                          }
+                        </dl>
+                      </details>
                     </th>
                     <td>
                       {{ learner.exam ? 'Allowed' : 'Unavailable' }}
@@ -48,7 +68,7 @@
           </div>
           @if (result.before) { <button class="secondary" type="button" [disabled]="loading()" (click)="more()">Load more</button> }
         } @else {
-          <p class="notice">No enrolled learners match this search.</p>
+          <p class="notice">No enrolled learners match these filters.</p>
         }
       }
       @if (loading()) { <p role="status">Loading roster…</p> }

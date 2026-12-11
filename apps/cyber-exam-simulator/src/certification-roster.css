@@ -8,3 +8,10 @@
 .roster-table th:first-child { width: 54%; }
 .roster-table th span { display: block; font-weight: normal; font-size: .85rem; }
 .roster-table tbody tr { border-top: 1px solid var(--acc-border); }
+
+.roster-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+.roster-actions [aria-pressed="true"] { border-color: var(--acc-primary); }
+.learner-access { margin-top: .45rem; font-size: .85rem; font-weight: normal; }
+.learner-access summary { cursor: pointer; }
+.learner-access dl { margin: .4rem 0; }
+.learner-access dd { margin: 0 0 .4rem; }

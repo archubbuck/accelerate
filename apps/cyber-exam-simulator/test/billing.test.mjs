@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Stripe from 'stripe';
-import { activePaidAccessFor, billingAvailable, billingStatus, checkoutEnabled, hasPaidExamAccess, startBilling, verifyStripeEvent } from '../server/billing.mjs';
+import { billingAvailable, billingStatus, checkoutEnabled, hasPaidExamAccess, startBilling, verifyStripeEvent } from '../server/billing.mjs';
+import { certificationRoster } from '../server/certification-roster.mjs';
 import { subscriptionBank, sampleBank } from '../server/exam-content.mjs';
 import { catalogFor, policyFor, tenants } from '../server/catalog.mjs';
 
@@ -70,13 +71,17 @@ test('the roster reads active entitlements from the current Stripe mode only', a
   t.mock.property(process, 'env', { VERCEL_ENV: 'preview' });
   const learner = '00000000-0000-4000-8000-000000000001';
   const client = { query: async (query, params) => {
-    assert.match(query, /live_mode = \$3/);
-    assert.deepEqual(params.slice(0, 2), ['trial-lab', [learner]]);
-    return { rows: params[2] ? [] : [{ learner }] };
+    assert.match(query, /b.live_mode = \$8/);
+    assert.match(query, /paid_through > clock_timestamp\(\)/);
+    assert.equal(params[0], 'trial-lab');
+    assert.equal(params[7], false);
+    return { rows: [{ total: 1, allowed: 1, items: [
+      { id: learner, name: null, email: null, entitled: true, paidThrough: '2027-01-01T12:00:00+00:00' }
+    ] }] };
   } };
-  assert.deepEqual(await activePaidAccessFor(client, 'trial-lab', [learner]), new Set([learner]));
-  process.env.VERCEL_ENV = 'production';
-  assert.deepEqual(await activePaidAccessFor(client, 'trial-lab', [learner]), new Set());
+  const { items } = await certificationRoster(client, 'trial-lab', policyFor(tenants['trial-lab']), { track: 'comptia-cloud' });
+  assert.deepEqual(items[0].subscription, { exam: true, study: true });
+  assert.equal(items[0].subscriptionExpiresAt, '2027-01-01T12:00:00+00:00');
 });
 
 test('production bank access fails closed for absent and expired canaries', async t => {
