@@ -1,20 +1,19 @@
+import { cloudPlusQuestions } from './question-banks/cloud-plus.mjs';
+import { securityPlusQuestions } from './question-banks/security-plus.mjs';
 import { trackQuestions } from './track-questions.mjs';
 
-export const subscriptionTracks = ['comptia-cloud', 'comptia-security'];
+const subscriptionQuestions = {
+  'comptia-cloud': cloudPlusQuestions,
+  'comptia-security': securityPlusQuestions
+};
 
-// Populate with reviewed full banks before selling access. Samples stay separate.
-const subscriptionQuestions = {};
-
-function previewFixture(track) {
-  return subscriptionTracks.includes(track) && process.env.VERCEL_ENV !== 'production'
-    && (process.env.EXAM_STRIPE_PREVIEW_PAID_FIXTURES === '1' || process.env.EXAM_STRIPE_PAID_TRACK === track);
-}
+export const subscriptionTracks = Object.keys(subscriptionQuestions);
 
 export function sampleBank(track) {
-  return previewFixture(track) ? trackQuestions[track]?.slice(0, -2) : trackQuestions[track];
+  return trackQuestions[track];
 }
 
 export function subscriptionBank(track) {
-  if (!subscriptionTracks.includes(track)) return [];
-  return previewFixture(track) ? trackQuestions[track].slice(-2) : subscriptionQuestions[track] ?? [];
+  if (process.env.VERCEL_ENV === 'production' || !Object.hasOwn(subscriptionQuestions, track)) return [];
+  return subscriptionQuestions[track];
 }

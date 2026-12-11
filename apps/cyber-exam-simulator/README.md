@@ -91,7 +91,6 @@ Apply the billing migrations through `db/020-billing-mode-primary-key.sql` to th
 | Variable | Value |
 | --- | --- |
 | `EXAM_STRIPE_PRICE` | Sandbox recurring monthly Price ID |
-| `EXAM_STRIPE_PREVIEW_PAID_FIXTURES` | Set to `1` to expose separate Cloud+ and Security+ subscriber fixtures |
 | `EXAM_STRIPE_CHECKOUT_ENABLED` | Set to `1` only on the sandbox branch that should create test checkout sessions |
 | `EXAM_STRIPE_RETURN_ORIGIN` | Stable HTTPS Preview origin, without a trailing slash |
 | `EXAM_STRIPE_WEBHOOK_SECRET` | Signing secret for the sandbox's webhook endpoint |
@@ -106,7 +105,9 @@ Apply `db/019-billing-provider-mode.sql` and `db/020-billing-mode-primary-key.sq
 
 Leave `EXAM_STRIPE_CHECKOUT_ENABLED` unset or set it to `0` to pause new Checkout Sessions. The portal, signed webhooks, and existing entitlements continue working with valid provider configuration. Live checkout additionally requires `EXAM_STRIPE_LIVE_CHECKOUT_ENABLED=1` and a reviewed paid bank. This rollout slice leaves the live switch off and supplies no paid production banks.
 
-Cloud+ and Security+ have a free sample and a separate subscriber tier. ISC2 CC and existing non-subscriber tracks retain their current access. Set `EXAM_STRIPE_PREVIEW_PAID_FIXTURES=1` on an isolated Preview branch to verify both subscriber tracks with reserved fixture questions. These fixtures are disabled in production. An old paid attempt keeps its original access requirement even when checkout is paused.
+Cloud+ and Security+ each have five free sample questions and a separate bank of 90 original multiple-choice questions for subscribers in Preview. The banks follow the domain weights in the [Cloud+ CV0-004 objectives](https://lecbyo.files.cmp.optimizely.com/download/1caf96e2bef111efba33a6b3d2c966cf) and the [Security+ SY0-701 objectives](https://maylortaylor.github.io/secplusstudy/files/CompTIA%20Security%2B%20SY0-701%20Exam%20Objectives%20%287.0%29_Jan2026.pdf). Each item records an objective, four choices, a correct answer, and a rationale. The banks contain original practice questions in the simulator’s single-answer format.
+
+Fieldstone timed exams use the existing 10-question limit and draw proportionally across domains. Northline timed exams use all 90 bank items with a 90-minute limit. Study sessions draw from the same bank within tenant limits. Keep the banks and fixture entitlements in Preview for this rollout. Production subscriber banks remain unavailable, and an existing paid attempt retains its original access requirement even when checkout is paused.
 
 
 ### Learner directory and invitations
