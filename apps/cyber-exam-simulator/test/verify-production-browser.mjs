@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { resolveCname } from 'node:dns/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { chromium } from 'playwright';
 import { verifiedPrimaryEmail } from '../server/production-identity.mjs';
@@ -304,6 +305,18 @@ async function verifyFreeSamples(context, authorization, tenant, checkPaidDenial
   console.log(`${tenant}: authenticated learner checkout is disabled.`);
 }
 
+async function waitForRolloutGrant(context, authorization, tenant) {
+  const request = sampleRequester(context, authorization, tenant);
+  const deadline = Date.now() + 35_000;
+  do {
+    const billing = await request('billing-status');
+    assert.equal(billing.canCheckout, false);
+    if (billing.hasPaidAccess) return;
+    await delay(2_000);
+  } while (Date.now() < deadline);
+  throw new Error('Temporary Northline test grant did not arrive after the free checks.');
+}
+
 async function verifySubscriberBanks(context, authorization, tenant) {
   const request = sampleRequester(context, authorization, tenant);
   const catalog = await request('catalog');
@@ -349,7 +362,8 @@ async function main() {
     const live = process.env.EXAM_RUN_SUPPORT_LIVE === 'true';
     const bankCanary = process.env.EXAM_RUN_BANK_CANARY === 'true';
     const samples = process.env.EXAM_RUN_FREE_SAMPLES === 'true';
-    if ([bankCanary, samples, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
+    if ([bankCanary, samples, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
@@ -363,13 +377,18 @@ async function main() {
         passed = false;
         continue;
       }
-      const learnerOnly = samples || bankCanary;
+      const learnerOnly = samples || bankCanary || rollout;
       for (const entry of learnerOnly ? [accessPaths[0]] : accessPaths) {
-        const exercise = learnerOnly
-          ? (context, auth) => bankCanary && account.tenant === 'basic-lab'
-            ? verifySubscriberBanks(context, auth, account.tenant)
-            : verifyFreeSamples(context, auth, account.tenant, bankCanary)
-          : undefined;
+        const exercise = learnerOnly ? async (context, auth) => {
+          if (bankCanary && account.tenant === 'basic-lab') {
+            return verifySubscriberBanks(context, auth, account.tenant);
+          }
+          await verifyFreeSamples(context, auth, account.tenant, bankCanary || rollout);
+          if (rollout && account.tenant === 'basic-lab') {
+            await waitForRolloutGrant(context, auth, account.tenant);
+            await verifySubscriberBanks(context, auth, account.tenant);
+          }
+        } : undefined;
         if (!await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry, exercise)) passed = false;
       }
     }
