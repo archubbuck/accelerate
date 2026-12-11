@@ -6,6 +6,10 @@ on:
         type: boolean
         description: Exercise the approved production support ticket and reply
         default: false
+      support_live:
+        type: boolean
+        description: Verify live support email with a fresh synthetic ticket for the approved learner
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -33,5 +37,6 @@ jobs:
         env:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           EXAM_RUN_SUPPORT_CANARY: ${{ inputs.support_canary }}
-          EXAM_SUPPORT_CANARY_RUN: ${{ inputs.support_canary && secrets.EXAM_SUPPORT_CANARY_RUN || '' }}
+          EXAM_RUN_SUPPORT_LIVE: ${{ inputs.support_live }}
+          EXAM_SUPPORT_CANARY_RUN: ${{ (inputs.support_canary || inputs.support_live) && secrets.EXAM_SUPPORT_CANARY_RUN || '' }}
         run: node test/verify-production-browser.mjs
