@@ -93,8 +93,14 @@ export default async function handler(req, res) {
     if (action === 'certification-roster') {
       if (req.method !== 'GET') throw new RequestError(405, 'This roster is read-only.');
       const staff = staffContext(identityStaff, 'admin.certifications.read');
-      return res.json(await scoped(tenant, '', client => certificationRoster(client, tenant, policy, req.query),
-        { rosterAdmin: staff.id }));
+      const result = await scoped(tenant, '', client => certificationRoster(client, tenant, policy, req.query),
+        { rosterAdmin: staff.id });
+      if ('csv' in result) {
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="certification-access.csv"');
+        return res.end(result.csv);
+      }
+      return res.json(result);
     }
     if (action === 'admin-users') {
       if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');
