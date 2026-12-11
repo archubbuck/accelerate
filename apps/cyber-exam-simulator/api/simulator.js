@@ -11,6 +11,7 @@ import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
 import { deliverSupportMail } from '../server/support-mail.mjs';
+import { prepareSupportCanary } from '../server/production-support-canary.mjs';
 import { productionIdentityConfig, productionPrincipal, resolveVerifiedLearnerEmail } from '../server/production-identity.mjs';
 import {
   createSupportTicket, loadSupportTicket, supportContext, supportHistory, supportQueue, updateSupportTicket
@@ -130,6 +131,8 @@ export default async function handler(req, res) {
         return res.json(await deliverSupportMail(tenant, '', { staff: staff.id }));
       }
       const roster = production ? [] : staffRoster(tenant);
+      const canary = production && req.method === 'POST' && action === 'support-staff-ticket' && req.body?.operation === 'reply'
+        ? await prepareSupportCanary(tenant, { id: staff.id, role: 'staff' }, req.body.submissionKey) : null;
       const result = await scoped(tenant, '', async client => {
         if (req.method === 'GET' && action === 'support-queue') {
           return { ...await supportQueue(client, req.query, staff.id), roster };
@@ -142,7 +145,7 @@ export default async function handler(req, res) {
           return { ...ticket, ...await latestAssignment(client, ticket.id), roster };
         }
         if (req.method === 'POST' && action === 'support-staff-ticket') {
-          return updateSupportTicket(client, { id: staff.id, role: 'staff' }, req.body ?? {});
+          return updateSupportTicket(client, { id: staff.id, role: 'staff' }, req.body ?? {}, canary);
         }
         throw new RequestError(404, 'Endpoint unavailable.');
       }, { supportStaff: staff.id });
@@ -179,6 +182,8 @@ export default async function handler(req, res) {
       res.setHeader('Content-Disposition', `attachment; filename="${reportFilename(id)}"`);
       return res.end(attachment);
     }
+    const canary = production && req.method === 'POST' && action === 'support-tickets'
+      ? await prepareSupportCanary(tenant, { id: learner, role: 'learner' }, req.body?.submissionKey) : null;
     const result = await scoped(tenant, learner, async client => {
       if (action === 'feedback') {
         if (req.method === 'GET') return listFeedback(client, req.query.before);
@@ -194,7 +199,7 @@ export default async function handler(req, res) {
       }
       if (req.method === 'GET' && action === 'support-context') return supportContext(client, req.query);
       if (req.method === 'POST' && action === 'support-tickets') {
-        return createSupportTicket(client, tenant, learner, req.body ?? {});
+        return createSupportTicket(client, tenant, learner, req.body ?? {}, canary);
       }
       if (req.method === 'GET' && action === 'attempt') return present(await loadAttempt(client, req.query.id));
       if (req.method === 'POST' && action === 'start') {

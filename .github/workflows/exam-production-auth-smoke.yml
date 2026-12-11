@@ -1,6 +1,11 @@
 name: Exam Simulator production sign-in smoke test
 on:
   workflow_dispatch:
+    inputs:
+      support_canary:
+        type: boolean
+        description: Exercise the approved production support ticket and reply
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -27,4 +32,6 @@ jobs:
       - name: Verify production sign-in and tenant isolation
         env:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          EXAM_RUN_SUPPORT_CANARY: ${{ inputs.support_canary }}
+          EXAM_SUPPORT_CANARY_RUN: ${{ inputs.support_canary && secrets.EXAM_SUPPORT_CANARY_RUN || '' }}
         run: node test/verify-production-browser.mjs

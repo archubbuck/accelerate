@@ -1,6 +1,7 @@
 import { resolveCname } from 'node:dns/promises';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { chromium } from 'playwright';
+import { verifiedPrimaryEmail } from '../server/production-identity.mjs';
 
 const origin = 'https://exam.acceleratorsdk.com';
 const accounts = [
@@ -75,7 +76,7 @@ async function verifiedSession(token, userId) {
   return claims.sid;
 }
 
-async function verifyEntry(browser, clerk, frontend, account, entry) {
+async function verifyEntry(browser, clerk, frontend, account, entry, runCanary) {
   const { tenant, otherTenant, userId } = account;
   const label = `${tenant} ${entry.role}`;
   const destination = `${origin}/t/${tenant}/${entry.route}?source=production-smoke`;
@@ -148,6 +149,10 @@ async function verifyEntry(browser, clerk, frontend, account, entry) {
       console.error(`${label}: expected HTTP 200 in the assigned tenant and 403 in the other tenant, got ${own} and ${other}.`);
     } else {
       console.log(`${label}: returned to the original route, own tenant allowed, other tenant denied.`);
+      if (runCanary) {
+        stage = 'exercising the authorized support action';
+        await runCanary(context, authorization);
+      }
       success = true;
     }
   } catch {
@@ -173,11 +178,68 @@ async function verifyEntry(browser, clerk, frontend, account, entry) {
   return success;
 }
 
+async function verifySupportCanary(browser, clerk, frontend) {
+  const config = JSON.parse(process.env.EXAM_SUPPORT_CANARY_RUN ?? '{}');
+  const account = accounts.find(({ tenant }) => tenant === config.tenant);
+  const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  if (!account || ![config.ticketKey, config.replyKey].every(key => uuid.test(key))
+    || typeof config.learnerEmail !== 'string' || !config.learnerEmail.includes('@')) throw new Error();
+
+  const [learner, staff] = await Promise.all([config.learnerEmail, account.email].map(async email => {
+    const { data } = await clerk.users.getUserList({ emailAddress: [email], limit: 2 });
+    return data.length === 1 ? data[0] : null;
+  }));
+  if (!learner || !staff || learner.id === staff.id
+    || verifiedPrimaryEmail(learner)?.toLowerCase() !== config.learnerEmail.toLowerCase()) {
+    console.error('The approved canary learner must have the specified verified primary email in production Clerk.');
+    return false;
+  }
+
+  const base = `${origin}/api/v1/tenants/${account.tenant}`;
+  const post = async (context, authorization, action, data) => {
+    const response = await context.request.post(`${base}/${action}`, {
+      headers: { Authorization: authorization, Origin: origin },
+      data,
+      maxRedirects: 0
+    });
+    if (!response.ok()) {
+      console.error(`Support ${action} returned HTTP ${response.status()}.`);
+      throw new Error();
+    }
+    return response.json();
+  };
+
+  let ticket;
+  const created = await verifyEntry(browser, clerk, frontend, { ...account, email: config.learnerEmail, userId: learner.id },
+    accessPaths[0], async (context, authorization) => {
+      const response = await context.request.get(`${base}/learner-email-status`, {
+        headers: { Authorization: authorization }, maxRedirects: 0
+      });
+      if (!response.ok() || (await response.json()).verified !== true) throw new Error();
+      ticket = await post(context, authorization, 'support-tickets', {
+        subject: 'Production notification canary', description: 'Synthetic new-ticket notification test.',
+        category: 'exam', priority: 'medium', submissionKey: config.ticketKey
+      });
+      if (!uuid.test(ticket.id)) throw new Error();
+      console.log(`Created the approved synthetic support ticket ${ticket.reference}.`);
+    });
+
+  if (!created) return false;
+  return verifyEntry(browser, clerk, frontend, { ...account, userId: staff.id }, accessPaths[1],
+    async (context, authorization) => {
+      await post(context, authorization, 'support-staff-ticket', {
+        id: ticket.id, operation: 'reply', message: 'Synthetic staff-reply notification test.', submissionKey: config.replyKey
+      });
+      console.log('Posted the approved synthetic staff reply. Confirm provider acceptance and inbox receipt separately.');
+    });
+}
+
 async function main() {
   const clerk = createClerkClient({ secretKey });
   const frontend = await checkConfiguration(clerk);
   const browser = await chromium.launch();
   try {
+    if (process.env.EXAM_RUN_SUPPORT_CANARY === 'true') return await verifySupportCanary(browser, clerk, frontend);
     let passed = true;
     for (const account of accounts) {
       const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });

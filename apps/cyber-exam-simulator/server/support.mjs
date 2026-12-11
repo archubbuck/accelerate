@@ -143,7 +143,7 @@ export async function loadSupportTicket(client, id, options) {
   return ticketDetail(client, await loadTicketRow(client, id), options);
 }
 
-export async function createSupportTicket(client, tenant, learner, body) {
+export async function createSupportTicket(client, tenant, learner, body, canary = null) {
   const subject = validateText(body.subject, supportLimits.subject, 'Subject');
   const description = validateText(body.description, supportLimits.description, 'Description');
   const { category, priority, context, submissionKey } = body;
@@ -165,7 +165,7 @@ export async function createSupportTicket(client, tenant, learner, body) {
     ON CONFLICT (tenant, learner, submission_key) DO NOTHING RETURNING *
   `, [randomUUID(), tenant, learner, submissionKey, subject, category, priority, description, attempt, report, question]);
   if (inserted) {
-    await queueSupportMail(client, inserted, 'new-ticket', inserted.id);
+    await queueSupportMail(client, inserted, 'new-ticket', inserted.id, canary);
     return { ...ticketSummary(inserted), description, createdAt: inserted.created_at, context: linkedContext, events: [] };
   }
 
@@ -179,7 +179,7 @@ export async function createSupportTicket(client, tenant, learner, body) {
   return ticketDetail(client, existing, { linkedContext });
 }
 
-export async function updateSupportTicket(client, actor, body) {
+export async function updateSupportTicket(client, actor, body, canary = null) {
   const staff = actor.role === 'staff';
   const { id, operation, submissionKey } = body;
   if (operation !== 'reply' && !(staff && operation === 'status')) {
@@ -210,7 +210,7 @@ export async function updateSupportTicket(client, actor, body) {
   }
   if (status === row.status) throw new RequestError(409, 'The ticket already has that status.');
   const event = await addEvent(client, row, actor, operation, submissionKey, message, status);
-  if (staff && operation === 'reply') await queueSupportMail(client, row, 'staff-reply', event.rows[0].id);
+  if (staff && operation === 'reply') await queueSupportMail(client, row, 'staff-reply', event.rows[0].id, canary);
 
   const reopen = !staff && row.status === 'waiting';
   if (reopen) await addEvent(client, row, actor, 'status', null, null, 'open');
