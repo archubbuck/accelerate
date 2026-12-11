@@ -1,61 +1,81 @@
 @let page = dashboard();
 <main class="content">
-  <div class="workspace-heading">
-    <div>
-      <h1>Admin workspace</h1>
-      @if (page.state === 'ready') { <p class="muted">Tenant overview and tools</p> }
-    </div>
-    <a class="secondary-link" [routerLink]="['/t', tenant()]">Learner portal</a>
-  </div>
-
+  <h1>Admin workspace</h1>
   @switch (page.state) {
     @case ('ready') {
-      @if ((page.summary.adminTenants?.length ?? 0) > 1) {
-        <nav class="controls" aria-label="Switch admin tenant">
-          @for (organization of page.summary.adminTenants; track organization.slug) {
-            <a class="secondary-link" [routerLink]="['/t', organization.slug, 'admin']"
-              [attr.aria-current]="organization.slug === tenant() ? 'page' : null">{{ organization.name }}</a>
-          }
-        </nav>
-      }
-      <div class="workspace-layout">
-        <nav class="workspace-sidebar panel" aria-label="Admin sections">
-          <ng-container *ngTemplateOutlet="sections" />
-        </nav>
-        <details class="workspace-drawer panel">
-          <summary>Admin sections</summary>
-          <nav aria-label="Admin sections"><ng-container *ngTemplateOutlet="sections" /></nav>
-        </details>
-        <div class="workspace-body">
-          <section aria-labelledby="overview-heading">
-            <div class="workspace-section-heading">
-              <div>
-                <h2 id="overview-heading">Dashboard</h2>
-                <p class="muted">Updated <time [attr.datetime]="page.summary.refreshedAt">{{ page.summary.refreshedAt | date:'medium' }}</time></p>
-              </div>
-              <button type="button" class="secondary" [attr.aria-disabled]="refreshing()" (click)="reload()">Refresh</button>
-            </div>
-            @if (refreshing()) { <p class="muted" role="status">Refreshing dashboard…</p> }
-            <dl class="workspace-metrics" [attr.aria-busy]="refreshing()">
-              <div class="panel"><dt>Learner enrollments</dt><dd>{{ page.summary.enrollments | number }}</dd></div>
-              <div class="panel"><dt>Submitted timed exams</dt><dd>{{ page.summary.submittedExams | number }}</dd></div>
-              <div class="panel"><dt>Open support tickets</dt><dd>{{ page.summary.openTickets | number }}</dd></div>
-            </dl>
-          </section>
+      <section aria-labelledby="insights-heading">
+        <h2 id="insights-heading">Insights</h2>
+        <dl class="workspace-metrics">
+          <div class="panel"><dt>Learner enrollments</dt><dd>{{ page.summary.enrollments | number }}</dd></div>
+          <div class="panel"><dt>Submitted timed exams</dt><dd>{{ page.summary.submittedExams | number }}</dd></div>
+          <div class="panel"><dt>Open support tickets</dt><dd>{{ page.summary.openTickets | number }}</dd></div>
+        </dl>
+      </section>
 
-          @if (supportTools().length) {
-            <section aria-labelledby="tools-heading">
-              <h2 id="tools-heading">Platform tools</h2>
-              @for (tool of supportTools(); track tool.label) {
-                <a class="panel workspace-tool" [routerLink]="tool.path">
-                  <strong>{{ tool.label }}</strong>
-                  <span class="muted">{{ tool.description }}</span>
-                </a>
-              }
-            </section>
+      @if (support(); as queue) {
+        <section class="workspace-section" aria-labelledby="support-heading">
+          <div class="workspace-section-heading">
+            <h2 id="support-heading">Support queue</h2>
+            <a [routerLink]="['/t', tenant(), 'support-queue']">View all tickets</a>
+          </div>
+          @if (queue.state === 'ready' && queue.items.length) {
+            <div class="workspace-table panel">
+              <table aria-labelledby="support-heading">
+                <thead><tr><th scope="col">Ticket</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Updated</th></tr></thead>
+                <tbody>
+                  @for (ticket of queue.items; track ticket.id) {
+                    <tr>
+                      <td><a [routerLink]="['/t', tenant(), 'support-queue', ticket.id]">{{ ticket.subject }}</a>
+                        <span class="muted ticket-reference">{{ ticket.reference }}</span></td>
+                      <td>{{ statuses[ticket.status] }}</td>
+                      <td>{{ priorities[ticket.priority] }}</td>
+                      <td><time [attr.datetime]="ticket.updatedAt">{{ ticket.updatedAt | date:'mediumDate' }}</time></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (queue.state === 'ready') {
+            <p class="panel muted">No support tickets yet.</p>
+          } @else if (queue.state === 'loading') {
+            <p role="status">Loading support tickets…</p>
+          } @else {
+            <p class="notice error" role="alert">Could not load support tickets.</p>
           }
-        </div>
-      </div>
+        </section>
+      }
+
+      @if (feedback(); as queue) {
+        <section class="workspace-section" aria-labelledby="feedback-heading">
+          <div class="workspace-section-heading">
+            <h2 id="feedback-heading">Feedback review</h2>
+            <a [routerLink]="['/t', tenant(), 'feedback-queue']">View all feedback</a>
+          </div>
+          @if (queue.state === 'ready' && queue.items.length) {
+            <div class="workspace-table panel">
+              <table aria-labelledby="feedback-heading">
+                <thead><tr><th scope="col">Feedback</th><th scope="col">Review status</th><th scope="col">Received</th></tr></thead>
+                <tbody>
+                  @for (entry of queue.items; track entry.id) {
+                    <tr>
+                      <td><a [routerLink]="['/t', tenant(), 'feedback-queue', entry.id]">{{ feedbackType(entry.type) }}</a>
+                        @if (entry.excerpt) { <span class="muted feedback-excerpt">{{ entry.excerpt }}</span> }</td>
+                      <td>{{ entry.reviewedAt ? 'Reviewed' : 'Needs review' }}</td>
+                      <td><time [attr.datetime]="entry.createdAt">{{ entry.createdAt | date:'mediumDate' }}</time></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (queue.state === 'ready') {
+            <p class="panel muted">No feedback submissions yet.</p>
+          } @else if (queue.state === 'loading') {
+            <p role="status">Loading feedback…</p>
+          } @else {
+            <p class="notice error" role="alert">Could not load feedback.</p>
+          }
+        </section>
+      }
     }
     @case ('loading') {
       <p class="notice" role="status">Loading the admin dashboard…</p>
@@ -84,13 +104,3 @@
     }
   }
 </main>
-
-<ng-template #sections>
-  <a class="workspace-nav-link" [routerLink]="['/t', tenant(), 'admin']" aria-current="page">Dashboard</a>
-  @if (supportTools().length) {
-    <p class="workspace-nav-group muted">Platform</p>
-    @for (tool of supportTools(); track tool.label) {
-      <a class="workspace-nav-link" [routerLink]="tool.path">{{ tool.label }}</a>
-    }
-  }
-</ng-template>

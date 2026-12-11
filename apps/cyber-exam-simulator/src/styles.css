@@ -129,9 +129,8 @@ summary { cursor: pointer; }
   --acc-error-bg: #472338;
   --acc-error-text: #ffd8d7;
   --review-correct: #94e0b4;
-  background:
-    radial-gradient(ellipse at 52% -12%, #43227b 0, transparent 57%),
-    linear-gradient(145deg, #151039, var(--acc-canvas) 72%);
+  min-height: 100dvh;
+  background: linear-gradient(155deg, #211748, var(--acc-canvas) 38rem);
 }
 
 button { color: var(--acc-on-primary); }
