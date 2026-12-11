@@ -305,26 +305,39 @@ async function verifyFreeSamples(context, authorization, tenant, { checkPaidDeni
   console.log(`${tenant}: authenticated learner checkout is ${checkout ? 'enabled' : 'disabled'}.`);
 }
 
-async function verifyPublicCheckout(page, tenant) {
-  const billingCheckout = `${origin}/api/v1/tenants/${tenant}/billing-checkout`;
-  const [response] = await Promise.all([
-    page.waitForResponse(entry => entry.url() === billingCheckout && entry.request().method() === 'POST'),
-    page.getByRole('button', { name: 'Subscribe with Stripe', exact: true }).click()
-  ]);
-  assert.equal(response.status(), 200, 'Checkout Session response');
-  const url = new URL((await response.json()).url);
-  assert.equal(url.origin, 'https://checkout.stripe.com');
-  assert.ok(url.pathname.split('/').some(part => part.startsWith('cs_live_')));
-  console.log(`${tenant}: production created a live Checkout Session.`);
-  await page.waitForURL(entry => entry.origin === url.origin, { waitUntil: 'commit', timeout: 45_000 });
-  console.log(`${tenant}: browser reached Stripe Checkout.`);
-  await page.getByRole('heading', { name: /Exam Simulator Subscription/i }).waitFor({ timeout: 45_000 });
-  await page.waitForFunction(() => {
-    const text = document.body.innerText;
-    return /(?:^|[^\p{Letter}$])(?:US\s*)?\$\s*9\.99\b/u.test(text) &&
-      /(?:per|\/)\s*month\b|\bmonthly\b/i.test(text);
-  }, undefined, { timeout: 45_000 });
-  console.log(`${tenant}: live Stripe Checkout displayed the $9.99 USD monthly offer. No payment attempted.`);
+async function verifyPublicCheckout(context, authorization, page, tenant) {
+  let stage = 'checking the learner billing button';
+  try {
+    await page.getByRole('button', { name: 'Subscribe with Stripe', exact: true }).waitFor();
+    stage = 'creating and validating a live Checkout Session';
+    // Hold the response in the request context so navigation cannot dispose of its body.
+    const request = sampleRequester(context, authorization, tenant);
+    const { url } = await request('billing-checkout', {});
+    const checkoutUrl = new URL(url);
+    assert.equal(checkoutUrl.origin, 'https://checkout.stripe.com');
+    assert.ok(checkoutUrl.pathname.split('/').some(part => part.startsWith('cs_live_')));
+    console.log(`${tenant}: production returned a live Stripe Checkout Session.`);
+
+    stage = 'loading the hosted Stripe page';
+    const checkout = await context.newPage();
+    const response = await checkout.goto(checkoutUrl.href, { waitUntil: 'commit', timeout: 45_000 });
+    assert.equal(response?.status(), 200);
+    assert.equal(new URL(checkout.url()).origin, checkoutUrl.origin);
+    console.log(`${tenant}: the hosted Stripe page returned HTTP 200.`);
+
+    stage = 'reading the product, USD price, and monthly interval';
+    await checkout.getByRole('heading', { name: /Exam Simulator Subscription/i }).waitFor({ timeout: 45_000 });
+    await checkout.waitForFunction(() => {
+      const text = document.body.innerText;
+      return /(?:^|[^\p{Letter}$])(?:US\s*)?\$\s*9\.99\b/u.test(text) &&
+        /(?:per|every|\/)\s*(?:1\s+)?month\b|\bmonthly\b/i.test(text);
+    }, undefined, { timeout: 45_000 });
+    console.log(`${tenant}: live Stripe Checkout displayed the $9.99 USD monthly offer. No payment attempted.`);
+  } catch (error) {
+    // Playwright errors may include the session URL. Keep it out of workflow logs.
+    console.error(`${tenant}: hosted checkout check failed while ${stage} (${networkCode(error)}).`);
+    throw error;
+  }
 }
 
 async function waitForRolloutGrant(context, authorization, tenant) {
@@ -411,7 +424,7 @@ async function main() {
             checkPaidDenial: bankCanary || rollout || publicCheckout,
             checkout: publicCheckout
           });
-          if (publicCheckout) await verifyPublicCheckout(page, account.tenant);
+          if (publicCheckout) await verifyPublicCheckout(context, auth, page, account.tenant);
           if (rollout && account.tenant === 'basic-lab') {
             await waitForRolloutGrant(context, auth, account.tenant);
             await verifySubscriberBanks(context, auth, account.tenant);
