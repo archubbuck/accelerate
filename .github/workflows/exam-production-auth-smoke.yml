@@ -14,6 +14,10 @@ on:
         type: boolean
         description: Verify the free Cloud+ and Security+ samples using existing learner fixtures
         default: false
+      bank_canary:
+        type: boolean
+        description: Verify the temporary Northline subscriber and the free Fieldstone learner
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -40,6 +44,7 @@ jobs:
       - name: Verify production sign-in and tenant isolation
         env:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          EXAM_RUN_BANK_CANARY: ${{ inputs.bank_canary }}
           EXAM_RUN_FREE_SAMPLES: ${{ inputs.free_samples }}
           EXAM_RUN_SUPPORT_CANARY: ${{ inputs.support_canary }}
           EXAM_RUN_SUPPORT_LIVE: ${{ inputs.support_live }}

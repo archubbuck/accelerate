@@ -1,4 +1,4 @@
-import { hasPaidAccess } from './billing.mjs';
+import { hasPaidExamAccess } from './billing.mjs';
 import { randomUUID } from 'node:crypto';
 import { RequestError } from './attempts.mjs';
 import { reviewStudyResource } from './study-resources.mjs';
@@ -142,7 +142,7 @@ export async function createFeedback(client, tenant, learner, body) {
       WHERE id = $1 AND ${scored}
     `, [attemptId, questionId]);
     if (!attempt) throw new RequestError(404, 'That scored exam is unavailable.');
-    if (questionId && attempt.requires_subscription && !await hasPaidAccess(client)) {
+    if (questionId && attempt.requires_subscription && !await hasPaidExamAccess(client)) {
       throw new RequestError(403, 'A subscription is required for this certification.');
     }
     questionPosition = attempt.questionPosition;

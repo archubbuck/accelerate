@@ -240,19 +240,22 @@ async function verifySupportMail(browser, clerk, frontend, live) {
     });
 }
 
-async function verifyFreeSamples(context, authorization, tenant) {
+function sampleRequester(context, authorization, tenant) {
   const base = `${origin}/api/v1/tenants/${tenant}`;
-  async function request(action, data) {
+  return async function request(action, data, status = 200) {
     const response = await context.request.fetch(`${base}/${action}`, {
       method: data ? 'POST' : 'GET',
       headers: { Authorization: authorization, ...(data && { Origin: origin }) },
       ...(data && { data }),
       maxRedirects: 0
     });
-    assert.equal(response.status(), 200, action);
+    assert.equal(response.status(), status, action);
     return response.json();
-  }
+  };
+}
 
+async function verifyFreeSamples(context, authorization, tenant, checkPaidDenial = false) {
+  const request = sampleRequester(context, authorization, tenant);
   const catalog = await request('catalog');
   const billing = await request('billing-status');
   assert.equal(catalog.signedIn, true);
@@ -266,6 +269,7 @@ async function verifyFreeSamples(context, authorization, tenant) {
       const sample = catalog.tracks.find(item => item.id === track);
       assert.deepEqual([sample.exam, sample.study, sample.examCount, sample.studyLimit], [true, true, 5, 5]);
       assert.deepEqual([sample.subscription.exam, sample.subscription.study, sample.subscription.examCount], [false, false, 0]);
+      if (checkPaidDenial) await request('start', { track, mode: 'study', tier: 'subscription', count: 1 }, 403);
       let study = await request('start', { track, mode: 'study', count: 5 });
       assert.equal(study.tier, 'free');
       assert.equal(study.count, 5);
@@ -300,15 +304,53 @@ async function verifyFreeSamples(context, authorization, tenant) {
   console.log(`${tenant}: authenticated learner checkout is disabled.`);
 }
 
+async function verifySubscriberBanks(context, authorization, tenant) {
+  const request = sampleRequester(context, authorization, tenant);
+  const catalog = await request('catalog');
+  const billing = await request('billing-status');
+  assert.equal(catalog.signedIn, true);
+  assert.equal(billing.canCheckout, false);
+  assert.equal(billing.hasPaidAccess, true);
+  assert.ok(!(await request('history')).some(attempt => attempt.status === 'active'),
+    'Fixture learner already has an active exam');
+
+  for (const [track, key] of [['comptia-cloud', 'cv0-004'], ['comptia-security', 'sy0-701']]) {
+    const entry = catalog.tracks.find(item => item.id === track);
+    assert.deepEqual([entry.examCount, entry.subscription.examCount, entry.subscription.studyLimit,
+      entry.subscription.locked], [5, 90, 90, false]);
+    const prefix = new RegExp(`^${key}-bank-v1-`);
+    const exam = await request('start', { track, mode: 'exam', tier: 'subscription' });
+    try {
+      assert.equal(exam.tier, 'subscription');
+      assert.equal(exam.count, 90);
+      assert.match(exam.question.id, prefix);
+      assert.equal(Object.hasOwn(exam.question, 'correct'), false);
+    } finally {
+      const abandoned = await request('attempt', { id: exam.id, revision: exam.revision, operation: 'abandon' });
+      assert.equal(abandoned.status, 'abandoned');
+    }
+    const study = await request('start', { track, mode: 'study', count: 90, tier: 'subscription' });
+    assert.equal(study.tier, 'subscription');
+    assert.equal(study.count, 90);
+    assert.match(study.question.id, prefix);
+    assert.equal(Object.hasOwn(study.question, 'correct'), false);
+    const revealed = await request('attempt', { id: study.id, revision: study.revision, operation: 'reveal' });
+    assert.ok(Number.isInteger(revealed.question.correct) && revealed.question.explanation);
+    console.log(`${tenant} ${track}: verified the 90-question subscriber exam and study bank with answer reveal.`);
+  }
+  console.log(`${tenant}: authenticated learner checkout is disabled.`);
+}
+
 async function main() {
   const clerk = createClerkClient({ secretKey });
   const frontend = await checkConfiguration(clerk);
   const browser = await chromium.launch();
   try {
     const live = process.env.EXAM_RUN_SUPPORT_LIVE === 'true';
+    const bankCanary = process.env.EXAM_RUN_BANK_CANARY === 'true';
     const samples = process.env.EXAM_RUN_FREE_SAMPLES === 'true';
-    if (samples && (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true')) {
-      throw new Error('Run free sample verification separately from support mail.');
+    if ([bankCanary, samples, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+      throw new Error('Select only one production smoke test mode.');
     }
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
       return await verifySupportMail(browser, clerk, frontend, live);
@@ -321,8 +363,13 @@ async function main() {
         passed = false;
         continue;
       }
-      for (const entry of samples ? [accessPaths[0]] : accessPaths) {
-        const exercise = samples ? (context, auth) => verifyFreeSamples(context, auth, account.tenant) : undefined;
+      const learnerOnly = samples || bankCanary;
+      for (const entry of learnerOnly ? [accessPaths[0]] : accessPaths) {
+        const exercise = learnerOnly
+          ? (context, auth) => bankCanary && account.tenant === 'basic-lab'
+            ? verifySubscriberBanks(context, auth, account.tenant)
+            : verifyFreeSamples(context, auth, account.tenant, bankCanary)
+          : undefined;
         if (!await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry, exercise)) passed = false;
       }
     }

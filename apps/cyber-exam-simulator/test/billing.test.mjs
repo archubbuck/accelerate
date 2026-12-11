@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Stripe from 'stripe';
-import { activePaidAccessFor, billingAvailable, billingStatus, checkoutEnabled, startBilling, verifyStripeEvent } from '../server/billing.mjs';
+import { activePaidAccessFor, billingAvailable, billingStatus, checkoutEnabled, hasPaidExamAccess, startBilling, verifyStripeEvent } from '../server/billing.mjs';
 import { subscriptionBank, sampleBank } from '../server/exam-content.mjs';
 import { catalogFor, policyFor, tenants } from '../server/catalog.mjs';
 
@@ -77,4 +77,26 @@ test('the roster reads active entitlements from the current Stripe mode only', a
   assert.deepEqual(await activePaidAccessFor(client, 'trial-lab', [learner]), new Set([learner]));
   process.env.VERCEL_ENV = 'production';
   assert.deepEqual(await activePaidAccessFor(client, 'trial-lab', [learner]), new Set());
+});
+
+test('production bank access fails closed for absent and expired canaries', async t => {
+  const config = {
+    tenant: 'basic-lab',
+    learner: '00000000-0000-4000-8000-000000000001',
+    customer: 'cus_exam_bank_canary_' + 'a'.repeat(32),
+    expiresAt: new Date(Date.now() + 60_000).toISOString()
+  };
+  t.mock.property(process, 'env', { VERCEL_ENV: 'production' });
+  const unavailable = { query: () => assert.fail('No grant lookup for a disabled canary') };
+  assert.equal(await hasPaidExamAccess(unavailable), false);
+  process.env.EXAM_PRODUCTION_BANK_CANARY = JSON.stringify({ ...config, expiresAt: '2000-01-01T00:00:00Z' });
+  assert.equal(await hasPaidExamAccess(unavailable), false);
+  process.env.EXAM_PRODUCTION_BANK_CANARY = JSON.stringify(config);
+  const client = { query: async (sql, params) => {
+    assert.deepEqual(params, [config.tenant, config.learner, config.customer, config.expiresAt]);
+    assert.match(sql, /current_setting\('exam.learner', true\)/);
+    return { rows: [{ active: true }] };
+  } };
+  assert.equal(await hasPaidExamAccess(client), true);
+  assert.equal(checkoutEnabled(), false);
 });

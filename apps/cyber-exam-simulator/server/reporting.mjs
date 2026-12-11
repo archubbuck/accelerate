@@ -1,4 +1,4 @@
-import { hasPaidAccess } from './billing.mjs';
+import { hasPaidExamAccess } from './billing.mjs';
 import { expireAttempts, score } from './attempts.mjs';
 
 const attemptLimit = 200;
@@ -93,7 +93,7 @@ export function summarize(rows) {
 
 export async function progress(client) {
   await expireAttempts(client);
-  const entitled = await hasPaidAccess(client);
+  const entitled = await hasPaidExamAccess(client);
   const { rows } = await client.query(`SELECT * FROM simulator_attempt
     WHERE mode = 'exam' AND status IN ('submitted', 'expired')
       AND ($2 OR NOT requires_subscription)
