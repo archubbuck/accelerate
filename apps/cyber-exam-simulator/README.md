@@ -107,3 +107,10 @@ Apply `db/017-learner-invitations.sql` to the verified Preview database. Tenant 
 Invitations are Preview-only and valid for seven days. Share the link manually with a synthetic learner. No email is sent and the address is not treated as verified. A single acceptance creates a learner membership for the issuing tenant. An existing learner session is preserved, so use a private browser window when accepting another invitation. Production activation depends on the production identity and verified-email flow.
 
 Run `npm run verify:invitations` with the same four staff test tokens and access cookie as `verify:admin`.
+
+
+### Certification access roster
+
+Apply `db/018-certification-access-roster.sql` to the verified Preview database. Tenant administrators can choose a certification in `/t/:tenant/admin/certification-access` and search enrolled learners by name, email, or ID. The roster reports study and timed-exam access using the same tenant policy and paid-through entitlement cutoff as the simulator. Pending invitations and billing identifiers are excluded.
+
+Run `npm run verify:roster` with the Preview origin, optional access cookie, and the same four staff verification tokens used by `verify:admin`.
