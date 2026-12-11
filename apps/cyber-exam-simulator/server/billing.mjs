@@ -44,8 +44,18 @@ async function billingRow(client) {
   return record;
 }
 
+const paidAccessPredicate = 'paid_through > clock_timestamp()';
+
+export async function activePaidAccessFor(client, tenant, learners) {
+  const { rows } = await client.query(`
+    SELECT learner FROM simulator_billing
+    WHERE tenant = $1 AND learner = ANY($2::uuid[]) AND ${paidAccessPredicate}
+  `, [tenant, learners]);
+  return new Set(rows.map(row => row.learner));
+}
+
 export async function hasPaidAccess(client) {
-  const { rows: [record] } = await client.query('SELECT paid_through > clock_timestamp() AS active FROM simulator_billing');
+  const { rows: [record] } = await client.query(`SELECT ${paidAccessPredicate} AS active FROM simulator_billing`);
   return record?.active === true;
 }
 
