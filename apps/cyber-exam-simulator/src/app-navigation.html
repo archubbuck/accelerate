@@ -1,35 +1,78 @@
 <header class="masthead">
-  <div class="masthead-heading">
-    <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
-    @if (catalog(); as organization) {
-      <div class="masthead-account">
-        <span>{{ organization.name }}</span>
-        @if (organization.publishableKey; as key) {
-          <exam-production-sign-in [publishableKey]="key" [signedIn]="!!organization.identitySignedIn" />
-        }
-      </div>
-    }
-  </div>
+  <a routerLink="/" class="brand" aria-label="Certification Practice">
+    <span class="brand-mark" aria-hidden="true">CP</span><span class="brand-label">Certification Practice</span>
+  </a>
   @if (catalog(); as organization) {
+    @let canOpenPortal = organization.signedIn && organization.staffPermissions.length > 0;
+    <div class="masthead-account">
+      <span class="tenant-name">{{ organization.name }}</span>
+      @if (canOpenPortal) {
+        <a class="account-link" [routerLink]="['/t', tenant()]" routerLinkActive="active"
+          [routerLinkActiveOptions]="homeMatch" ariaCurrentWhenActive="page">Learner portal</a>
+      }
+      @if (organization.publishableKey; as key) {
+        <exam-production-sign-in [publishableKey]="key" [signedIn]="!!organization.identitySignedIn" />
+      }
+    </div>
     @if (organization.signedIn || organization.staffPermissions.length) {
-      <nav class="masthead-nav" aria-label="Main navigation">
+      <nav #navigation class="masthead-nav" aria-label="Main navigation" (keydown.escape)="closeMenu($event, menuButton)">
         @if (organization.signedIn) {
-          @for (item of learnerLinks; track item.path) {
-            <a [routerLink]="item.path ? ['/t', tenant(), item.path] : ['/t', tenant()]"
-              routerLinkActive="active" [routerLinkActiveOptions]="item.path ? sectionMatch : homeMatch"
-              ariaCurrentWhenActive="page">{{ item.label }}</a>
-          }
-          @if (organization.billingAvailable) {
-            <a [routerLink]="['/t', tenant(), 'billing']" routerLinkActive="active"
-              [routerLinkActiveOptions]="sectionMatch" ariaCurrentWhenActive="page">Billing</a>
-          }
+          <div class="masthead-shortcuts">
+            @if (!canOpenPortal) {
+              <a [routerLink]="['/t', tenant()]" routerLinkActive="active" [routerLinkActiveOptions]="homeMatch"
+                ariaCurrentWhenActive="page">Home</a>
+            }
+            <a [routerLink]="['/t', tenant(), 'exam-history']" routerLinkActive="active" [routerLinkActiveOptions]="sectionMatch"
+              ariaCurrentWhenActive="page">Exam History</a>
+            <a [routerLink]="['/t', tenant(), 'progress']" routerLinkActive="active" [routerLinkActiveOptions]="sectionMatch"
+              ariaCurrentWhenActive="page">Progress</a>
+          </div>
         }
-        @for (item of staffLinks; track item.path) {
-          @if (organization.staffPermissions.includes(item.permission)) {
-            <a [routerLink]="['/t', tenant(), item.path]" routerLinkActive="active"
-              [routerLinkActiveOptions]="sectionMatch" ariaCurrentWhenActive="page">{{ item.label }}</a>
+        <button #menuButton type="button" class="secondary menu-toggle" [attr.aria-expanded]="menuOpen()"
+          aria-controls="masthead-menu" (click)="menuOpen.set(!menuOpen())">Menu</button>
+        <div id="masthead-menu" class="masthead-menu" [hidden]="!menuOpen()" (click)="selectMenuLink($event)">
+          <span class="menu-tenant-name">{{ organization.name }}</span>
+          @if (organization.signedIn) {
+            @if (canOpenPortal) {
+              <a class="narrow-portal-link" [routerLink]="['/t', tenant()]" routerLinkActive="active"
+                [routerLinkActiveOptions]="homeMatch" ariaCurrentWhenActive="page">Learner portal</a>
+            }
+            @if (!canOpenPortal) {
+              <a class="compact-link" [routerLink]="['/t', tenant()]" routerLinkActive="active"
+                [routerLinkActiveOptions]="homeMatch" ariaCurrentWhenActive="page">Home</a>
+            }
+            @for (item of learnerLinks; track item.path) {
+              <a [class.compact-link]="item.path === 'exam-history' || item.path === 'progress'"
+                [routerLink]="['/t', tenant(), item.path]" routerLinkActive="active"
+                [routerLinkActiveOptions]="sectionMatch" ariaCurrentWhenActive="page">{{ item.label }}</a>
+            }
+            @if (organization.billingAvailable) {
+              <a [routerLink]="['/t', tenant(), 'billing']" routerLinkActive="active"
+                [routerLinkActiveOptions]="sectionMatch" ariaCurrentWhenActive="page">Billing</a>
+            }
           }
-        }
+          @if (organization.staffPermissions.length) {
+            <div class="menu-group" role="group" aria-label="Admin and staff">
+              @for (item of staffLinks; track item.path) {
+                @if (organization.staffPermissions.includes(item.permission)) {
+                  <a [routerLink]="'/t/' + tenant() + '/' + item.path" routerLinkActive="active"
+                    [routerLinkActiveOptions]="item.path === 'admin' ? homeMatch : sectionMatch"
+                    ariaCurrentWhenActive="page">{{ item.label }}</a>
+                }
+              }
+            </div>
+          }
+          @if (adminTenants().length > 1) {
+            <div class="menu-group tenant-links" role="group" aria-label="Switch admin tenant">
+              <span>Switch tenant</span>
+              @for (organization of adminTenants(); track organization.slug) {
+                @if (organization.slug !== tenant()) {
+                  <a [routerLink]="['/t', organization.slug, 'admin']">{{ organization.name }}</a>
+                }
+              }
+            </div>
+          }
+        </div>
       </nav>
     }
   }

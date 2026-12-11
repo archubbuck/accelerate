@@ -1,10 +1,10 @@
-import { Component, effect, inject, Injectable, signal } from '@angular/core';
+import { Component, effect, ElementRef, inject, Injectable, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, type IsActiveMatchOptions } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { filter, map, tap } from 'rxjs';
 import type { ProductionCatalog } from './production-auth';
 import { ProductionSignIn } from './production-sign-in';
-import { loadSimulatorCatalog } from './simulator-api';
+import { loadSimulatorCatalog, simulatorRequest } from './simulator-api';
 
 interface NavigationCatalog extends ProductionCatalog {
   name: string;
@@ -28,22 +28,26 @@ export class NavigationSession {
   standalone: true,
   imports: [RouterLink, RouterLinkActive, ProductionSignIn],
   templateUrl: './app-navigation.html',
-  styleUrl: './app-navigation.css'
+  styleUrl: './app-navigation.css',
+  host: { '(document:pointerdown)': 'dismissOutside($event)' }
 })
 export class AppNavigation {
   private readonly router = inject(Router);
   private readonly session = inject(NavigationSession);
+  readonly menuOpen = signal(false);
   readonly tenant = toSignal(this.router.events.pipe(
     filter(event => event instanceof NavigationEnd),
+    tap(() => this.menuOpen.set(false)),
     map(() => this.router.routerState.snapshot.root.firstChild?.paramMap.get('tenant') ?? '')
   ), { initialValue: '' });
+  readonly adminTenants = signal<{ slug: string; name: string }[]>([]);
+  private readonly navigation = viewChild<ElementRef<HTMLElement>>('navigation');
   readonly catalog = signal<NavigationCatalog | null>(null);
   readonly sectionMatch: IsActiveMatchOptions = {
     paths: 'subset', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored'
   };
   readonly homeMatch: IsActiveMatchOptions = { ...this.sectionMatch, paths: 'exact' };
   readonly learnerLinks = [
-    { path: '', label: 'Home' },
     { path: 'exam-history', label: 'Exam History' },
     { path: 'progress', label: 'Progress' },
     { path: 'readiness', label: 'Readiness reports' },
@@ -51,7 +55,9 @@ export class AppNavigation {
     { path: 'feedback', label: 'Feedback' }
   ];
   readonly staffLinks = [
-    { path: 'admin', label: 'Admin workspace', permission: 'admin.dashboard.read' },
+    { path: 'admin', label: 'Insights', permission: 'admin.dashboard.read' },
+    { path: 'admin/users', label: 'User directory', permission: 'admin.users.read' },
+    { path: 'admin/certification-access', label: 'Certification access roster', permission: 'admin.certifications.read' },
     { path: 'support-queue', label: 'Support queue', permission: 'support.read' },
     { path: 'feedback-queue', label: 'Feedback review', permission: 'feedback.review' }
   ];
@@ -61,6 +67,7 @@ export class AppNavigation {
       const tenant = this.tenant();
       this.session.revision();
       this.catalog.set(null);
+      this.adminTenants.set([]);
       if (!tenant) return;
       const controller = new AbortController();
       onCleanup(() => controller.abort());
@@ -68,10 +75,33 @@ export class AppNavigation {
     });
   }
 
+  dismissOutside(event: PointerEvent) {
+    const navigation = this.navigation()?.nativeElement;
+    if (this.menuOpen() && navigation && !event.composedPath().includes(navigation)) {
+      this.menuOpen.set(false);
+    }
+  }
+
+  selectMenuLink(event: MouseEvent) {
+    if (event.target instanceof Element && event.target.closest('a')) this.menuOpen.set(false);
+  }
+
+  closeMenu(event: Event, button: HTMLButtonElement) {
+    if (!this.menuOpen()) return;
+    event.preventDefault();
+    this.menuOpen.set(false);
+    button.focus();
+  }
+
   private async load(tenant: string, signal: AbortSignal) {
     try {
       const catalog = await loadSimulatorCatalog<NavigationCatalog>(tenant, signal);
-      if (!signal.aborted) this.catalog.set(catalog);
+      if (signal.aborted) return;
+      this.catalog.set(catalog);
+      if (catalog.publishableKey && catalog.staffPermissions.includes('admin.dashboard.read')) {
+        const tenants = await simulatorRequest<{ slug: string; name: string }[]>(tenant, 'admin-tenants', { signal });
+        if (!signal.aborted) this.adminTenants.set(tenants);
+      }
     } catch {
       // The routed page owns its load and retry messages.
     }

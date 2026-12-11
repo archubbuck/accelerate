@@ -124,13 +124,16 @@ export default async function handler(req, res) {
     if (action === 'admin-summary') {
       if (req.method !== 'GET') throw new RequestError(405, 'This dashboard is read-only.');
       const staff = staffContext(identityStaff, 'admin.dashboard.read');
-      const summary = await scoped(tenant, '', client => adminSummary(client, tenant), { dashboardReader: staff.id });
-      if (!production) return res.json(summary);
+      return res.json(await scoped(tenant, '', client => adminSummary(client, tenant), { dashboardReader: staff.id }));
+    }
+    if (req.method === 'GET' && action === 'admin-tenants') {
+      staffContext(identityStaff, 'admin.dashboard.read');
+      if (!production) return res.json([]);
       const adminTenants = await Promise.all(Object.entries(tenants).map(async ([slug, settings]) => {
         const allowed = slug === tenant || (await productionMembership(slug, principal.subject)).admin;
         return allowed ? { slug, name: settings.name } : null;
       }));
-      return res.json({ ...summary, adminTenants: adminTenants.filter(Boolean) });
+      return res.json(adminTenants.filter(Boolean));
     }
     if (action === 'feedback-queue' || action === 'feedback-staff-item') {
       const staff = staffContext(identityStaff, 'feedback.review', 403);
