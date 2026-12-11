@@ -1,6 +1,6 @@
-import { billingAvailable, billingStatus, hasPaidAccess, paidTrack, startBilling } from '../server/billing.mjs';
+import { billingAvailable, billingStatus, hasPaidAccess, startBilling } from '../server/billing.mjs';
 import { certificationRoster } from '../server/certification-roster.mjs';
-import { tenants, policyFor, catalogFor, applySubscriptionGate } from '../server/catalog.mjs';
+import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { createFeedback, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
 import { assignSupportTicket, latestAssignment } from '../server/support-assignment.mjs';
 import { acceptInvitation, directory, inviteDigest, issueInvitation } from '../server/learner-invitations.mjs';
@@ -49,11 +49,9 @@ export default async function handler(req, res) {
       id: principal.staff, permissions: ['support.read', 'support.update']
     } : null) : readStaffPrincipal(req.headers.cookie, tenant);
     if (req.method === 'GET' && action === 'catalog') {
-      const paid = paidTrack();
-      const entitled = paid && learner && await scoped(tenant, learner, hasPaidAccess);
-      const tracks = catalogFor(policy).map(track => applySubscriptionGate(track, track.id === paid, Boolean(entitled)));
+      const entitled = learner && await scoped(tenant, learner, hasPaidAccess);
       return res.json({
-        ...settings, policy, tracks, signedIn: Boolean(learner), billingAvailable: billingAvailable(),
+        ...settings, policy, tracks: catalogFor(policy, entitled), signedIn: Boolean(learner), billingAvailable: billingAvailable(),
         adminWorkspace: identityStaff?.permissions.includes('admin.dashboard.read') ?? false,
         ...(production && { publishableKey: production.publishableKey, identitySignedIn: Boolean(principal) })
       });

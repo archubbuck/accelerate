@@ -32,10 +32,15 @@
                     <th scope="row">
                       <strong>{{ learner.name || 'Preview learner' }}</strong>
                       <span class="muted">{{ learner.email || learner.id }}</span>
-                      @if (learner.subscriptionRequired) { <span class="muted">Subscription required</span> }
                     </th>
-                    <td>{{ learner.exam ? 'Allowed' : 'Unavailable' }}</td>
-                    <td>{{ learner.study ? 'Allowed' : 'Unavailable' }}</td>
+                    <td>
+                      {{ learner.exam ? 'Allowed' : 'Unavailable' }}
+                      @if (learner.subscription; as paid) { <span class="muted">Subscriber exam {{ paid.exam ? 'allowed' : 'unavailable' }}</span> }
+                    </td>
+                    <td>
+                      {{ learner.study ? 'Allowed' : 'Unavailable' }}
+                      @if (learner.subscription; as paid) { <span class="muted">Subscriber study {{ paid.study ? 'allowed' : 'unavailable' }}</span> }
+                    </td>
                   </tr>
                 }
               </tbody>

@@ -22,7 +22,8 @@ interface Policy {
 }
 interface Track {
   id: string; name: string; summary: string; exam: boolean; study: boolean;
-  examCount: number; examMinutes: number; studyLimit: number; sample: boolean; locked?: boolean;
+  examCount: number; examMinutes: number; studyLimit: number; sample: boolean;
+  subscription?: { exam: boolean; study: boolean; examCount: number; examMinutes: number; studyLimit: number; sample: boolean; locked: boolean };
 }
 interface Catalog extends ProductionCatalog { adminWorkspace: boolean; name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[]; billingAvailable: boolean }
 interface Domain { domain: string; total: number; correct: number; accuracy: number }
@@ -53,7 +54,9 @@ interface ReviewQuestion extends Question {
   explanation: string;
   studyResource?: { id: string; title: string; url: string };
 }
+type ExamTier = 'free' | 'subscription';
 interface Attempt {
+  tier: ExamTier;
   id: string; track: string; mode: 'study' | 'exam'; status: 'active' | 'submitted' | 'abandoned' | 'expired';
   count: number; cursor: number; deadline: string | null; answered: number; flagged: number[];
   question: Question; review?: ReviewQuestion[]; score: number | null; revision: number;
@@ -64,6 +67,7 @@ type EmailReceipt =
   | { status: 'accepted' };
 interface History { id: string; track: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
 interface BillingStatus {
+  canCheckout: boolean;
   available: boolean;
   hasPaidAccess: boolean;
   canManage: boolean;
@@ -135,7 +139,7 @@ class Simulator {
   readonly emailReceipt = signal<EmailReceipt | null>(null);
   readonly studyCount = signal(2);
   readonly now = signal(Date.now());
-  readonly setup = signal<{ track: Track; mode: Attempt['mode'] } | null>(null);
+  readonly setup = signal<{ track: Track; mode: Attempt['mode']; tier: ExamTier } | null>(null);
   readonly progressData = signal<{ all: ProgressSummary; byTrack: Record<string, ProgressSummary> } | null>(null);
   readonly filter = signal('');
   readonly stats = computed(() => {
@@ -245,10 +249,11 @@ class Simulator {
     return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
   }
 
-  openSetup(track: Track, mode: Attempt['mode']) {
-    this.setup.set({ track, mode });
+  openSetup(track: Track, mode: Attempt['mode'], tier: ExamTier = 'free') {
+    const selected = tier === 'subscription' && track.subscription ? { ...track, ...track.subscription } : track;
+    this.setup.set({ track: selected, mode, tier });
     this.restartExamId.set(null);
-    if (mode === 'study') this.studyCount.set(Math.min(2, track.studyLimit));
+    if (mode === 'study') this.studyCount.set(Math.min(2, selected.studyLimit));
     afterNextRender(() => this.setupHeading()?.nativeElement.focus(), { injector: this.injector });
   }
 
@@ -309,7 +314,8 @@ class Simulator {
   start(mode: Attempt['mode'], count = this.studyCount(), replaceId?: string) {
     return this.run(async () => {
       const track = this.attempt()?.track ?? this.setup()?.track.id;
-      this.showAttempt(await this.request<Attempt>('start', { mode, count, replaceId, track }));
+      const tier = this.attempt()?.tier ?? this.setup()?.tier;
+      this.showAttempt(await this.request<Attempt>('start', { mode, count, replaceId, track, tier }));
       this.restartExamId.set(null);
     });
   }

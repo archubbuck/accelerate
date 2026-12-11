@@ -69,8 +69,12 @@ for (const [tenant, adminToken, supportToken] of tenants) {
     assert.equal(items[0].name, 'Enrolled roster fixture');
     assert.equal(items[0].exam, track.exam, track.id);
     assert.equal(items[0].study, track.study, track.id);
-    assert.equal(items[0].subscriptionRequired, Boolean(track.locked), track.id);
-    assert.deepEqual(Object.keys(items[0]).sort(), ['email','exam','id','name','study','subscriptionRequired']);
+    assert.deepEqual(items[0].subscription, track.subscription ? {
+      exam: track.subscription.exam && !track.subscription.locked,
+      study: track.subscription.study && !track.subscription.locked
+    } : undefined, track.id);
+    assert.deepEqual(Object.keys(items[0]).sort(),
+      ['email', 'exam', 'id', 'name', 'study', ...(track.subscription ? ['subscription'] : [])]);
   }
   const network = (await admin(roster('comptia-network', email))).items[0];
   assert.equal(network.exam, false);

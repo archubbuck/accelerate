@@ -10,7 +10,7 @@ interface RosterLearner {
   email: string | null;
   exam: boolean;
   study: boolean;
-  subscriptionRequired: boolean;
+  subscription?: { exam: boolean; study: boolean };
 }
 interface RosterPage { items: RosterLearner[]; before: string | null }
 

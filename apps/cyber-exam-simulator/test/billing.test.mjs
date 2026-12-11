@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Stripe from 'stripe';
-import { billingAvailable, paidTrack, verifyStripeEvent } from '../server/billing.mjs';
+import { activePaidAccessFor, billingAvailable, billingStatus, checkoutEnabled, startBilling, verifyStripeEvent } from '../server/billing.mjs';
+import { subscriptionBank, sampleBank } from '../server/exam-content.mjs';
+import { catalogFor, policyFor, tenants } from '../server/catalog.mjs';
 
 test('Preview billing verifies the original webhook bytes and rejects live credentials', t => {
   t.mock.method(Date, 'now', () => 1_800_000_000_000);
@@ -10,7 +12,7 @@ test('Preview billing verifies the original webhook bytes and rejects live crede
     EXAM_STRIPE_PRICE: 'price_fixture', EXAM_STRIPE_PAID_TRACK: 'comptia-cloud',
     EXAM_STRIPE_RETURN_ORIGIN: 'https://example.invalid', EXAM_STRIPE_WEBHOOK_SECRET: 'whsec_fixture'
   });
-  assert.equal(paidTrack(), 'comptia-cloud');
+  assert.ok(subscriptionBank('comptia-cloud').length);
   assert.equal(billingAvailable(), true);
   const stripe = new Stripe('sk_test_fixture');
   const payload = '{"id":"evt_fixture", "type":"invoice.paid", "livemode":false}';
@@ -22,5 +24,57 @@ test('Preview billing verifies the original webhook bytes and rejects live crede
   process.env.STRIPE_SECRET_KEY = 'sk_live_fixture';
   assert.equal(billingAvailable(), false);
   process.env.VERCEL_ENV = 'production';
-  assert.equal(paidTrack(), null);
+  assert.equal(subscriptionBank('comptia-cloud').length, 0);
+  assert.equal(checkoutEnabled(), false);
+});
+
+test('pausing new checkout preserves the entitlement and provider capability', async t => {
+  t.mock.property(process, 'env', {
+    VERCEL_ENV: 'preview', STRIPE_SECRET_KEY: 'sk_test_fixture',
+    EXAM_STRIPE_PRICE: 'price_fixture', EXAM_STRIPE_PREVIEW_PAID_FIXTURES: '1',
+    EXAM_STRIPE_RETURN_ORIGIN: 'https://example.invalid', EXAM_STRIPE_WEBHOOK_SECRET: 'whsec_fixture'
+  });
+  const client = { query: async (_query, params) => {
+    assert.deepEqual(params, [false]);
+    return { rows: [{ stripe_subscription: 'sub_fixture', subscription_status: 'active',
+      paid_through: new Date(Date.now() + 60_000), cancel_at_period_end: false }] };
+  } };
+  assert.deepEqual(await startBilling(null, 'trial-lab', 'fixture', 'billing-checkout'),
+    { status: 503, error: 'New subscriptions are paused.' });
+  const status = await billingStatus(client);
+  assert.equal(status.available, true);
+  assert.equal(status.canCheckout, false);
+  assert.equal(status.canManage, true);
+  assert.equal(status.hasPaidAccess, true);
+  process.env.EXAM_STRIPE_CHECKOUT_ENABLED = '1';
+  assert.equal(checkoutEnabled(), true);
+});
+
+test('free samples exclude protected Preview questions for both paid tracks', t => {
+  t.mock.property(process, 'env', { VERCEL_ENV: 'preview', EXAM_STRIPE_PREVIEW_PAID_FIXTURES: '1' });
+  const catalog = catalogFor(policyFor(tenants['trial-lab']));
+  for (const id of ['comptia-cloud', 'comptia-security']) {
+    const entry = catalog.find(track => track.id === id);
+    assert.equal(entry.exam, true);
+    assert.equal(entry.subscription.locked, true);
+    assert.ok(subscriptionBank(id).length > 0);
+    assert.ok(subscriptionBank(id).every(item => !sampleBank(id).some(free => free.id === item.id)));
+  }
+  assert.equal(catalog.find(track => track.id === 'isc2-cc').subscription, undefined);
+  process.env.VERCEL_ENV = 'production';
+  assert.equal(subscriptionBank('comptia-security').length, 0);
+  assert.equal(catalogFor(policyFor(tenants['trial-lab'])).find(track => track.id === 'comptia-security').exam, true);
+});
+
+test('the roster reads active entitlements from the current Stripe mode only', async t => {
+  t.mock.property(process, 'env', { VERCEL_ENV: 'preview' });
+  const learner = '00000000-0000-4000-8000-000000000001';
+  const client = { query: async (query, params) => {
+    assert.match(query, /live_mode = \$3/);
+    assert.deepEqual(params.slice(0, 2), ['trial-lab', [learner]]);
+    return { rows: params[2] ? [] : [{ learner }] };
+  } };
+  assert.deepEqual(await activePaidAccessFor(client, 'trial-lab', [learner]), new Set([learner]));
+  process.env.VERCEL_ENV = 'production';
+  assert.deepEqual(await activePaidAccessFor(client, 'trial-lab', [learner]), new Set());
 });

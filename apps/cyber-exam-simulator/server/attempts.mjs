@@ -1,7 +1,7 @@
-import { hasPaidAccess, paidTrack } from './billing.mjs';
+import { hasPaidAccess } from './billing.mjs';
 import { randomInt, randomUUID } from 'node:crypto';
 import { questions } from './questions.mjs';
-import { trackQuestions } from './track-questions.mjs';
+import { sampleBank, subscriptionBank } from './exam-content.mjs';
 import { trackPolicy } from './catalog.mjs';
 import { reviewStudyResource } from './study-resources.mjs';
 
@@ -12,8 +12,8 @@ export class RequestError extends Error {
   }
 }
 
-export function sampleQuestions(count, track = 'isc2-cc') {
-  const pool = [...(track === 'isc2-cc' ? questions : trackQuestions[track])];
+export function sampleQuestions(count, track = 'isc2-cc', tier = 'free') {
+  const pool = [...(tier === 'subscription' ? subscriptionBank(track) : track === 'isc2-cc' ? questions : sampleBank(track))];
   for (let index = 0; index < count; index++) {
     const other = randomInt(index, pool.length);
     [pool[index], pool[other]] = [pool[other], pool[index]];
@@ -36,6 +36,7 @@ export function present(attempt) {
     id: attempt.id,
     mode: attempt.mode,
     track,
+    tier: attempt.requires_subscription ? 'subscription' : 'free',
     status: attempt.status,
     cursor: attempt.cursor,
     count: attempt.questions.length,
@@ -70,12 +71,13 @@ export async function expireAttempts(client) {
 }
 
 export async function startAttempt(client, tenant, learner, policy, body) {
-  const { mode, count, replaceId, track = 'isc2-cc' } = body;
+  const { mode, count, replaceId, track = 'isc2-cc', tier = 'free' } = body;
+  if (tier !== 'free' && tier !== 'subscription') throw new RequestError(400, 'Invalid exam tier.');
   if (typeof track !== 'string') throw new RequestError(404, 'Certification unavailable.');
-  const rules = trackPolicy(policy, track);
+  const rules = trackPolicy(policy, track, tier);
   if (!rules) throw new RequestError(404, 'Certification unavailable.');
   if (mode !== 'exam' && mode !== 'study') throw new RequestError(400, 'Invalid mode.');
-  const requiresSubscription = track === paidTrack();
+  const requiresSubscription = tier === 'subscription';
   if (requiresSubscription) await requireSubscription(client);
   if (!rules[mode]) throw new RequestError(403, 'This practice mode is unavailable for your membership.');
   if (mode === 'study' && (!Number.isInteger(count) || count < 1 || count > rules.studyLimit)) {
@@ -88,7 +90,7 @@ export async function startAttempt(client, tenant, learner, policy, body) {
       "SELECT * FROM simulator_attempt WHERE mode = 'exam' AND status = 'active' FOR UPDATE"
     );
     if (active && active.id !== replaceId) {
-      if (active.track !== track) throw new RequestError(409, 'Resume or abandon your active exam in its certification before starting this one.');
+      if (active.track !== track || active.requires_subscription !== requiresSubscription) throw new RequestError(409, 'Resume or abandon your active exam in its certification before starting this one.');
       if (active.requires_subscription) await requireSubscription(client);
       return present(active);
     }
@@ -99,7 +101,7 @@ export async function startAttempt(client, tenant, learner, policy, body) {
     }
   }
 
-  const selected = sampleQuestions(mode === 'exam' ? rules.examCount : count, track);
+  const selected = sampleQuestions(mode === 'exam' ? rules.examCount : count, track, tier);
   const { rows } = await client.query(`INSERT INTO simulator_attempt
       (id, tenant, learner, mode, status, deadline, questions, track, requires_subscription)
     VALUES ($1, $2, $3, $4, 'active', CASE WHEN $4 = 'exam' THEN now() + make_interval(mins => $5) END, $6, $7, $8)
@@ -119,7 +121,7 @@ export async function loadAttempt(client, id) {
   const { rows } = await client.query('SELECT * FROM simulator_attempt WHERE id = $1 FOR UPDATE', [id]);
   if (!rows.length) throw new RequestError(404, 'Attempt unavailable.');
   const attempt = rows[0];
-  if (attempt.requires_subscription || attempt.track === paidTrack()) await requireSubscription(client);
+  if (attempt.requires_subscription) await requireSubscription(client);
   if (attempt.status === 'active' && attempt.deadline && attempt.deadline.getTime() <= Date.now()) {
     const result = await client.query(`UPDATE simulator_attempt SET status = 'expired', finished_at = now(),
       revision = revision + 1 WHERE id = $1 RETURNING *`, [id]);

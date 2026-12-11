@@ -86,18 +86,27 @@ Run `npm run verify:staff-operations` with the same four staff test tokens and P
 
 ## Stripe sandbox subscriptions
 
-Apply `db/008-preview-billing.sql` to the Preview database before deploying this change. Add the native Stripe Marketplace integration to the simulator's Preview environment and use its test-mode `STRIPE_SECRET_KEY`. Configure these additional Preview variables on the billing branch:
+Apply the billing migrations through `db/020-billing-mode-primary-key.sql` to the Preview database before deploying this change. Add the native Stripe Marketplace integration to the simulator's Preview environment and use its test-mode `STRIPE_SECRET_KEY`. Configure these additional Preview variables on the billing branch:
 
 | Variable | Value |
 | --- | --- |
 | `EXAM_STRIPE_PRICE` | Sandbox recurring monthly Price ID |
-| `EXAM_STRIPE_PAID_TRACK` | A fixture certification to unlock, such as `comptia-cloud` |
+| `EXAM_STRIPE_PREVIEW_PAID_FIXTURES` | Set to `1` to expose separate Cloud+ and Security+ subscriber fixtures |
+| `EXAM_STRIPE_CHECKOUT_ENABLED` | Set to `1` only on the sandbox branch that should create test checkout sessions |
 | `EXAM_STRIPE_RETURN_ORIGIN` | Stable HTTPS Preview origin, without a trailing slash |
 | `EXAM_STRIPE_WEBHOOK_SECRET` | Signing secret for the sandbox's webhook endpoint |
 
 Enable invoice history, payment method updates, and cancellation at period end in the sandbox's Customer Portal. Register the sandbox webhook at `/api/stripe-webhook` on the stable Preview origin for `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, and `customer.subscription.deleted`. For a protected Preview, use Vercel's documented automation bypass for the callback. Keep both secrets out of logs.
 
-Verify using three independent browser contexts. Enter `trial-lab` twice and `basic-lab` once. Confirm the configured certification is locked in all three, then complete Stripe Checkout with a sandbox test card in the first learner's browser. Once the webhook arrives, check that Billing reports access and can open the portal. Start the paid exam as that learner and confirm the other two still see the lock and receive HTTP 403 from a direct paid exam start. Confirm a free certification remains available. The Stripe customer belongs to the tenant's synthetic learner cookie, which expires after eight hours. Run the complete verification within that session.
+Verify using three independent browser contexts. Enter `trial-lab` twice and `basic-lab` once. Confirm the subscriber tiers are locked and free samples are available in all three, then complete Stripe Checkout with a sandbox test card in the first learner's browser. Once the webhook arrives, check that Billing reports access and can open the portal. Start the paid exam as that learner and confirm the other two still see the lock and receive HTTP 403 from a direct paid exam start. Confirm a free certification remains available. The Stripe customer belongs to the tenant's synthetic learner cookie, which expires after eight hours. Run the complete verification within that session.
+
+### Production billing and the purchase switch
+
+Apply `db/019-billing-provider-mode.sql` and `db/020-billing-mode-primary-key.sql` after the existing billing migration. Existing billing rows are sandbox rows. The API checks billing against the authenticated tenant and stable learner membership, with separate sandbox and live modes. Production billing provider configuration requires production Clerk sign-in and a matching canonical billing return origin.
+
+Leave `EXAM_STRIPE_CHECKOUT_ENABLED` unset or set it to `0` to pause new Checkout Sessions. The portal, signed webhooks, and existing entitlements continue working with valid provider configuration. Live checkout additionally requires `EXAM_STRIPE_LIVE_CHECKOUT_ENABLED=1` and a reviewed paid bank. This rollout slice leaves the live switch off and supplies no paid production banks.
+
+Cloud+ and Security+ have a free sample and a separate subscriber tier. ISC2 CC and existing non-subscriber tracks retain their current access. Set `EXAM_STRIPE_PREVIEW_PAID_FIXTURES=1` on an isolated Preview branch to verify both subscriber tracks with reserved fixture questions. These fixtures are disabled in production. An old paid attempt keeps its original access requirement even when checkout is paused.
 
 
 ### Learner directory and invitations
