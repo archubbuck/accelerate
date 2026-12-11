@@ -14,7 +14,7 @@ import { deliverSupportMail } from '../server/support-mail.mjs';
 import { prepareSupportCanary } from '../server/production-support-canary.mjs';
 import { productionIdentityConfig, productionPrincipal, resolveVerifiedLearnerEmail } from '../server/production-identity.mjs';
 import {
-  createSupportTicket, loadSupportTicket, supportContext, supportHistory, supportQueue, updateSupportTicket
+  createSupportTicket, loadSupportTicket, prepareLiveSupportReply, supportContext, supportHistory, supportQueue, updateSupportTicket
 } from '../server/support.mjs';
 
 function staffContext(staff, permission, missingStatus = 401) {
@@ -131,8 +131,11 @@ export default async function handler(req, res) {
         return res.json(await deliverSupportMail(tenant, '', { staff: staff.id }));
       }
       const roster = production ? [] : staffRoster(tenant);
-      const canary = production && req.method === 'POST' && action === 'support-staff-ticket' && req.body?.operation === 'reply'
+      const isProductionReply = production && req.method === 'POST' && action === 'support-staff-ticket'
+        && req.body?.operation === 'reply';
+      const canary = isProductionReply
         ? await prepareSupportCanary(tenant, { id: staff.id, role: 'staff' }, req.body.submissionKey) : null;
+      const replyRecipient = isProductionReply ? await prepareLiveSupportReply(tenant, staff.id, req.body.id) : null;
       const result = await scoped(tenant, '', async client => {
         if (req.method === 'GET' && action === 'support-queue') {
           return { ...await supportQueue(client, req.query, staff.id), roster };
@@ -145,7 +148,7 @@ export default async function handler(req, res) {
           return { ...ticket, ...await latestAssignment(client, ticket.id), roster };
         }
         if (req.method === 'POST' && action === 'support-staff-ticket') {
-          return updateSupportTicket(client, { id: staff.id, role: 'staff' }, req.body ?? {}, canary);
+          return updateSupportTicket(client, { id: staff.id, role: 'staff' }, req.body ?? {}, canary, replyRecipient);
         }
         throw new RequestError(404, 'Endpoint unavailable.');
       }, { supportStaff: staff.id });

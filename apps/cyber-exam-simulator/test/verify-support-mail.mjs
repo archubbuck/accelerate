@@ -110,6 +110,45 @@ try {
   assert.match(providerCalls[1].text, new RegExp(`/t/${tenant}/support/${canaryTicket.id}`));
   console.log('Verified production canary recipients, address recheck, pause, tenant isolation, privacy and replay behavior.');
 
+  process.env.EXAM_SUPPORT_PRODUCTION_CANARY_ENABLED = '0';
+  const campaign = 'fieldstone-verification';
+  process.env.EXAM_SUPPORT_PRODUCTION_LIVE_TENANTS = JSON.stringify({ [tenant]: campaign });
+  providerCalls.length = 0;
+  const northline = 'basic-lab';
+  await scoped(northline, learner, client => client.query(
+    'INSERT INTO simulator_membership VALUES ($1,$2)', [northline, learner]));
+  const disabledTicket = await scoped(northline, learner, client =>
+    createSupportTicket(client, northline, learner, { ...payload, submissionKey: randomUUID() }));
+  await scoped(northline, '', client => updateSupportTicket(client, { id: staff, role: 'staff' }, {
+    id: disabledTicket.id, operation: 'reply', message: 'PRIVATE REPLY', submissionKey: randomUUID()
+  }), { supportStaff: staff });
+  const disabledOutbox = await scoped(northline, learner, client => client.query(
+    'SELECT id FROM simulator_support_mail WHERE ticket_id=$1', [disabledTicket.id]));
+  assert.equal(disabledOutbox.rowCount, 0);
+  assert.deepEqual(await deliverSupportMail(northline, learner, { send: sendCanary }), { status: 'disabled' });
+  assert.deepEqual(await deliverCanary(isolated.id, 'new-ticket'), { status: 'none' });
+  assert.deepEqual(await deliverCanary(canaryTicket.id, 'new-ticket'), { status: 'none' });
+
+  const liveTicket = await scoped(tenant, learner, client =>
+    createSupportTicket(client, tenant, learner, { ...payload, submissionKey: randomUUID() }));
+  verifiedAddress = null;
+  assert.deepEqual(await deliverCanary(liveTicket.id, 'new-ticket'), { status: 'accepted' });
+  const liveReply = email => scoped(tenant, '', client => updateSupportTicket(client, { id: staff, role: 'staff' }, {
+    id: liveTicket.id, operation: 'reply', message: 'PRIVATE REPLY', submissionKey: randomUUID()
+  }, null, { email, learner, ticketId: liveTicket.id, campaign }), { supportStaff: staff });
+  await liveReply(null);
+  assert.deepEqual(await deliverCanary(liveTicket.id, 'staff-reply', { staff }), { status: 'none' });
+  await liveReply(config.learnerTo);
+  verifiedAddress = 'changed@example.invalid';
+  assert.deepEqual(await deliverCanary(liveTicket.id, 'staff-reply', { staff }), { status: 'pending' });
+  process.env.EXAM_SUPPORT_PRODUCTION_LIVE_TENANTS = JSON.stringify({ [tenant]: 'new-campaign' });
+  verifiedAddress = config.learnerTo;
+  assert.deepEqual(await deliverCanary(liveTicket.id, 'staff-reply', { staff }), { status: 'none' });
+  process.env.EXAM_SUPPORT_PRODUCTION_LIVE_TENANTS = JSON.stringify({ [tenant]: campaign });
+  assert.deepEqual(await deliverCanary(liveTicket.id, 'staff-reply', { staff }), { status: 'accepted' });
+  assert.deepEqual(providerCalls.map(call => call.to), [['production-staff@example.invalid'], [config.learnerTo]]);
+  assert.doesNotMatch(JSON.stringify(providerCalls), /PRIVATE|\[Canary\]/);
+  console.log('Verified live Fieldstone routing, Northline suppression, verified reply eligibility, and release isolation.');
 } finally {
   await database().end();
 }
