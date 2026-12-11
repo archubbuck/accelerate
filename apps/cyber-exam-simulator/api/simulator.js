@@ -1,7 +1,9 @@
 import { billingAvailable, billingStatus, hasPaidAccess, startBilling } from '../server/billing.mjs';
+import { certificationRoster } from '../server/certification-roster.mjs';
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { createFeedback, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
 import { assignSupportTicket, latestAssignment } from '../server/support-assignment.mjs';
+import { acceptInvitation, directory, inviteDigest, issueInvitation } from '../server/learner-invitations.mjs';
 import { adminSummary } from '../server/admin.mjs';
 import { scoped } from '../server/database.mjs';
 import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal, staffRoster } from '../server/session.mjs';
@@ -10,9 +12,10 @@ import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
 import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
 import { deliverSupportMail } from '../server/support-mail.mjs';
+import { prepareSupportCanary } from '../server/production-support-canary.mjs';
 import { productionIdentityConfig, productionPrincipal, resolveVerifiedLearnerEmail } from '../server/production-identity.mjs';
 import {
-  createSupportTicket, loadSupportTicket, supportContext, supportHistory, supportQueue, updateSupportTicket
+  createSupportTicket, loadSupportTicket, prepareLiveSupportReply, supportContext, supportHistory, supportQueue, updateSupportTicket
 } from '../server/support.mjs';
 
 function staffContext(staff, permission, missingStatus = 401) {
@@ -42,14 +45,14 @@ export default async function handler(req, res) {
     }
     const principal = production ? await productionPrincipal(req.headers, tenant, production) : null;
     const learner = production ? principal?.learner : readSession(req.headers.cookie, tenant);
-    const staffPrincipal = production
-      ? principal?.staff && { id: principal.staff, permissions: ['support.read', 'support.update'] }
-      : readStaffPrincipal(req.headers.cookie, tenant);
+    const identityStaff = production ? (principal?.staff ? {
+      id: principal.staff, permissions: ['support.read', 'support.update']
+    } : null) : readStaffPrincipal(req.headers.cookie, tenant);
     if (req.method === 'GET' && action === 'catalog') {
       const entitled = learner && await scoped(tenant, learner, hasPaidAccess);
       return res.json({
         ...settings, policy, tracks: catalogFor(policy, entitled), signedIn: Boolean(learner), billingAvailable: billingAvailable(),
-        adminWorkspace: staffPrincipal?.permissions.includes('admin.dashboard.read') ?? false,
+        adminWorkspace: identityStaff?.permissions.includes('admin.dashboard.read') ?? false,
         ...(production && { publishableKey: production.publishableKey, identitySignedIn: Boolean(principal) })
       });
     }
@@ -66,7 +69,7 @@ export default async function handler(req, res) {
     if (action === 'support-staff-session') {
       if (production) {
         if (req.method !== 'GET') throw new RequestError(404, 'Endpoint unavailable.');
-        return res.json({ signedIn: Boolean(staffPrincipal), identitySignedIn: Boolean(principal), permissions: staffPrincipal?.permissions ?? [] });
+        return res.json({ signedIn: Boolean(identityStaff), identitySignedIn: Boolean(principal), permissions: identityStaff?.permissions ?? [] });
       }
       const secure = Boolean(process.env.VERCEL);
       if (req.method === 'GET') {
@@ -84,13 +87,38 @@ export default async function handler(req, res) {
         return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
       }
     }
+    if (production && ['admin-users', 'accept-invitation', 'certification-roster'].includes(action)) {
+      throw new RequestError(404, 'Endpoint unavailable.');
+    }
+    if (action === 'certification-roster') {
+      if (req.method !== 'GET') throw new RequestError(405, 'This roster is read-only.');
+      const staff = staffContext(identityStaff, 'admin.certifications.read');
+      return res.json(await scoped(tenant, '', client => certificationRoster(client, tenant, policy, req.query),
+        { rosterAdmin: staff.id }));
+    }
+    if (action === 'admin-users') {
+      if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');
+      const staff = staffContext(identityStaff, req.method === 'POST' ? 'admin.users.invite' : 'admin.users.read');
+      return res.json(await scoped(tenant, '', client => req.method === 'POST'
+        ? issueInvitation(client, tenant, staff.id, req.body ?? {})
+        : directory(client, req.query), { directoryAdmin: staff.id }));
+    }
+    if (req.method === 'POST' && action === 'accept-invitation') {
+      if (learner) throw new RequestError(409, 'Open the invitation in a private browser window to keep your current learner session.');
+      const digest = inviteDigest(req.body?.token);
+      const session = newSession(tenant, Boolean(process.env.VERCEL));
+      await scoped(tenant, session.learner, client => acceptInvitation(client, tenant, session.learner, digest),
+        { inviteClaim: digest });
+      res.setHeader('Set-Cookie', session.cookie);
+      return res.json({ signedIn: true });
+    }
     if (action === 'admin-summary') {
       if (req.method !== 'GET') throw new RequestError(405, 'This dashboard is read-only.');
-      const staff = staffContext(staffPrincipal, 'admin.dashboard.read');
+      const staff = staffContext(identityStaff, 'admin.dashboard.read');
       return res.json(await scoped(tenant, '', client => adminSummary(client, tenant), { dashboardReader: staff.id }));
     }
     if (action === 'feedback-queue' || action === 'feedback-staff-item') {
-      const staff = staffContext(staffPrincipal, 'feedback.review', 403);
+      const staff = staffContext(identityStaff, 'feedback.review', 403);
       const result = await scoped(tenant, '', client => {
         if (req.method === 'GET' && action === 'feedback-queue') return staffFeedbackQueue(client, req.query);
         if (action === 'feedback-staff-item' && ['GET', 'POST'].includes(req.method)) {
@@ -101,17 +129,21 @@ export default async function handler(req, res) {
       return res.json(result);
     }
     if (['support-queue', 'support-staff-ticket', 'support-mail-retry', 'support-assignment'].includes(action)) {
-      const staff = staffContext(staffPrincipal, req.method === 'POST' ? 'support.update' : 'support.read', 403);
+      const staff = staffContext(identityStaff, req.method === 'POST' ? 'support.update' : 'support.read', 403);
       if (req.method === 'POST' && action === 'support-mail-retry') {
         return res.json(await deliverSupportMail(tenant, '', { staff: staff.id }));
       }
       const roster = production ? [] : staffRoster(tenant);
+      const isProductionReply = production && req.method === 'POST' && action === 'support-staff-ticket'
+        && req.body?.operation === 'reply';
+      const canary = isProductionReply
+        ? await prepareSupportCanary(tenant, { id: staff.id, role: 'staff' }, req.body.submissionKey) : null;
+      const replyRecipient = isProductionReply ? await prepareLiveSupportReply(tenant, staff.id, req.body.id) : null;
       const result = await scoped(tenant, '', async client => {
         if (req.method === 'GET' && action === 'support-queue') {
           return { ...await supportQueue(client, req.query, staff.id), roster };
         }
-        if (req.method === 'POST' && action === 'support-assignment') {
-          if (production) throw new RequestError(403, 'Staff assignment is unavailable.');
+        if (!production && req.method === 'POST' && action === 'support-assignment') {
           return assignSupportTicket(client, staff.id, roster, req.body ?? {});
         }
         if (req.method === 'GET' && action === 'support-staff-ticket') {
@@ -119,7 +151,7 @@ export default async function handler(req, res) {
           return { ...ticket, ...await latestAssignment(client, ticket.id), roster };
         }
         if (req.method === 'POST' && action === 'support-staff-ticket') {
-          return updateSupportTicket(client, { id: staff.id, role: 'staff' }, req.body ?? {});
+          return updateSupportTicket(client, { id: staff.id, role: 'staff' }, req.body ?? {}, canary, replyRecipient);
         }
         throw new RequestError(404, 'Endpoint unavailable.');
       }, { supportStaff: staff.id });
@@ -156,6 +188,8 @@ export default async function handler(req, res) {
       res.setHeader('Content-Disposition', `attachment; filename="${reportFilename(id)}"`);
       return res.end(attachment);
     }
+    const canary = production && req.method === 'POST' && action === 'support-tickets'
+      ? await prepareSupportCanary(tenant, { id: learner, role: 'learner' }, req.body?.submissionKey) : null;
     const result = await scoped(tenant, learner, async client => {
       if (action === 'feedback') {
         if (req.method === 'GET') return listFeedback(client, req.query.before);
@@ -171,7 +205,7 @@ export default async function handler(req, res) {
       }
       if (req.method === 'GET' && action === 'support-context') return supportContext(client, req.query);
       if (req.method === 'POST' && action === 'support-tickets') {
-        return createSupportTicket(client, tenant, learner, req.body ?? {});
+        return createSupportTicket(client, tenant, learner, req.body ?? {}, canary);
       }
       if (req.method === 'GET' && action === 'attempt') return present(await loadAttempt(client, req.query.id));
       if (req.method === 'POST' && action === 'start') {

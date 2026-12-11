@@ -51,8 +51,19 @@ async function billingRow(client) {
   return record;
 }
 
+const paidAccessPredicate = 'paid_through > clock_timestamp()';
+
+export async function activePaidAccessFor(client, tenant, learners) {
+  const { rows } = await client.query(`
+    SELECT learner FROM simulator_billing
+    WHERE tenant = $1 AND learner = ANY($2::uuid[]) AND live_mode = $3 AND ${paidAccessPredicate}
+  `, [tenant, learners, liveMode()]);
+  return new Set(rows.map(row => row.learner));
+}
+
 export async function hasPaidAccess(client) {
-  const { rows: [record] } = await client.query('SELECT paid_through > clock_timestamp() AS active FROM simulator_billing WHERE live_mode = $1', [liveMode()]);
+  const { rows: [record] } = await client.query(
+    `SELECT ${paidAccessPredicate} AS active FROM simulator_billing WHERE live_mode = $1`, [liveMode()]);
   return record?.active === true;
 }
 
@@ -75,7 +86,7 @@ export async function startBilling(client, tenant, learner, action) {
     return { status: 503, error: 'New subscriptions are paused.' };
   }
   const settings = config();
-  if (!settings) return { status: 503, error: 'Sandbox billing is unavailable.' };
+  if (!settings) return { status: 503, error: 'Billing is unavailable.' };
   const stripe = stripeFor(settings);
   const returnUrl = billingReturn(settings, tenant);
   await lockLearner(client, tenant, learner);
@@ -92,7 +103,7 @@ export async function startBilling(client, tenant, learner, action) {
   if (!record) {
     const customer = await stripe.customers.create({
       metadata: { simulator_tenant: tenant, simulator_learner: learner }
-    }, { idempotencyKey: 'exam-customer:' + tenant + ':' + learner + ':' + settings.live });
+    }, { idempotencyKey: 'exam-customer:' + tenant + ':' + learner + (settings.live ? ':live' : '') });
     await client.query('INSERT INTO simulator_billing (tenant, learner, stripe_customer, live_mode) VALUES ($1, $2, $3, $4)',
       [tenant, learner, customer.id, settings.live]);
     record = { stripe_customer: customer.id };

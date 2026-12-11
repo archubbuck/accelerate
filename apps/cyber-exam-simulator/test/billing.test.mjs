@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Stripe from 'stripe';
-import { billingAvailable, billingStatus, checkoutEnabled, startBilling, verifyStripeEvent } from '../server/billing.mjs';
+import { activePaidAccessFor, billingAvailable, billingStatus, checkoutEnabled, startBilling, verifyStripeEvent } from '../server/billing.mjs';
 import { subscriptionBank, sampleBank } from '../server/exam-content.mjs';
 import { catalogFor, policyFor, tenants } from '../server/catalog.mjs';
 
@@ -64,4 +64,17 @@ test('free samples exclude protected Preview questions for both paid tracks', t 
   process.env.VERCEL_ENV = 'production';
   assert.equal(subscriptionBank('comptia-security').length, 0);
   assert.equal(catalogFor(policyFor(tenants['trial-lab'])).find(track => track.id === 'comptia-security').exam, true);
+});
+
+test('the roster reads active entitlements from the current Stripe mode only', async t => {
+  t.mock.property(process, 'env', { VERCEL_ENV: 'preview' });
+  const learner = '00000000-0000-4000-8000-000000000001';
+  const client = { query: async (query, params) => {
+    assert.match(query, /live_mode = \$3/);
+    assert.deepEqual(params.slice(0, 2), ['trial-lab', [learner]]);
+    return { rows: params[2] ? [] : [{ learner }] };
+  } };
+  assert.deepEqual(await activePaidAccessFor(client, 'trial-lab', [learner]), new Set([learner]));
+  process.env.VERCEL_ENV = 'production';
+  assert.deepEqual(await activePaidAccessFor(client, 'trial-lab', [learner]), new Set());
 });

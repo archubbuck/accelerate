@@ -1,0 +1,68 @@
+<header class="masthead">
+  <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
+  <span class="masthead-tenant">{{ organization() }}</span>
+</header>
+<main class="content">
+  <nav aria-label="Breadcrumb"><a [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a></nav>
+  <h1>Certification access roster</h1>
+  @switch (access()) {
+    @case ('ready') {
+      <div class="roster-filters">
+        <div>
+          <label for="roster-certification">Certification</label>
+          <select id="roster-certification" (change)="selectTrack($event)">
+            @for (track of tracks(); track track.id) {
+              <option [value]="track.id" [selected]="track.id === selectedTrack()">{{ track.name }}</option>
+            }
+          </select>
+        </div>
+        <form (submit)="search($event)">
+          <div><label for="roster-search">Name, email or learner ID</label><input id="roster-search" name="search" type="search" maxlength="254" /></div>
+          <button class="secondary" type="submit">Search</button>
+        </form>
+      </div>
+      @if (page(); as result) {
+        @if (result.items.length) {
+          <div class="panel roster-table">
+            <table aria-label="Enrolled learners and certification access">
+              <thead><tr><th scope="col">Learner</th><th scope="col">Timed exam</th><th scope="col">Study</th></tr></thead>
+              <tbody>
+                @for (learner of result.items; track learner.id) {
+                  <tr>
+                    <th scope="row">
+                      <strong>{{ learner.name || 'Preview learner' }}</strong>
+                      <span class="muted">{{ learner.email || learner.id }}</span>
+                    </th>
+                    <td>
+                      {{ learner.exam ? 'Allowed' : 'Unavailable' }}
+                      @if (learner.subscription; as paid) { <span class="muted">Subscriber exam {{ paid.exam ? 'allowed' : 'unavailable' }}</span> }
+                    </td>
+                    <td>
+                      {{ learner.study ? 'Allowed' : 'Unavailable' }}
+                      @if (learner.subscription; as paid) { <span class="muted">Subscriber study {{ paid.study ? 'allowed' : 'unavailable' }}</span> }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (result.before) { <button class="secondary" type="button" [disabled]="loading()" (click)="more()">Load more</button> }
+        } @else {
+          <p class="notice">No enrolled learners match this search.</p>
+        }
+      }
+      @if (loading()) { <p role="status">Loading roster…</p> }
+      @if (error()) {
+        <p class="notice error" role="alert">{{ error() }}</p>
+        <button class="secondary" type="button" (click)="retry()">Try again</button>
+      }
+    }
+    @case ('signed-out') {
+      <p>Staff sign-in is required.</p>
+      <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Staff sign-in</a>
+    }
+    @case ('forbidden') { <p class="notice" role="status">Admin access is required.</p> }
+    @case ('checking') { <p role="status">Checking access…</p> }
+    @default { <p class="notice error" role="alert">Could not check access. Reload the page to try again.</p> }
+  }
+</main>

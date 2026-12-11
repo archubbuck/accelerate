@@ -16,11 +16,11 @@
     }
     <div class="masthead-tenant">
       <span>{{ organization.name }}</span>
-      @if (organization.adminWorkspace && !attempt()) {
-        <a class="admin-entry" [routerLink]="['/t', tenant, 'admin']">Admin workspace</a>
-      }
       @if (organization.signedIn && !attempt() && organization.publishableKey; as key) {
         <exam-production-sign-in [publishableKey]="key" [signedIn]="true" />
+      }
+      @if (organization.adminWorkspace && !attempt()) {
+        <a class="admin-entry" [routerLink]="['/t', tenant, 'admin']">Admin workspace</a>
       }
     </div>
   }

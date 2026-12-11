@@ -149,3 +149,62 @@ assert.deepEqual(await Promise.all([
 ]), [true, true, false, false, false, false]);
 assert.equal((await trial.send('feedback')).items.find(item => item.id === questionEntry.id).reviewedAt, undefined);
 console.log('Verified staff sign-in reuse, linked feedback context, one-time review, and tenant isolation for list, detail, and review.');
+
+const marker = randomUUID();
+const literal = `${marker} %_GATE`;
+const submit = (learner, comment, classification, type = 'bug') => learner.send('feedback', {
+  body: { type, comment, classification, ...(type === 'platform' && { rating: 4 }), submissionKey: randomUUID() }
+});
+const search = (staff, filters, status = 200) => staff.send(`feedback-queue?${new URLSearchParams(filters)}`, { status });
+const ids = page => page.items.map(item => item.id);
+const [trialMatch, basicMatch, otherClassification, otherType, wildcardDecoy, unclassified] = await Promise.all([
+  submit(trial, `${'Background notes. '.repeat(14)}${literal}`, 'access'),
+  submit(basic, literal, 'access'),
+  submit(trial, literal, 'performance'),
+  submit(trial, literal, 'access', 'platform'),
+  submit(trial, `${marker} xxGATE`, 'access'),
+  submit(trial, literal, null)
+]);
+const matching = { q: `  ${literal.toLowerCase()}  `, type: 'bug', classification: 'access', review: 'unreviewed' };
+const [trialPage, basicPage] = await Promise.all([search(trialStaff, matching), search(basicStaff, matching)]);
+assert.deepEqual(ids(trialPage), [trialMatch.id]);
+assert.equal(trialPage.items[0].classification, 'access');
+assert.equal(trialPage.items[0].excerpt.includes(marker), false, 'Search must match the full comment');
+assert.deepEqual(ids(basicPage), [basicMatch.id]);
+assert.deepEqual(ids(await search(trialStaff, { ...matching, classification: 'none' })), [unclassified.id]);
+assert.deepEqual(ids(await search(trialStaff, { ...matching, classification: 'performance' })), [otherClassification.id]);
+assert.deepEqual(ids(await search(trialStaff, { ...matching, type: 'platform' })), [otherType.id]);
+assert.deepEqual(ids(await search(trialStaff, { ...matching, q: `${marker} xxGATE` })), [wildcardDecoy.id]);
+await trialStaff.send(`feedback-staff-item?id=${trialMatch.id}`, { body: {} });
+const [pendingMatches, reviewedMatches, stillPending] = await Promise.all([
+  search(trialStaff, matching), search(trialStaff, { ...matching, review: 'reviewed' }), search(basicStaff, matching)
+]);
+assert.deepEqual(ids(pendingMatches), []);
+assert.deepEqual(ids(reviewedMatches), [trialMatch.id]);
+assert.deepEqual(ids(stillPending), [basicMatch.id]);
+assert.deepEqual(ids(await search(basicStaff, { ...matching, review: 'all', before: trialMatch.id })), []);
+await Promise.all([
+  search(trial, matching, 403),
+  search(trialStaff, { ...matching, q: 'x'.repeat(121) }, 400),
+  search(trialStaff, { ...matching, type: 'unknown' }, 400),
+  search(trialStaff, { ...matching, classification: 'unknown' }, 400)
+]);
+
+const paginationMarker = randomUUID();
+const fixtures = [];
+for (let index = 0; index < 21; index += 4) {
+  fixtures.push(...await Promise.all(Array.from({ length: Math.min(4, 21 - index) }, (_, offset) =>
+    submit(trial, `Paged ${paginationMarker} ${index + offset}`, 'suggestion')
+  )));
+}
+await submit(trial, paginationMarker, 'access');
+await submit(basic, paginationMarker, 'suggestion');
+const paged = { q: paginationMarker, classification: 'suggestion', type: 'bug', review: 'unreviewed' };
+const first = await search(trialStaff, paged);
+assert.equal(first.items.length, 20);
+assert.ok(first.before);
+const next = await search(trialStaff, { ...paged, before: first.before });
+assert.equal(next.items.length, 1);
+assert.equal(next.before, null);
+assert.deepEqual([...ids(first), ...ids(next)].sort(), fixtures.map(item => item.id).sort());
+console.log('Verified literal comment search, combined filters, filtered pagination, and matching records scoped to both tenants.');

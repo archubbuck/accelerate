@@ -6,3 +6,18 @@
 .queue-items li { padding-block: .75rem; }
 .queue-items li + li { border-top: 1px solid var(--acc-control-border); }
 .queue-items p { margin: .35rem 0 0; overflow-wrap: anywhere; }
+
+.queue-filters, .filter-actions { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.queue-filters { margin-bottom: 1rem; }
+.queue-filters > div:not(.filter-actions) { display: grid; gap: .3rem; min-width: 0; }
+.comment-search { flex: 1 1 13rem; }
+.queue-filters input, .queue-filters select {
+  padding: .55rem .65rem;
+  min-height: 2.65rem;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--acc-control-border);
+  border-radius: .5rem;
+  background: var(--acc-surface);
+  color: var(--acc-text);
+}

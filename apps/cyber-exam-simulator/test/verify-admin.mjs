@@ -58,7 +58,7 @@ for (const { tenant, admin: adminToken, support: supportToken } of fixtures) {
 
   await admin('support-staff-session', { body: { token: adminToken }, target: other, status: 401 });
   const adminSession = await admin('support-staff-session', { body: { token: adminToken } });
-  assert.deepEqual(adminSession.permissions, ['admin.dashboard.read', 'support.read', 'support.update', 'feedback.review']);
+  assert.deepEqual(adminSession.permissions, ['admin.dashboard.read', 'admin.users.read', 'admin.users.invite', 'admin.certifications.read', 'support.read', 'support.update', 'feedback.review']);
   assert.equal((await admin('catalog')).adminWorkspace, true);
   await admin('admin-summary', { target: other, status: 401 });
   await admin('admin-summary', { body: {}, status: 405 });

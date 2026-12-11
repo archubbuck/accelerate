@@ -28,24 +28,26 @@
       @if (ticket(); as item) {
         <exam-support-ticket-detail [ticket]="item" [tenant]="tenant()" [tracks]="catalog()?.tracks ?? []"
           [staff]="true" (updated)="updateTicket($event)" />
-        <section class="panel assignment-panel" aria-labelledby="assignment-heading">
-          <h2 id="assignment-heading">Ticket assignment</h2>
-          <form (submit)="assign($event)">
-            <label for="ticket-assignee">Assignee</label>
-            <select id="ticket-assignee" name="assignee" [disabled]="assigning()">
-              <option value="" [selected]="!item.assignee">Unassigned</option>
-              @for (member of item.roster; track member.id) {
-                <option [value]="member.id" [selected]="member.id === item.assignee">{{ member.name }}</option>
-              }
-              @if (item.assignee && assigneeName(item.roster, item.assignee) === 'Former staff member') {
-                <option [value]="item.assignee" selected disabled>Former staff member</option>
-              }
-            </select>
-            <button class="secondary" type="submit" [disabled]="assigning()">Save assignment</button>
-          </form>
-          @if (assignmentNotice()) { <p class="notice" role="status">{{ assignmentNotice() }}</p> }
-          @if (assignmentError()) { <p class="notice error" role="alert">{{ assignmentError() }}</p> }
-        </section>
+        @if (!catalog()?.publishableKey) {
+          <section class="panel assignment-panel" aria-labelledby="assignment-heading">
+            <h2 id="assignment-heading">Ticket assignment</h2>
+            <form (submit)="assign($event)">
+              <label for="ticket-assignee">Assignee</label>
+              <select id="ticket-assignee" name="assignee" [disabled]="assigning()">
+                <option value="" [selected]="!item.assignee">Unassigned</option>
+                @for (member of item.roster; track member.id) {
+                  <option [value]="member.id" [selected]="member.id === item.assignee">{{ member.name }}</option>
+                }
+                @if (item.assignee && assigneeName(item.roster, item.assignee) === 'Former staff member') {
+                  <option [value]="item.assignee" selected disabled>Former staff member</option>
+                }
+              </select>
+              <button class="secondary" type="submit" [disabled]="assigning()">Save assignment</button>
+            </form>
+            @if (assignmentNotice()) { <p class="notice" role="status">{{ assignmentNotice() }}</p> }
+            @if (assignmentError()) { <p class="notice error" role="alert">{{ assignmentError() }}</p> }
+          </section>
+        }
       }
     } @else {
       @if (!catalog()?.publishableKey) {
