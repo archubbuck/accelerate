@@ -1,0 +1,40 @@
+.masthead {
+  padding: .75rem max(1.25rem, calc((100% - 62rem) / 2));
+  background: #171432;
+  border-bottom: 1px solid #4d3c75;
+}
+.masthead-heading, .masthead-account, .masthead-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.masthead-heading { min-height: 2.75rem; justify-content: space-between; gap: .5rem 1rem; }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  min-height: 2.75rem;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 750;
+}
+.masthead-account { gap: .5rem .75rem; color: var(--acc-muted); }
+.masthead-account exam-production-sign-in { color: var(--acc-text); }
+.masthead-nav { gap: .15rem .25rem; margin-top: .55rem; }
+.masthead-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: .55rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  color: var(--acc-muted);
+  text-decoration: none;
+  font-weight: 650;
+  font-size: .9rem;
+}
+.masthead-nav a:hover, .masthead-nav .active {
+  background: var(--acc-selected);
+  color: var(--acc-text);
+}
+.masthead-nav .active { border-color: var(--acc-border); }

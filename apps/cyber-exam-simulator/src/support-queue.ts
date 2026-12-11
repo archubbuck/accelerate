@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { supportActivity, supportCategories, supportPriorities, supportStatuses } from '../shared/support-options.mjs';
 import { loadSimulatorCatalog, simulatorRequest } from './simulator-api';
 import type { ProductionCatalog } from './production-auth';
-import { ProductionSignIn } from './production-sign-in';
+import { NavigationSession } from './app-navigation';
 import type { Ticket, TicketSummary } from './support-model';
 import { SupportTicketDetail } from './support-ticket-detail';
 
@@ -25,17 +25,18 @@ interface QueuePage {
   before: string | null;
   roster: StaffAccount[];
 }
-interface StaffSession { signedIn: boolean; permissions: string[]; identitySignedIn?: boolean }
+interface StaffSession { signedIn: boolean; identitySignedIn?: boolean }
 interface TenantCatalog extends ProductionCatalog { name: string; tracks: { id: string; name: string }[] }
 
 @Component({
   standalone: true,
-  imports: [DatePipe, RouterLink, SupportTicketDetail, ProductionSignIn],
+  imports: [DatePipe, RouterLink, SupportTicketDetail],
   templateUrl: './support-queue.html',
   styleUrl: './support-queue.css'
 })
 export class SupportQueue {
   private readonly route = inject(ActivatedRoute);
+  private readonly navigationSession = inject(NavigationSession);
   private readonly router = inject(Router);
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
@@ -52,8 +53,6 @@ export class SupportQueue {
   readonly statuses = supportStatuses;
   readonly catalog = signal<TenantCatalog | null>(null);
   readonly signedIn = signal<boolean | null>(null);
-  readonly canViewAdmin = signal(false);
-  readonly canReviewFeedback = signal(false);
   readonly assigning = signal(false);
   readonly assignmentError = signal('');
   readonly assignmentNotice = signal('');
@@ -92,16 +91,12 @@ export class SupportQueue {
   private async loadSession(tenant: string, signal: AbortSignal) {
     this.signedIn.set(null);
     this.catalog.set(null);
-    this.canViewAdmin.set(false);
-    this.canReviewFeedback.set(false);
     this.sessionError.set('');
     try {
       const catalog = await loadSimulatorCatalog<TenantCatalog>(tenant, signal);
       const session = await simulatorRequest<StaffSession>(tenant, 'support-staff-session', { signal });
       if (signal.aborted) return;
       this.catalog.set({ ...catalog, identitySignedIn: session.identitySignedIn });
-      this.canViewAdmin.set(session.permissions.includes('admin.dashboard.read'));
-      this.canReviewFeedback.set(session.permissions.includes('feedback.review'));
       this.signedIn.set(session.signedIn);
     } catch (error) {
       if (!signal.aborted) this.sessionError.set(this.message(error, 'Could not check staff access.'));
@@ -120,12 +115,11 @@ export class SupportQueue {
     this.sessionError.set('');
     try {
       const session = await simulatorRequest<StaffSession>(tenant, 'support-staff-session', { body });
+      this.navigationSession.refresh();
       if (tenant !== this.tenant()) return;
       if (form instanceof HTMLFormElement) form.reset();
       this.queue.set(null);
       this.ticket.set(null);
-      this.canViewAdmin.set(session.permissions.includes('admin.dashboard.read'));
-      this.canReviewFeedback.set(session.permissions.includes('feedback.review'));
       this.signedIn.set(session.signedIn);
       if (session.signedIn && this.queryParams().get('workspace') === 'feedback') {
         await this.router.navigate(['/t', tenant, 'feedback-queue']);

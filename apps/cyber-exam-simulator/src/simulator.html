@@ -1,31 +1,3 @@
-<header class="masthead" [class.learner-masthead]="catalog()?.signedIn && !attempt()">
-  <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
-  @if (catalog(); as organization) {
-    @if (organization.signedIn && !attempt()) {
-      <nav class="learner-nav" aria-label="Learner sections">
-        <a [routerLink]="['/t', tenant]" [attr.aria-current]="view === 'home' ? 'page' : null">Home</a>
-        <a [routerLink]="['/t', tenant, 'exam-history']" [attr.aria-current]="view === 'history' ? 'page' : null">Exam History</a>
-        <a [routerLink]="['/t', tenant, 'progress']" [attr.aria-current]="view === 'progress' ? 'page' : null">Progress</a>
-        <a [routerLink]="['/t', tenant, 'readiness']" [attr.aria-current]="view === 'readiness' ? 'page' : null">Readiness reports</a>
-        <a [routerLink]="['/t', tenant, 'support']" [attr.aria-current]="view === 'support' ? 'page' : null">Support</a>
-        <a [routerLink]="['/t', tenant, 'feedback']" [attr.aria-current]="view === 'feedback' ? 'page' : null">Feedback</a>
-        @if (organization.billingAvailable) {
-          <a [routerLink]="['/t', tenant, 'billing']" [attr.aria-current]="view === 'billing' ? 'page' : null">Billing</a>
-        }
-      </nav>
-    }
-    <div class="masthead-tenant">
-      <span>{{ organization.name }}</span>
-      @if (organization.signedIn && !attempt() && organization.publishableKey; as key) {
-        <exam-production-sign-in [publishableKey]="key" [signedIn]="true" />
-      }
-      @if (organization.adminWorkspace && !attempt()) {
-        <a class="admin-entry" [routerLink]="['/t', tenant, 'admin']">Admin workspace</a>
-      }
-    </div>
-  }
-</header>
-
 <main class="content" [style.--tenant-accent]="catalog()?.color">
   @if (error()) {
     <p class="notice error" role="alert">{{ error() }}</p>
@@ -47,10 +19,10 @@
           </div>
         </div>
         <div class="controls">
-          @if (organization.publishableKey; as key) {
-            <exam-production-sign-in [publishableKey]="key" [signedIn]="!!organization.identitySignedIn"
-              [accessDenied]="!!organization.identitySignedIn && !organization.adminWorkspace" />
-          } @else {
+          @if (organization.identitySignedIn && !organization.adminWorkspace) {
+            <p class="notice" role="status">This account does not have access to this tenant as a learner.</p>
+          }
+          @if (!organization.publishableKey) {
             <button (click)="enter()" [disabled]="busy()">Enter preview</button>
           }
           <a class="secondary-link" [routerLink]="['/t', tenant, 'support-queue']">Staff support</a>

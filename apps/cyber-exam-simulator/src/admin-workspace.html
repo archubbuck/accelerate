@@ -1,16 +1,4 @@
 @let page = dashboard();
-<header class="masthead admin-masthead">
-  <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
-  @if (page.state === 'ready') {
-    <div class="masthead-tenant">
-      <span>{{ page.name }}</span>
-      @if (catalog()?.publishableKey; as key) {
-        <exam-production-sign-in [publishableKey]="key" [signedIn]="true" />
-      }
-    </div>
-  }
-</header>
-
 <main class="content">
   <div class="workspace-heading">
     <div>
@@ -76,10 +64,9 @@
       <section class="panel">
         <h2>Staff sign-in required</h2>
         <p>Sign in with a staff account for this tenant to continue.</p>
-        @if (catalog()?.publishableKey; as key) {
-          <exam-production-sign-in [publishableKey]="key" [signedIn]="!!catalog()?.identitySignedIn"
-            [accessDenied]="!!catalog()?.identitySignedIn" accessRole="an administrator" />
-        } @else {
+        @if (catalog()?.identitySignedIn) {
+          <p class="notice" role="status">This account does not have access to this tenant as an administrator.</p>
+        } @else if (!catalog()?.publishableKey) {
           <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Go to staff sign-in</a>
         }
       </section>

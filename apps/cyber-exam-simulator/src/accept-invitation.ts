@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { NavigationSession } from './app-navigation';
 import { simulatorRequest } from './simulator-api';
 
 @Component({
@@ -22,6 +23,7 @@ import { simulatorRequest } from './simulator-api';
 export class AcceptInvitation {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly navigationSession = inject(NavigationSession);
   readonly token = this.route.snapshot.fragment ?? '';
   readonly busy = signal(false);
   readonly error = signal('');
@@ -33,6 +35,7 @@ export class AcceptInvitation {
     this.error.set('');
     try {
       await simulatorRequest(tenant, 'accept-invitation', { body: { token: this.token } });
+      this.navigationSession.refresh();
       await this.router.navigate(['/t', tenant], { replaceUrl: true });
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Could not accept the invitation.');

@@ -2,7 +2,6 @@ import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { ProductionSignIn } from './production-sign-in';
 import { loadSimulatorCatalog, simulatorRequest } from './simulator-api';
 import type { ProductionCatalog } from './production-auth';
 
@@ -22,7 +21,7 @@ type Dashboard =
 
 @Component({
   standalone: true,
-  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink, ProductionSignIn],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink],
   templateUrl: './admin-workspace.html',
   styleUrl: './admin-workspace.css'
 })

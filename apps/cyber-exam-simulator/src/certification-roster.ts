@@ -2,7 +2,8 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { simulatorEndpoint, simulatorRequest } from './simulator-api';
+import type { ProductionCatalog } from './production-auth';
+import { loadSimulatorCatalog, simulatorEndpoint, simulatorRequest } from './simulator-api';
 
 interface Certification { id: string; name: string }
 interface RosterLearner {
@@ -36,7 +37,6 @@ export class CertificationRoster {
   readonly tenant = computed(() => this.params().get('tenant') ?? '');
   readonly access = signal<'checking' | 'signed-out' | 'forbidden' | 'ready' | 'unavailable'>('checking');
   readonly tracks = signal<Certification[]>([]);
-  readonly organization = signal('');
   readonly selectedTrack = signal('');
   readonly term = signal('');
   readonly accessFilters = accessFilters;
@@ -71,22 +71,19 @@ export class CertificationRoster {
 
   private async checkAccess(tenant: string, signal: AbortSignal) {
     this.access.set('checking');
-    this.organization.set('');
     this.tracks.set([]);
     this.selectedTrack.set('');
     this.term.set('');
     this.filter.set('all');
     this.error.set('');
     try {
+      const catalog = await loadSimulatorCatalog<ProductionCatalog & { tracks: Certification[] }>(tenant, signal);
       const session = await simulatorRequest<{ signedIn: boolean; permissions: string[] }>(tenant, 'support-staff-session', { signal });
       if (signal.aborted) return;
       if (!session.signedIn || !session.permissions.includes('admin.certifications.read')) {
         this.access.set(session.signedIn ? 'forbidden' : 'signed-out');
         return;
       }
-      const catalog = await simulatorRequest<{ name: string; tracks: Certification[] }>(tenant, 'catalog', { signal });
-      if (signal.aborted) return;
-      this.organization.set(catalog.name);
       this.tracks.set(catalog.tracks);
       this.selectedTrack.set(catalog.tracks[0]?.id ?? '');
       this.access.set('ready');
