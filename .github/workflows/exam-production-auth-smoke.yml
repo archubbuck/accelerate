@@ -14,6 +14,10 @@ on:
         type: boolean
         description: Verify the free Cloud+ and Security+ samples using existing learner fixtures
         default: false
+      public_checkout:
+        type: boolean
+        description: Verify the live USD offer and the free samples in both tenants without paying
+        default: false
       bank_canary:
         type: boolean
         description: Verify the temporary Northline subscriber and the free Fieldstone learner
@@ -51,6 +55,7 @@ jobs:
           EXAM_RUN_SUBSCRIBER_ROLLOUT: ${{ inputs.subscriber_rollout }}
           EXAM_RUN_BANK_CANARY: ${{ inputs.bank_canary }}
           EXAM_RUN_FREE_SAMPLES: ${{ inputs.free_samples }}
+          EXAM_RUN_PUBLIC_CHECKOUT: ${{ inputs.public_checkout }}
           EXAM_RUN_SUPPORT_CANARY: ${{ inputs.support_canary }}
           EXAM_RUN_SUPPORT_LIVE: ${{ inputs.support_live }}
           EXAM_SUPPORT_CANARY_RUN: ${{ (inputs.support_canary || inputs.support_live) && secrets.EXAM_SUPPORT_CANARY_RUN || '' }}

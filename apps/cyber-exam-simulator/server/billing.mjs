@@ -183,6 +183,7 @@ export async function startBilling(client, tenant, learner, action) {
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
     customer,
+    ...(settings.live && { adaptive_pricing: { enabled: false } }),
     line_items: [{ price: settings.price, quantity: 1 }],
     success_url: successUrl,
     cancel_url: returnUrl.href,

@@ -154,7 +154,7 @@ async function verifyEntry(browser, clerk, frontend, account, entry, exercise) {
       console.log(`${label}: returned to the original route, own tenant allowed, other tenant denied.`);
       if (exercise) {
         stage = 'exercising the requested smoke flow';
-        await exercise(context, authorization);
+        await exercise(context, authorization, page);
       }
       success = true;
     }
@@ -255,13 +255,13 @@ function sampleRequester(context, authorization, tenant) {
   };
 }
 
-async function verifyFreeSamples(context, authorization, tenant, checkPaidDenial = false) {
+async function verifyFreeSamples(context, authorization, tenant, { checkPaidDenial = false, checkout = false } = {}) {
   const request = sampleRequester(context, authorization, tenant);
   const catalog = await request('catalog');
   const billing = await request('billing-status');
   assert.equal(catalog.signedIn, true);
   assert.equal(billing.hasPaidAccess, false);
-  assert.equal(billing.canCheckout, false);
+  assert.equal(billing.canCheckout, checkout);
   const history = await request('history');
   assert.ok(!history.some(attempt => attempt.status === 'active'), 'Fixture learner already has an active exam');
 
@@ -302,7 +302,16 @@ async function verifyFreeSamples(context, authorization, tenant, checkPaidDenial
     }
     console.log(`${tenant} ${track}: verified all five free study items, answer reveal, timed start, and subscriber bank unavailable.`);
   }
-  console.log(`${tenant}: authenticated learner checkout is disabled.`);
+  console.log(`${tenant}: authenticated learner checkout is ${checkout ? 'enabled' : 'disabled'}.`);
+}
+
+async function verifyPublicCheckout(page, tenant) {
+  const checkout = page.waitForURL(url => url.origin === 'https://checkout.stripe.com' &&
+    url.pathname.startsWith('/c/pay/cs_live_'));
+  await Promise.all([checkout, page.getByRole('button', { name: 'Subscribe with Stripe', exact: true }).click()]);
+  await page.getByRole('heading', { name: 'Subscribe to Exam Simulator Subscription', exact: true }).waitFor();
+  await page.waitForFunction(() => /(?:^|\s)(?:US)?\$9\.99\s*(?:\/|per)\s*month\b/i.test(document.body.innerText));
+  console.log(`${tenant}: live Stripe Checkout displayed the $9.99 USD monthly offer. No payment attempted.`);
 }
 
 async function waitForRolloutGrant(context, authorization, tenant) {
@@ -362,8 +371,9 @@ async function main() {
     const live = process.env.EXAM_RUN_SUPPORT_LIVE === 'true';
     const bankCanary = process.env.EXAM_RUN_BANK_CANARY === 'true';
     const samples = process.env.EXAM_RUN_FREE_SAMPLES === 'true';
+    const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, publicCheckout, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
@@ -377,13 +387,18 @@ async function main() {
         passed = false;
         continue;
       }
-      const learnerOnly = samples || bankCanary || rollout;
-      for (const entry of learnerOnly ? [accessPaths[0]] : accessPaths) {
-        const exercise = learnerOnly ? async (context, auth) => {
+      const learnerOnly = samples || publicCheckout || bankCanary || rollout;
+      const learnerEntry = publicCheckout ? { ...accessPaths[0], route: 'billing' } : accessPaths[0];
+      for (const entry of learnerOnly ? [learnerEntry] : accessPaths) {
+        const exercise = learnerOnly ? async (context, auth, page) => {
           if (bankCanary && account.tenant === 'basic-lab') {
             return verifySubscriberBanks(context, auth, account.tenant);
           }
-          await verifyFreeSamples(context, auth, account.tenant, bankCanary || rollout);
+          await verifyFreeSamples(context, auth, account.tenant, {
+            checkPaidDenial: bankCanary || rollout || publicCheckout,
+            checkout: publicCheckout
+          });
+          if (publicCheckout) await verifyPublicCheckout(page, account.tenant);
           if (rollout && account.tenant === 'basic-lab') {
             await waitForRolloutGrant(context, auth, account.tenant);
             await verifySubscriberBanks(context, auth, account.tenant);
