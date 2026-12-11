@@ -8,8 +8,14 @@ import { verifiedPrimaryEmail } from '../server/production-identity.mjs';
 
 const origin = 'https://exam.acceleratorsdk.com';
 const accounts = [
-  { tenant: 'trial-lab', otherTenant: 'basic-lab', email: 'exam-smoke-fieldstone@example.com' },
-  { tenant: 'basic-lab', otherTenant: 'trial-lab', email: 'exam-smoke-northline@example.com' }
+  {
+    tenant: 'trial-lab', otherTenant: 'basic-lab', email: 'exam-smoke-fieldstone@example.com',
+    billingName: 'Fieldstone Portal Smoke Learner'
+  },
+  {
+    tenant: 'basic-lab', otherTenant: 'trial-lab', email: 'exam-smoke-northline@example.com',
+    billingName: 'Northline Portal Smoke Learner'
+  }
 ];
 const accessPaths = [
   { role: 'learner', route: 'exam-history', action: 'history' },
@@ -340,6 +346,47 @@ async function verifyPublicCheckout(context, authorization, page, tenant) {
   }
 }
 
+async function verifyCustomerPortal(context, authorization, page, account) {
+  const { tenant, otherTenant, billingName } = account;
+  const otherBillingName = accounts.find(entry => entry.tenant === otherTenant).billingName;
+  const billingUrl = `${origin}/t/${tenant}/billing`;
+  let stage = 'checking billing controls and cross-tenant portal denial';
+  try {
+    await page.getByRole('button', { name: 'Manage billing', exact: true }).waitFor();
+    const request = sampleRequester(context, authorization, tenant);
+    const status = await request('billing-status');
+    assert.equal(status.canCheckout, true, 'Public checkout remains enabled');
+    await sampleRequester(context, authorization, otherTenant)('billing-portal', {}, 403);
+    console.log(`${tenant}: portal creation for the other tenant returned HTTP 403.`);
+
+    stage = 'loading the live Stripe customer portal';
+    const { url } = await request('billing-portal', {});
+    const portalUrl = new URL(url);
+    assert.equal(portalUrl.origin, 'https://billing.stripe.com');
+    const portal = await context.newPage();
+    const response = await portal.goto(portalUrl.href, { waitUntil: 'commit', timeout: 45_000 });
+    assert.equal(response?.status(), 200);
+    assert.equal(new URL(portal.url()).origin, portalUrl.origin);
+
+    stage = 'checking the visible billing identity';
+    await portal.getByText(billingName, { exact: true }).first().waitFor({ timeout: 30_000 });
+    assert.ok(!(await portal.locator('body').innerText()).includes(otherBillingName));
+    console.log(`${tenant}: Stripe displayed only the expected fixture billing name.`);
+
+    stage = 'following the portal return link';
+    await Promise.all([
+      portal.waitForURL(billingUrl, { waitUntil: 'commit', timeout: 30_000 }),
+      portal.locator(`a[href="${billingUrl}"]`).first().click({ timeout: 30_000 })
+    ]);
+    await portal.getByRole('heading', { name: 'Billing', exact: true }).waitFor();
+    await portal.getByRole('button', { name: 'Manage billing', exact: true }).waitFor();
+    console.log(`${tenant}: returned to the assigned tenant billing page. No payment or portal edits attempted.`);
+  } catch (error) {
+    console.error(`${tenant}: customer portal check failed while ${stage} (${networkCode(error)}).`);
+    throw error;
+  }
+}
+
 async function waitForRolloutGrant(context, authorization, tenant) {
   const request = sampleRequester(context, authorization, tenant);
   const deadline = Date.now() + 35_000;
@@ -398,8 +445,9 @@ async function main() {
     const bankCanary = process.env.EXAM_RUN_BANK_CANARY === 'true';
     const samples = process.env.EXAM_RUN_FREE_SAMPLES === 'true';
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
+    const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, publicCheckout, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
@@ -413,10 +461,11 @@ async function main() {
         passed = false;
         continue;
       }
-      const learnerOnly = samples || publicCheckout || bankCanary || rollout;
-      const learnerEntry = publicCheckout ? { ...accessPaths[0], route: 'billing' } : accessPaths[0];
+      const learnerOnly = samples || publicCheckout || customerPortal || bankCanary || rollout;
+      const learnerEntry = publicCheckout || customerPortal ? { ...accessPaths[0], route: 'billing' } : accessPaths[0];
       for (const entry of learnerOnly ? [learnerEntry] : accessPaths) {
         const exercise = learnerOnly ? async (context, auth, page) => {
+          if (customerPortal) return verifyCustomerPortal(context, auth, page, account);
           if (bankCanary && account.tenant === 'basic-lab') {
             return verifySubscriberBanks(context, auth, account.tenant);
           }
