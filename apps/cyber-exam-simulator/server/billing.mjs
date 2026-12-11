@@ -4,10 +4,11 @@ import { subscriptionBank, subscriptionTracks } from './exam-content.mjs';
 import { productionIdentityConfig } from './production-identity.mjs';
 import { scoped } from './database.mjs';
 
-const watchedEvents = new Set([
+export const stripeBillingEventTypes = Object.freeze([
   'checkout.session.completed', 'invoice.paid', 'invoice.payment_failed',
   'customer.subscription.updated', 'customer.subscription.deleted'
 ]);
+const watchedEvents = new Set(stripeBillingEventTypes);
 const ended = new Set(['canceled', 'incomplete_expired']);
 
 const liveMode = () => process.env.VERCEL_ENV === 'production';
