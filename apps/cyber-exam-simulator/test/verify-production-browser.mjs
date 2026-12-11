@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { resolveCname } from 'node:dns/promises';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { chromium } from 'playwright';
@@ -178,8 +179,12 @@ async function verifyEntry(browser, clerk, frontend, account, entry, runCanary) 
   return success;
 }
 
-async function verifySupportCanary(browser, clerk, frontend) {
+async function verifySupportMail(browser, clerk, frontend, live) {
   const config = JSON.parse(process.env.EXAM_SUPPORT_CANARY_RUN ?? '{}');
+  if (live) {
+    config.ticketKey = randomUUID();
+    config.replyKey = randomUUID();
+  }
   const account = accounts.find(({ tenant }) => tenant === config.tenant);
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   if (!account || ![config.ticketKey, config.replyKey].every(key => uuid.test(key))
@@ -191,7 +196,7 @@ async function verifySupportCanary(browser, clerk, frontend) {
   }));
   if (!learner || !staff || learner.id === staff.id
     || verifiedPrimaryEmail(learner)?.toLowerCase() !== config.learnerEmail.toLowerCase()) {
-    console.error('The approved canary learner must have the specified verified primary email in production Clerk.');
+    console.error('The approved support test learner must have the specified verified primary email in production Clerk.');
     return false;
   }
 
@@ -217,7 +222,7 @@ async function verifySupportCanary(browser, clerk, frontend) {
       });
       if (!response.ok() || (await response.json()).verified !== true) throw new Error();
       ticket = await post(context, authorization, 'support-tickets', {
-        subject: 'Production notification canary', description: 'Synthetic new-ticket notification test.',
+        subject: live ? 'Live support notification verification' : 'Production notification canary', description: 'Synthetic new-ticket notification test.',
         category: 'exam', priority: 'medium', submissionKey: config.ticketKey
       });
       if (!uuid.test(ticket.id)) throw new Error();
@@ -239,7 +244,10 @@ async function main() {
   const frontend = await checkConfiguration(clerk);
   const browser = await chromium.launch();
   try {
-    if (process.env.EXAM_RUN_SUPPORT_CANARY === 'true') return await verifySupportCanary(browser, clerk, frontend);
+    const live = process.env.EXAM_RUN_SUPPORT_LIVE === 'true';
+    if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
+      return await verifySupportMail(browser, clerk, frontend, live);
+    }
     let passed = true;
     for (const account of accounts) {
       const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
