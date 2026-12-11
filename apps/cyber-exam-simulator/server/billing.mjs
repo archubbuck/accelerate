@@ -11,11 +11,12 @@ const watchedEvents = new Set([
 const ended = new Set(['canceled', 'incomplete_expired']);
 
 const liveMode = () => process.env.VERCEL_ENV === 'production';
+const productionBanksEnabled = () => process.env.EXAM_PRODUCTION_SUBSCRIBER_BANKS_ENABLED === '1';
 
 export function checkoutEnabled() {
   return process.env.EXAM_STRIPE_CHECKOUT_ENABLED === '1'
     && (!liveMode() || process.env.EXAM_STRIPE_LIVE_CHECKOUT_ENABLED === '1')
-    && subscriptionTracks.some(track => subscriptionBank(track).length > 0);
+    && subscriptionTracks.some(track => subscriptionBank(track, productionBanksEnabled()).length > 0);
 }
 
 function config() {
@@ -68,7 +69,7 @@ export async function hasPaidAccess(client) {
 }
 
 export async function hasPaidExamAccess(client) {
-  if (!liveMode()) return hasPaidAccess(client);
+  if (!liveMode() || productionBanksEnabled()) return hasPaidAccess(client);
 
   // Production banks can be exercised only by the one expiring synthetic billing grant.
   let canary;

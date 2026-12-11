@@ -18,6 +18,10 @@ on:
         type: boolean
         description: Verify the temporary Northline subscriber and the free Fieldstone learner
         default: false
+      subscriber_rollout:
+        type: boolean
+        description: Verify both tenants as free learners before testing a temporary Northline subscriber
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -44,6 +48,7 @@ jobs:
       - name: Verify production sign-in and tenant isolation
         env:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          EXAM_RUN_SUBSCRIBER_ROLLOUT: ${{ inputs.subscriber_rollout }}
           EXAM_RUN_BANK_CANARY: ${{ inputs.bank_canary }}
           EXAM_RUN_FREE_SAMPLES: ${{ inputs.free_samples }}
           EXAM_RUN_SUPPORT_CANARY: ${{ inputs.support_canary }}

@@ -13,8 +13,8 @@ export function sampleBank(track) {
   return trackQuestions[track];
 }
 
-export function subscriptionBank(track, canaryAccess = false) {
-  if ((process.env.VERCEL_ENV === 'production' && !canaryAccess)
+export function subscriptionBank(track, allowProduction = false) {
+  if ((process.env.VERCEL_ENV === 'production' && !allowProduction)
     || !Object.hasOwn(subscriptionQuestions, track)) return [];
   return subscriptionQuestions[track];
 }

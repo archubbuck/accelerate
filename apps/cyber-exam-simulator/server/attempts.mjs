@@ -21,8 +21,8 @@ function draw(questions, count) {
   return pool.slice(0, count);
 }
 
-export function sampleQuestions(count, track = 'isc2-cc', tier = 'free', mode = 'study', canaryAccess = false) {
-  const pool = tier === 'subscription' ? subscriptionBank(track, canaryAccess) : track === 'isc2-cc' ? questions : sampleBank(track);
+export function sampleQuestions(count, track = 'isc2-cc', tier = 'free', mode = 'study', allowProduction = false) {
+  const pool = tier === 'subscription' ? subscriptionBank(track, allowProduction) : track === 'isc2-cc' ? questions : sampleBank(track);
   if (tier !== 'subscription' || mode !== 'exam' || count === pool.length) return draw(pool, count);
 
   const domains = Map.groupBy(pool, question => question.domain);

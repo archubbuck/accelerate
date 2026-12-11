@@ -100,3 +100,27 @@ test('production bank access fails closed for absent and expired canaries', asyn
   assert.equal(await hasPaidExamAccess(client), true);
   assert.equal(checkoutEnabled(), false);
 });
+
+test('releasing production banks honors live entitlements independently of checkout', async t => {
+  t.mock.property(process, 'env', {
+    VERCEL_ENV: 'production', EXAM_PRODUCTION_SUBSCRIBER_BANKS_ENABLED: '1',
+    EXAM_STRIPE_CHECKOUT_ENABLED: '0', EXAM_STRIPE_LIVE_CHECKOUT_ENABLED: '0'
+  });
+  const client = active => ({ query: async (sql, args) => {
+    assert.match(sql, /WHERE live_mode = \$1/);
+    assert.deepEqual(args, [true]);
+    return { rows: active ? [{ active: true }] : [] };
+  } });
+  for (const [tenant, count] of [[tenants['basic-lab'], 90], [tenants['trial-lab'], 10]]) {
+    for (const active of [true, false]) {
+      const entitled = await hasPaidExamAccess(client(active));
+      assert.equal(entitled, active);
+      const paidTracks = catalogFor(policyFor(tenant), entitled, entitled).filter(track => track.subscription);
+      assert.deepEqual(paidTracks.map(track => [track.examCount, track.subscription.examCount, track.subscription.locked]),
+        Array(2).fill([5, active ? count : 0, !active]));
+    }
+  }
+  assert.equal(checkoutEnabled(), false);
+  assert.deepEqual(await startBilling(null, 'basic-lab', 'fixture', 'billing-checkout'),
+    { status: 503, error: 'New subscriptions are paused.' });
+});
