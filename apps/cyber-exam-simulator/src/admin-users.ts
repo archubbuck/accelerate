@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { simulatorRequest } from './simulator-api';
+import { loadSimulatorCatalog, simulatorRequest } from './simulator-api';
 
 interface UserEntry {
   id: string;
@@ -66,6 +66,7 @@ export class AdminUsers {
     this.inviteError.set('');
     this.term.set('');
     try {
+      await loadSimulatorCatalog(tenant, signal);
       const session = await simulatorRequest<{ signedIn: boolean; permissions: string[] }>(tenant, 'support-staff-session', { signal });
       if (signal.aborted) return;
       this.canInvite.set(session.permissions.includes('admin.users.invite'));

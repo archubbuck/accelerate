@@ -1,15 +1,3 @@
-<header class="masthead">
-  <a [routerLink]="['/t', tenant()]" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
-  <div class="masthead-tenant">
-    <span>{{ catalog()?.name }}</span>
-    @if (canReviewFeedback()) {
-      <a class="admin-entry" [routerLink]="['/t', tenant(), 'feedback-queue']">Feedback review</a>
-    }
-    @if (canViewAdmin()) {
-      <a class="admin-entry" [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a>
-    }
-  </div>
-</header>
 <main class="content">
   @if (signedIn()) {
     <div class="queue-header">
@@ -18,9 +6,7 @@
       } @else {
         <h1>Support queue</h1>
       }
-      @if (catalog()?.publishableKey; as key) {
-        <exam-production-sign-in [publishableKey]="key" [signedIn]="true" />
-      } @else {
+      @if (!catalog()?.publishableKey) {
         <button class="secondary" type="button" [disabled]="sessionBusy()" (click)="changeSession()">Sign out</button>
       }
     </div>
@@ -105,9 +91,10 @@
   } @else if (signedIn() === false) {
     <section class="panel staff-login" aria-labelledby="staff-login">
       <h1 id="staff-login">Staff support</h1>
-      @if (catalog()?.publishableKey; as key) {
-        <exam-production-sign-in [publishableKey]="key" [signedIn]="!!catalog()?.identitySignedIn"
-          [accessDenied]="!!catalog()?.identitySignedIn" accessRole="support staff" />
+      @if (catalog()?.identitySignedIn) {
+        <p class="notice" role="status">This account does not have access to this tenant as support staff.</p>
+      } @else if (catalog()?.publishableKey) {
+        <p>Sign in with a staff account for this tenant to continue.</p>
       } @else {
       <form (submit)="changeSession($event)">
         <label for="staff-access-token">Staff access token</label>

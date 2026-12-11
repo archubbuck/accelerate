@@ -5,7 +5,6 @@ import { loadProductionAuth } from './production-auth';
   selector: 'exam-production-sign-in',
   standalone: true,
   template: `
-    @if (accessDenied()) { <p class="notice" role="status">This account does not have access to this tenant as {{ accessRole() }}.</p> }
     <button class="secondary" type="button" [disabled]="busy()" (click)="changeSession()">
       {{ signedIn() ? 'Sign out' : 'Sign in' }}
     </button>
@@ -15,8 +14,6 @@ import { loadProductionAuth } from './production-auth';
 export class ProductionSignIn {
   readonly publishableKey = input.required<string>();
   readonly signedIn = input(false);
-  readonly accessDenied = input(false);
-  readonly accessRole = input('a learner');
   readonly busy = signal(false);
   readonly error = signal('');
 

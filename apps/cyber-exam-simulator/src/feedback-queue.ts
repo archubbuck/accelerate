@@ -4,12 +4,13 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FeedbackDetails } from './feedback-details';
 import { feedbackClassifications, feedbackTypes, type FeedbackEntry } from './feedback-dialog';
-import { simulatorRequest } from './simulator-api';
+import type { ProductionCatalog } from './production-auth';
+import { loadSimulatorCatalog, simulatorRequest } from './simulator-api';
 
 interface StaffFeedbackItem extends FeedbackEntry { reviewedAt: string | null }
 interface QueueItem { id: string; type: string; classification: string | null; excerpt: string; createdAt: string; reviewedAt: string | null }
 interface QueuePage { items: QueueItem[]; before: string | null }
-interface Catalog { name: string; tracks: { id: string; name: string }[] }
+interface Catalog extends ProductionCatalog { tracks: { id: string; name: string }[] }
 
 @Component({
   standalone: true,
@@ -101,10 +102,8 @@ export class FeedbackQueue {
     this.actionError.set('');
     this.receipt.set('');
     try {
-      const [catalog, session] = await Promise.all([
-        simulatorRequest<Catalog>(tenant, 'catalog', { signal }),
-        simulatorRequest<{ signedIn: boolean }>(tenant, 'support-staff-session', { signal })
-      ]);
+      const catalog = await loadSimulatorCatalog<Catalog>(tenant, signal);
+      const session = await simulatorRequest<{ signedIn: boolean }>(tenant, 'support-staff-session', { signal });
       if (signal.aborted) return;
       this.catalog.set(catalog);
       this.signedIn.set(session.signedIn);

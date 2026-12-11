@@ -1,4 +1,3 @@
-.admin-masthead { grid-template-columns: minmax(0, 1fr) auto; }
 .workspace-heading, .workspace-section-heading {
   display: flex;
   align-items: start;
@@ -44,9 +43,4 @@
   .workspace-layout { grid-template-columns: minmax(0, 1fr); }
   .workspace-sidebar { display: none; }
   .workspace-drawer { display: block; margin: 0; }
-}
-
-@media (max-width: 540px) {
-  .admin-masthead { grid-template-columns: minmax(0, 1fr); }
-  .admin-masthead .masthead-tenant { justify-self: start; text-align: left; }
 }

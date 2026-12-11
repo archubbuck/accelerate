@@ -1,0 +1,36 @@
+<header class="masthead">
+  <div class="masthead-heading">
+    <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
+    @if (catalog(); as organization) {
+      <div class="masthead-account">
+        <span>{{ organization.name }}</span>
+        @if (organization.publishableKey; as key) {
+          <exam-production-sign-in [publishableKey]="key" [signedIn]="!!organization.identitySignedIn" />
+        }
+      </div>
+    }
+  </div>
+  @if (catalog(); as organization) {
+    @if (organization.signedIn || organization.staffPermissions.length) {
+      <nav class="masthead-nav" aria-label="Main navigation">
+        @if (organization.signedIn) {
+          @for (item of learnerLinks; track item.path) {
+            <a [routerLink]="item.path ? ['/t', tenant(), item.path] : ['/t', tenant()]"
+              routerLinkActive="active" [routerLinkActiveOptions]="item.path ? sectionMatch : homeMatch"
+              ariaCurrentWhenActive="page">{{ item.label }}</a>
+          }
+          @if (organization.billingAvailable) {
+            <a [routerLink]="['/t', tenant(), 'billing']" routerLinkActive="active"
+              [routerLinkActiveOptions]="sectionMatch" ariaCurrentWhenActive="page">Billing</a>
+          }
+        }
+        @for (item of staffLinks; track item.path) {
+          @if (organization.staffPermissions.includes(item.permission)) {
+            <a [routerLink]="['/t', tenant(), item.path]" routerLinkActive="active"
+              [routerLinkActiveOptions]="sectionMatch" ariaCurrentWhenActive="page">{{ item.label }}</a>
+          }
+        }
+      </nav>
+    }
+  }
+</header>

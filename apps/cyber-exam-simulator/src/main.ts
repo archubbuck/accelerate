@@ -10,7 +10,7 @@ import { FeedbackPage } from './feedback-page';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
 import { loadSimulatorCatalog, simulatorEndpoint, simulatorRequest } from './simulator-api';
 import type { ProductionCatalog } from './production-auth';
-import { ProductionSignIn } from './production-sign-in';
+import { AppNavigation, NavigationSession } from './app-navigation';
 import { Support } from './support';
 import { SupportQueue } from './support-queue';
 
@@ -82,9 +82,6 @@ type LearnerView = 'home' | 'history' | 'progress' | 'readiness' | 'support' | '
   standalone: true,
   imports: [RouterLink],
   template: `
-    <header class="masthead">
-      <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">CP</span> Certification Practice</a>
-    </header>
     <main class="content landing">
       <div class="landing-copy">
         <h1>Practice for your cybersecurity certification</h1>
@@ -104,11 +101,12 @@ class Landing {}
 
 @Component({
   standalone: true,
-  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support, FeedbackPage, FeedbackDialog, ProductionSignIn],
+  imports: [RouterLink, DatePipe, PercentPipe, ProgressChart, Support, FeedbackPage, FeedbackDialog],
   templateUrl: './simulator.html'
 })
 class Simulator {
   private readonly route = inject(ActivatedRoute);
+  private readonly navigationSession = inject(NavigationSession);
   private readonly destroy = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
@@ -307,6 +305,7 @@ class Simulator {
   enter() {
     return this.run(async () => {
       await this.request('session', {});
+      this.navigationSession.refresh();
       await this.refresh();
     });
   }
@@ -404,7 +403,7 @@ class Simulator {
   }
 }
 
-@Component({ selector: 'exam-root', standalone: true, imports: [RouterOutlet], template: '<div class="acc-theme"><router-outlet /></div>' })
+@Component({ selector: 'exam-root', standalone: true, imports: [AppNavigation, RouterOutlet], template: '<div class="acc-theme"><exam-app-navigation /><router-outlet /></div>' })
 class Root {}
 
 bootstrapApplication(Root, { providers: [provideRouter([

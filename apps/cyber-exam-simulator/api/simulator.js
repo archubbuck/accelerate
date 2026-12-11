@@ -55,6 +55,7 @@ export default async function handler(req, res) {
       return res.json({
         ...settings, policy, tracks: catalogFor(policy, entitled, Boolean(production && entitled)), signedIn: Boolean(learner), billingAvailable: billingAvailable(),
         adminWorkspace: identityStaff?.permissions.includes('admin.dashboard.read') ?? false,
+        staffPermissions: identityStaff?.permissions ?? [],
         ...(production && { publishableKey: production.publishableKey, identitySignedIn: Boolean(principal) })
       });
     }
