@@ -5,6 +5,7 @@ const text = (max: number) => z.string().trim().max(max).refine(
   "Use plain text without control characters.",
 );
 export const httpsUrl = z.url({ protocol: /^https$/ }).max(2048).refine((value) => {
+  if (!URL.canParse(value)) return false;
   const url = new URL(value);
   return !url.username && !url.password;
 }, "Use an HTTPS URL without credentials.");
