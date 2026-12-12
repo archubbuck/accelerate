@@ -36,6 +36,15 @@ const schema = `
   CREATE TABLE IF NOT EXISTS website_content_state (
     site_id TEXT PRIMARY KEY, version BIGINT NOT NULL, document TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS website_facebook_oauth (
+    site_id TEXT PRIMARY KEY, state_hash TEXT NOT NULL, owner_stamp TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, consumed BOOLEAN NOT NULL DEFAULT false
+  );
+  CREATE TABLE IF NOT EXISTS website_facebook_feed (
+    site_id TEXT PRIMARY KEY, connection_id UUID NOT NULL, page_id TEXT NOT NULL,
+    page_name TEXT NOT NULL, credential TEXT NOT NULL, posts JSONB NOT NULL,
+    last_success TIMESTAMPTZ NOT NULL, last_attempt TIMESTAMPTZ NOT NULL,
+    sync_id UUID, status TEXT NOT NULL DEFAULT 'connected'
+  );
   CREATE TABLE IF NOT EXISTS website_media (
     site_id TEXT NOT NULL, asset_id TEXT NOT NULL, width INTEGER NOT NULL,
     bytes BYTEA NOT NULL, PRIMARY KEY (site_id, asset_id, width)
@@ -43,6 +52,7 @@ const schema = `
 `;
 
 interface Storage {
+  query<Row extends pg.QueryResultRow>(sql: string, values: unknown[]): Promise<pg.QueryResult<Row>>;
   load(site: string): Promise<State | undefined>;
   initialize(site: string, state: State): Promise<void>;
   replace(site: string, expected: number, state: State): Promise<boolean>;
@@ -71,15 +81,16 @@ function postgresStorage(url: string): Storage {
     }
   }
 
-  async function query(sql: string, values: unknown[]) {
+  async function query<Row extends pg.QueryResultRow>(sql: string, values: unknown[]) {
     ready ??= initializeSchema().catch((error) => {
       ready = undefined;
       throw error;
     });
     await ready;
-    return pool.query(sql, values);
+    return pool.query<Row>(sql, values);
   }
   return {
+    query,
     async load(site) {
       const { rows } = await query("SELECT document FROM website_content_state WHERE site_id = $1", [site]);
       return rows[0] ? JSON.parse(rows[0].document) as State : undefined;

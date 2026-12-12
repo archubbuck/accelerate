@@ -58,6 +58,7 @@ export const contentSchema = z.object({
     primary: action.nullable(),
   }),
   socialStrip: z.object({
+    facebookConnection: z.uuid().nullable().optional(),
     profile: httpsUrl.nullable(),
     profileLabel: text(80),
     posts: z.array(record.extend({

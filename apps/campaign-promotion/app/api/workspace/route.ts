@@ -182,6 +182,9 @@ export async function POST(request: Request) {
       switch (data.type) {
         case "save":
           sameDraft(current, data.expected);
+          if ((current.draft.socialStrip.facebookConnection ?? null) !== (data.content.socialStrip.facebookConnection ?? null)) {
+            requireOwner(user);
+          }
           assertMedia(current, data.content);
           current.draft = data.content;
           current.draftVersion++;

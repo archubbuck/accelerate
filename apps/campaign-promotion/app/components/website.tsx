@@ -1,4 +1,5 @@
 import { mediaPath, mediaSources } from "../../lib/media-path";
+import type { FacebookPost } from "../../lib/facebook";
 import type { Content, MediaUse, RichText } from "../../lib/content";
 import { External, PrimaryAction, ScrollProgress, SectionEntrances, TopicTabs, WebsiteHeader } from "./website-controls";
 
@@ -17,8 +18,13 @@ function Prose({ value }: { value: RichText }) {
   })}</p>)}</>;
 }
 
-export function Website({ content, preview = false }: { content: Content; preview?: boolean }) {
+export function Website({ content, preview = false, facebook = [] }: {
+  content: Content; preview?: boolean; facebook?: FacebookPost[];
+}) {
   const { about, header, identity, socialStrip, topics } = content;
+  const posts = facebook.length
+    ? facebook.map((post) => ({ ...post, avatar: null, photo: null }))
+    : socialStrip.posts;
   const organization = identity.organization || "Your organization";
   return <div className="public-site" id="top" tabIndex={-1}>
     <a className="skip-link" href="#main-content">Skip to content</a>
@@ -26,9 +32,9 @@ export function Website({ content, preview = false }: { content: Content; previe
     <main id="main-content" tabIndex={-1}>
       <section className="social-strip" aria-label="Social updates" data-section="social">
         <div className="site-container social-frame">
-          {socialStrip.posts.length > 0 && <ul className="social-rail" aria-label="Recent posts">
-            {socialStrip.posts.map((post) => <li key={post.id}>
-              <article className="post-card">
+          {posts.length > 0 && <ul className="social-rail" aria-label="Recent posts">
+            {posts.map((post) => <li key={post.id}>
+              <article className={facebook.length ? "post-card post-card-text" : "post-card"}>
                 <div className="post-copy">
                   <div className="post-author">
                     {post.avatar ? <Picture media={post.avatar} avatar /> : <span className="post-avatar" aria-hidden="true">{post.author[0]?.toUpperCase()}</span>}
@@ -41,7 +47,7 @@ export function Website({ content, preview = false }: { content: Content; previe
                   <p>{post.caption}</p>
                   <External href={post.url} className="post-link" label={`Read post by ${post.author} on ${post.date}`}>Read post</External>
                 </div>
-                <div className="post-image">{post.photo && <Picture media={post.photo} />}</div>
+                {!facebook.length && <div className="post-image">{post.photo && <Picture media={post.photo} />}</div>}
               </article>
             </li>)}
           </ul>}

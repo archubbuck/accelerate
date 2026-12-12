@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import type { Metadata } from "next";
+import { facebookPosts, syncFacebook } from "../lib/facebook";
 import { configuration } from "../lib/config";
 import { mediaPath } from "../lib/media-path";
 import { published, readState } from "../lib/store";
@@ -34,5 +36,9 @@ export default async function Home() {
   if (!live) return <main className="site-container" style={{ paddingBlock: 80 }}>
     <h1>Website setup</h1><p>This website will be available after its first publication.</p><a href="/admin">Open content workspace</a>
   </main>;
-  return <Website content={live.content} />;
+  const facebook = await facebookPosts(live.content);
+  if (process.env.VERCEL_ENV === "preview" && live.content.socialStrip.facebookConnection) {
+    after(async () => { await syncFacebook(); });
+  }
+  return <Website content={live.content} facebook={facebook} />;
 }
