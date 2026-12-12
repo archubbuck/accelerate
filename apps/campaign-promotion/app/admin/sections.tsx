@@ -24,10 +24,19 @@ export function IdentityFields({ value, update, assets }: Editor<"identity"> & A
       <Field label="Organization name" value={value.organization} onChange={(organization) => update({ ...value, organization })} max={100} />
     </div>
     <Multiline label="Organization description" value={value.description} onChange={(description) => update({ ...value, description })} max={200} />
+    {value.brand && <fieldset className="admin-group"><legend>Campaign colors</legend>
+      {([["navy", "Ink"], ["paper", "Background"], ["coral", "Accent"]] as const).map(([key, label]) =>
+        <Field key={key} label={label} value={value.brand![key]} max={7}
+          onChange={(color) => update({ ...value, brand: { ...value.brand!, [key]: color } })} />
+      )}
+    </fieldset>}
+    {!value.brand && <Button variant="outline" onClick={() => update({ ...value,
+      brand: { navy: "#20253b", paper: "#fbf7ef", coral: "#ff8991" },
+    })}>Set campaign colors</Button>}
     <MediaSelect label="Favicon" assets={assets} value={value.favicon} onChange={(favicon) => update({ ...value, favicon })} />
     <MediaSelect label="Default social image" assets={assets} value={value.shareImage} onChange={(shareImage) => update({ ...value, shareImage })} />
     <details><summary>Library logos</summary>
-      <p className="admin-hint">These logos are available in the media library. The public header has no logo slot.</p>
+      <p className="admin-hint">The campaign header uses the primary logo when one is selected.</p>
       <MediaSelect label="Logo" assets={assets} value={value.logo} onChange={(logo) => update({ ...value, logo })} />
       <MediaSelect label="Alternate logo" assets={assets} value={value.alternateLogo} onChange={(alternateLogo) => update({ ...value, alternateLogo })} />
     </details>
@@ -97,14 +106,33 @@ export function SocialFields({ value, update, assets }: Editor<"socialStrip"> & 
 }
 
 export function AboutFields({ value, update, assets }: Editor<"about"> & Assets) {
+  const campaign = value.campaign;
   return <>
+    <fieldset className="admin-group"><legend>Campaign homepage</legend>
+      {campaign ? <>
+        <Field label="Office and district" value={campaign.office} max={120}
+          onChange={(office) => update({ ...value, campaign: { ...campaign, office } })} />
+        <Field label="Tagline" value={campaign.tagline} max={120}
+          onChange={(tagline) => update({ ...value, campaign: { ...campaign, tagline } })} />
+        <Multiline label="Hero introduction" value={campaign.introduction} max={400}
+          onChange={(introduction) => update({ ...value, campaign: { ...campaign, introduction } })} />
+        {([["aboutLink", "Biography link"], ["issuesLink", "Issues link"], ["updatesLink", "Updates link"]] as const).map(([key, label]) =>
+          <Field key={key} label={label} value={campaign[key]} max={40}
+            onChange={(text) => update({ ...value, campaign: { ...campaign, [key]: text } })} />
+        )}
+        <MediaSelect label="Campaign poster" assets={assets} value={campaign.poster}
+          onChange={(poster) => update({ ...value, campaign: { ...campaign, poster } })} />
+      </> : <Button variant="outline" onClick={() => update({ ...value, campaign: {
+        office: "", tagline: "", introduction: "", aboutLink: "About", issuesLink: "Issues", updatesLink: "Updates", poster: null,
+      } })}>Use campaign homepage</Button>}
+    </fieldset>
     <div className="field-columns">
       <Field label="Eyebrow" value={value.eyebrow} onChange={(eyebrow) => update({ ...value, eyebrow })} max={24} />
       <Field label="Eyebrow emphasis" value={value.emphasis} onChange={(emphasis) => update({ ...value, emphasis })} max={75} />
     </div>
     <Field label="About heading" value={value.heading} onChange={(heading) => update({ ...value, heading })} max={100} />
     <RichField label="Biography" value={value.bio} onChange={(bio) => update({ ...value, bio })} />
-    <MediaSelect label="Portrait" assets={assets} value={value.portrait} onChange={(portrait) => update({ ...value, portrait })} />
+    <MediaSelect label="Portrait" assets={assets} value={value.portrait} focal onChange={(portrait) => update({ ...value, portrait })} />
     <Field label="Commitments heading" value={value.commitmentTitle} onChange={(commitmentTitle) => update({ ...value, commitmentTitle })} max={90} />
     <Collection label="Commitments" records={value.commitments} maximum={24}
       onChange={(commitments) => update({ ...value, commitments })} create={() => ({ ...newRecord(), text: "" })}
@@ -120,6 +148,8 @@ export function TopicsFields({ value, update }: Editor<"topics">) {
     <Collection label="Topics" records={value.items} maximum={12} onChange={(items) => update({ ...value, items })}
       create={() => ({ ...newRecord(), label: "", body: [] })} title={(item) => item.label} fields={(item, apply) => <>
         <Field label="Tab label" value={item.label} max={60} onChange={(label) => apply({ ...item, label })} />
+        <Multiline label="Homepage summary" value={item.summary ?? ""} max={320}
+          onChange={(summary) => apply({ ...item, summary })} />
         <RichField label="Tab content" value={item.body} onChange={(body) => apply({ ...item, body })} />
       </>} />
   </>;

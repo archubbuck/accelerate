@@ -17,7 +17,7 @@ function state(): State {
 }
 
 test("fixture sites validate independently and blank setup requires content", () => {
-  for (const preset of ["harborfield", "alder-trails"] as const) {
+  for (const preset of ["harborfield", "alder-trails", "sydnie"] as const) {
     const content = contentSchema.parse(initialContent(preset));
     assert.deepEqual(publicationIssues(publicationContent(content), "http://localhost:3000"), []);
   }

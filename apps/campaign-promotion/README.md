@@ -32,6 +32,12 @@ Use an independent PostgreSQL database per organization. The app initializes its
 
 Run `npm run typecheck`, `npm test`, and `npm run build`. Install Chromium via `npx playwright install chromium`. Set `WEBSITE_TEST_HARBORFIELD_DB` and `WEBSITE_TEST_ALDER_DB` to two empty PostgreSQL databases, then run `npm run test:browser`.
 
+## Sydnie campaign preview
+
+Set `SITE_ID=sydnie` and `SITE_PRESET=sydnie` on the Preview environment with a separate PostgreSQL database. The preset seeds the campaign's first content release. The identity, colors, office, tagline, portrait crop, poster, homepage issue summaries, donation link, and disclosure can be edited through the workspace. Facebook Page authorization is a separate site setting.
+
+The campaign copy and poster are based on the [Sydnie Hutchinson campaign site](https://sydniehutchinsonnchouse.com/). The hero portrait is a crop of the campaign poster and can be replaced with a standalone original in the workspace.
+
 ## Fixture media
 
 The posters use [St Mary's Lighthouse at high tide](https://commons.wikimedia.org/wiki/File:St_Mary%27s_Lighthouse_at_high_tide.jpg) by Garry Dawson and [Hoh Rain Forest at Olympic NP in WA](https://commons.wikimedia.org/wiki/File:Hoh_Rain_Forest_at_Olympic_NP_in_WA.jpg) by Jeff Hollett (jhvanwa), both CC0. The Topics backdrop uses crops and color treatments of those photos. The fixture marks and architectural linework were made for the demo.

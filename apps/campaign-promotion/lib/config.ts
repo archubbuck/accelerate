@@ -3,9 +3,9 @@ import { presets, type Preset } from "./fixtures";
 export function configuration() {
   const deploymentHost = process.env.VERCEL_ENV === "production"
     ? process.env.VERCEL_PROJECT_PRODUCTION_URL
-    : process.env.VERCEL_URL;
+    : process.env.VERCEL_BRANCH_URL ?? process.env.VERCEL_URL;
   const fallback = deploymentHost ? `https://${deploymentHost}` : "http://localhost:3000";
-  const origin = new URL(process.env.SITE_URL ?? fallback).origin;
+  const origin = new URL(process.env.SITE_URL || fallback).origin;
   const site = process.env.SITE_ID ?? "harborfield";
   const preset = process.env.SITE_PRESET ?? "harborfield";
   if (!/^[a-z0-9][a-z0-9-]{0,48}$/.test(site)) throw new Error("Invalid SITE_ID.");

@@ -21,7 +21,7 @@ function platformIcon(platform: Content["header"]["socials"][number]["platform"]
   return <span aria-hidden="true" className="network-instagram" />;
 }
 
-function Utilities({ header }: { header: Content["header"] }) {
+export function Utilities({ header }: { header: Content["header"] }) {
   return <>
     {header.contact && <a className="utility-email" href={`mailto:${header.contact.email}`}>{header.contact.label || header.contact.email}</a>}
     {header.socials.length > 0 && <ul className="utility-social">
@@ -83,6 +83,33 @@ export function WebsiteHeader({ header, name, preview }: { header: Content["head
           <Utilities header={header} />
         </details>}
       </nav>
+    </div>
+  </header>;
+}
+
+export function CampaignNavigation({ header, preview, name, wordmark, links }: {
+  header: Content["header"]; preview: boolean; name: string; wordmark: ReactNode;
+  links: { href: string; label: string }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const navId = useId();
+  return <header className="campaign-header" onKeyDown={(event) => {
+    if (event.key !== "Escape" || !open) return;
+    setOpen(false);
+    button.current?.focus();
+  }}>
+    <div className="site-container campaign-header-row">
+      <a className="campaign-wordmark" aria-label={name} href={hrefFor(header.home.destination, preview)}>{wordmark}</a>
+      <nav id={navId} className="campaign-nav" data-open={open} aria-label="Main navigation">
+        {links.map(({ href, label }) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}
+      </nav>
+      <PrimaryAction action={header.primary} preview={preview} />
+      {links.length > 0 && <button ref={button} type="button" className="campaign-menu"
+        aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls={navId}
+        onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">{open ? "×" : "☰"}</span>
+      </button>}
     </div>
   </header>;
 }

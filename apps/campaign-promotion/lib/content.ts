@@ -13,6 +13,11 @@ export const destination = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("home") }),
   z.object({ kind: z.literal("external"), url: httpsUrl }),
 ]);
+const campaignBrand = z.object({
+  navy: z.string().regex(/^#[0-9a-f]{6}$/i),
+  paper: z.string().regex(/^#[0-9a-f]{6}$/i),
+  coral: z.string().regex(/^#[0-9a-f]{6}$/i),
+});
 const action = z.object({ label: text(40).min(1), destination });
 const media = z.object({
   id: z.string().regex(/^(?:[a-z0-9-]{1,50}|[0-9a-f-]{36})$/),
@@ -46,6 +51,7 @@ export const contentSchema = z.object({
   schemaVersion: z.literal(1),
   identity: z.object({
     name: text(100), organization: text(100), description: text(200),
+    brand: campaignBrand.optional(),
     favicon: media.nullable(), logo: media.nullable(), alternateLogo: media.nullable(), shareImage: media.nullable(),
   }),
   header: z.object({
@@ -68,12 +74,17 @@ export const contentSchema = z.object({
   }),
   about: z.object({
     eyebrow: text(24), emphasis: text(75), heading: text(100), bio: rich(5000, 12),
+    campaign: z.object({
+      office: text(120), tagline: text(120), introduction: text(400),
+      aboutLink: text(40), issuesLink: text(40), updatesLink: text(40),
+      poster: media.nullable(),
+    }).optional(),
     portrait: media.nullable(), commitmentTitle: text(90),
     commitments: z.array(record.extend({ text: text(300) })).max(24),
   }),
   topics: z.object({
     eyebrow: text(100), heading: text(100),
-    items: z.array(record.extend({ label: text(60), body: rich(12000, 30) })).max(12),
+    items: z.array(record.extend({ label: text(60), summary: text(320).optional(), body: rich(12000, 30) })).max(12),
   }),
   seo: z.object({ defaults: seo, home: seo }),
 }).superRefine((content, ctx) => {
@@ -107,13 +118,13 @@ function included(item: { status: RecordStatus }) {
 export function mediaUses(content: Content) {
   return [
     content.identity.favicon, content.identity.logo, content.identity.alternateLogo, content.identity.shareImage,
-    content.about.portrait, content.seo.defaults.image, content.seo.home.image,
+    content.about.portrait, content.about.campaign?.poster ?? null, content.seo.defaults.image, content.seo.home.image,
     ...content.socialStrip.posts.flatMap(({ avatar, photo }) => [avatar, photo]),
   ].filter((value): value is MediaUse => value !== null);
 }
 
 export function publicMediaUses(content: Content) {
-  const identity = { ...content.identity, logo: null, alternateLogo: null };
+  const identity = { ...content.identity, logo: content.about.campaign ? content.identity.logo : null, alternateLogo: null };
   return mediaUses({ ...content, identity });
 }
 

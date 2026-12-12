@@ -1,9 +1,11 @@
 import { paragraphs, type Content, type MediaUse } from "./content";
 
-export const presets = ["harborfield", "alder-trails", "blank"] as const;
+export const presets = ["harborfield", "alder-trails", "sydnie", "blank"] as const;
 export type Preset = typeof presets[number];
 
 export const seedMedia = [
+  { id: "sydnie-portrait", title: "Sydnie Hutchinson portrait", alt: "Sydnie Hutchinson smiling", width: 510, height: 690 },
+  { id: "sydnie-poster", title: "Sydnie Hutchinson campaign poster", alt: "Sydnie Hutchinson for NC House District 108. Focused on the Future.", width: 900, height: 1273 },
   { id: "harborfield-poster", title: "Harborfield poster", alt: "Lighthouse and tidal shore on the Harborfield poster", width: 900, height: 1270 },
   { id: "alder-trails-poster", title: "Alder Trails poster", alt: "A moss-covered forest on the Alder Trails poster", width: 900, height: 1270 },
   { id: "harborfield-mark", title: "Harborfield lighthouse mark", alt: "Harborfield lighthouse mark", width: 96, height: 96 },
@@ -30,6 +32,67 @@ export function initialContent(preset: Preset): Content {
     seo: { defaults: { ...seo, index: false }, home: { ...seo } },
   };
   if (preset === "blank") return common;
+  if (preset === "sydnie") {
+    const name = "Sydnie Hutchinson";
+    const office = "NC House · District 108";
+    const tagline = "Focused on the Future";
+    const description = "As a paralegal, Sydnie has helped people through difficult moments and seen how laws affect their lives. She is running to improve the policies that shape daily life in Gaston County.";
+    const facebook = "https://www.facebook.com/people/Sydnie-Hutchinson-for-NC-House-108/61557177504020/";
+    const portrait = asset(seedMedia[0]);
+    const poster = asset(seedMedia[1]);
+    const commitments = [
+      "Make housing and everyday expenses more affordable in Gaston County.",
+      "Invest in Gaston County’s local economy.",
+      "Improve infrastructure and expand broadband access.",
+      "Protect reproductive healthcare decisions and limit legislative overreach.",
+      "Invest in public schools, teachers, and young people.",
+      "Oppose partisan gerrymandering and listen to constituents.",
+      "Make childcare more affordable in North Carolina.",
+      "Expand access to affordable, high-quality healthcare.",
+    ];
+    const issues = [
+      ["Public Education", "Invest in public schools, support teachers and school staff, and give students access to healthy school meals.",
+        "Sydnie supports equitable K–12 funding, livable wages and good benefits for educators, and universal healthy school lunches. She supports North Carolina’s obligation to provide every child with a sound basic education."],
+      ["Housing & Cost of Living", "Expand homeownership and affordable rentals, reduce homelessness, and address corporate purchases of single-family homes.",
+        "Sydnie cites her own experience struggling to afford a local apartment. She supports limiting large corporate purchases of single-family homes, particularly in Gaston County, and expanding both homeownership and affordable rental options."],
+      ["Healthcare", "Build on Medicaid expansion, address drug and hospital costs, and expand access to care in rural communities.",
+        "Sydnie supports hospital price transparency, more rural providers, and stronger mental health, behavioral health, and substance-use treatment services."],
+      ["Economic Growth", "", "Sydnie supports investing in workers and local businesses, supporting unions, lowering household costs, raising the minimum wage, and cutting taxes for working families."],
+      ["Fundamental Rights", "", "Sydnie opposes voter suppression, partisan gerrymandering, restrictions on reproductive healthcare, and discrimination against LGBTQ+ North Carolinians."],
+    ];
+    return {
+      ...common,
+      identity: { ...common.identity, name, organization: name, description, shareImage: poster,
+        brand: { navy: "#20253b", paper: "#fbf7ef", coral: "#ff8991" } },
+      header: {
+        ...common.header,
+        disclosure: "Paid for by The Committee to Elect Sydnie Hutchinson",
+        contact: { email: "sydniehutchinson.nchouse108@gmail.com", label: "Contact the campaign" },
+        socials: [
+          { platform: "LinkedIn", url: "https://www.linkedin.com/in/sydnie-hutchnison-830040138/", name: "" },
+          { platform: "Facebook", url: facebook, name: "" },
+          { platform: "Instagram", url: "https://www.instagram.com/sydniehutchinsonfornchouse108/", name: "" },
+        ],
+        primary: { label: "Donate", destination: { kind: "external", url: "https://secure.actblue.com/donate/committee-to-elect-sydnie-hutchinson-1" } },
+      },
+      socialStrip: { ...common.socialStrip, profile: facebook, profileLabel: "Follow the campaign on Facebook" },
+      about: {
+        ...common.about,
+        heading: "Meet Sydnie", eyebrow: "About Sydnie", portrait, commitmentTitle: "My Commitment to You",
+        bio: paragraphs(
+          "Sydnie Hutchinson has spent her career as a paralegal helping people through some of the most difficult periods in their lives. That work showed her firsthand how legislation can affect the people and communities it is meant to serve.",
+          "She is running for the North Carolina House to serve Gaston County and improve policies that make it harder for people and their communities to thrive.",
+        ),
+        campaign: { office, tagline, introduction: description, aboutLink: "Meet Sydnie", issuesLink: "Issues", updatesLink: "Updates", poster },
+        commitments: commitments.map((text, index) => ({ id: identifier(index + 1), status: "included", text })),
+      },
+      topics: {
+        eyebrow: "", heading: "My Views",
+        items: issues.map(([label, summary, body], index) => ({ id: identifier(index + 30), status: "included", label, summary, body: paragraphs(body) })),
+      },
+      seo: { ...common.seo, defaults: { ...common.seo.defaults, title: `${name} for NC House District 108`, description } },
+    };
+  }
   const harbor = preset === "harborfield";
   const organization = harbor ? "Harborfield Community Alliance" : "Alder Trails Foundation";
   const lead = harbor ? "A stronger waterfront, together" : "Keep the trails open for everyone";
@@ -52,8 +115,8 @@ export function initialContent(preset: Preset): Content {
     ["Outdoor learning", "Understanding how water, plants, and wildlife shape a trail helps people use it responsibly. We share field notes and hands-on activities for groups and individuals."],
     ["Trail maintenance", "We plan drainage, surface repairs, and seasonal work in consultation with local stewards. The goal is to keep routes usable while limiting unnecessary disturbance."],
   ];
-  const portrait = asset(seedMedia[harbor ? 0 : 1]);
-  const logo = asset(seedMedia[harbor ? 2 : 3]);
+  const portrait = asset(seedMedia[harbor ? 2 : 3]);
+  const logo = asset(seedMedia[harbor ? 4 : 5]);
   const example = harbor ? "https://example.org/harborfield" : "https://example.com/alder-trails";
   return {
     ...common,
