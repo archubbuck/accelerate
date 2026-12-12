@@ -187,6 +187,9 @@ export function Dashboard({ initial, role, username, social, facebook }: {
             </>}
           </div>}
         </section>}
+        {role === "owner" && !facebook.available && !draft.socialStrip.facebookConnection && <p className="admin-hint">
+          Automatic Facebook updates need a Meta app configured for this deployment. You can add individual published posts below.
+        </p>}
         <SocialFields value={draft.socialStrip} update={(value) => edit("socialStrip", value)} assets={state.assets} />
       </>;
       break;

@@ -179,17 +179,21 @@ function CampaignHomepage({ content, preview, facebook }: {
           </ul>}
         </div>
       </section>}
-      {featured && <section id="updates" className="campaign-updates" aria-labelledby="updates-heading">
+      {(featured || socialStrip.profile) && <section id="updates" className="campaign-updates" aria-labelledby="updates-heading">
         <div className="site-container">
-          <h2 id="updates-heading">Latest from the campaign</h2>
-          <div className="campaign-update-list">
+          <div className="campaign-section-heading">
+            <h2 id="updates-heading">Latest from the campaign</h2>
+            {featured && <a className="campaign-index-link" href={updatesPath}>View all updates <span aria-hidden="true">→</span></a>}
+          </div>
+          {featured ? <div className="campaign-update-list">
             <UpdateCard post={featured} featured archive={updatesPath} />
             {recent.map((post) => <UpdateCard key={post.id} post={post} archive={updatesPath} />)}
-          </div>
-          <a className="campaign-section-link" href={updatesPath}>View all updates</a>
+          </div> : socialStrip.profile && <External href={socialStrip.profile} className="campaign-index-link">
+            {socialStrip.profileLabel || "See posts on our social page"} <span aria-hidden="true">→</span>
+          </External>}
         </div>
       </section>}
-      {!featured && <span id="updates" />}
+      {!featured && !socialStrip.profile && <span id="updates" />}
       <CampaignParticipation content={content} preview={preview} />
       {!preview && socialStrip.facebookConnection && <CampaignRefresh />}
   </CampaignShell>;
@@ -206,7 +210,7 @@ function UpdateCard({ post, featured = false, archive }: { post: CampaignUpdate;
         {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(post.date))}
       </time>
     </p>
-    {!archive && post.photo && <Picture media={post.photo} />}
+    {post.photo && <Picture media={post.photo} />}
     <p>{archive ? excerpt : post.caption}</p>
     {archive
       ? <a href={`${archive}#${id}`}>Read update</a>
