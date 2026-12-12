@@ -19,10 +19,29 @@ const sizes = [[1440, "Desktop"], [820, "Tablet"], [390, "Phone"], [320, "Small 
 type Dialog = { kind: "publish" | "reload" } | { kind: "restore" | "revoke"; id: string };
 const editable: Area[] = ["Identity", "Header", "Social updates", "About", "Topics", "SEO"];
 
-export function Dashboard({ initial, role, username }: { initial: Workspace; role: Role; username: string }) {
+type FacebookPanel = {
+  available: boolean;
+  notice: string;
+  connection: { id: string; name: string; status: string; count: number; lastSuccess: string } | null;
+};
+const facebookNotices = new Map([
+  ["connected", "Facebook Page connected. Enable it in the draft, then publish to show it on the homepage."],
+  ["synced", "Facebook posts synced."],
+  ["skipped", "No sync ran. Check the connection status or try again after the current sync finishes."],
+  ["retry", "Facebook could not be reached. A later sync will retry."],
+  ["reconnect", "Facebook access expired or was revoked. Reconnect the Page."],
+  ["expired", "Facebook authorization expired. Start again from Social updates."],
+  ["cancelled", "Facebook authorization was cancelled."],
+  ["missing-page", "The test Page was unavailable. Check your Page access and allow both requested permissions."],
+  ["failed", "Facebook could not complete the connection."],
+]);
+
+export function Dashboard({ initial, role, username, social, facebook }: {
+  initial: Workspace; role: Role; username: string; social: boolean; facebook: FacebookPanel;
+}) {
   const [state, setState] = useState(initial);
   const [draft, setDraft] = useState(initial.draft);
-  const [area, setArea] = useState<Area>("Overview");
+  const [area, setArea] = useState<Area>(social ? "Social updates" : "Overview");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -33,6 +52,7 @@ export function Dashboard({ initial, role, username }: { initial: Workspace; rol
   const publishKey = useRef<string | null>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(state.draft);
   const live = state.revisions.find(({ id }) => id === state.live);
+  const facebookPage = facebook.connection;
 
   useEffect(() => {
     if (!dirty) return;
@@ -127,7 +147,40 @@ export function Dashboard({ initial, role, username }: { initial: Workspace; rol
       panel = <HeaderFields value={draft.header} update={(value) => edit("header", value)} />;
       break;
     case "Social updates":
-      panel = <SocialFields value={draft.socialStrip} update={(value) => edit("socialStrip", value)} assets={state.assets} />;
+      panel = <>
+        {role === "owner" && (facebook.available || draft.socialStrip.facebookConnection) && <section className="admin-stack">
+          <h2>Facebook Page</h2>
+          {facebookNotices.has(facebook.notice) && <p role="status">{facebookNotices.get(facebook.notice)}</p>}
+          {facebookPage && <>
+            <p>{facebookPage.name} · {facebookPage.count} cached posts.
+              Last successful sync <time dateTime={facebookPage.lastSuccess}>
+                {new Date(facebookPage.lastSuccess).toLocaleString("en-US", { timeZone: "UTC" })} UTC
+              </time>. {facebookPage.status === "reconnect" ? "Reconnect to resume syncing."
+                : facebookPage.status === "retry" ? "Waiting to retry." : ""}</p>
+            <label><input type="checkbox"
+              checked={draft.socialStrip.facebookConnection === facebookPage.id}
+              onChange={(event) => edit("socialStrip", { ...draft.socialStrip,
+                facebookConnection: event.target.checked ? facebookPage.id : null })} />
+              {" "}Show Facebook posts when available</label>
+          </>}
+          {!facebookPage && draft.socialStrip.facebookConnection && <Button variant="outline"
+            onClick={() => edit("socialStrip", { ...draft.socialStrip, facebookConnection: null })}>Remove feed from draft</Button>}
+          {facebook.available && <div className="admin-actions">
+            <form action="/api/facebook/connection?action=connect" method="post">
+              <Button type="submit" variant="outline" disabled={dirty}>{facebookPage ? "Reconnect Facebook" : "Connect Facebook"}</Button>
+            </form>
+            {facebookPage && <>
+              <form action="/api/facebook/connection?action=sync" method="post">
+                <Button type="submit" variant="outline" disabled={dirty}>Sync now</Button>
+              </form>
+              <form action="/api/facebook/connection?action=disconnect" method="post">
+                <Button type="submit" variant="outline" disabled={dirty}>Disconnect Facebook</Button>
+              </form>
+            </>}
+          </div>}
+        </section>}
+        <SocialFields value={draft.socialStrip} update={(value) => edit("socialStrip", value)} assets={state.assets} />
+      </>;
       break;
     case "About":
       panel = <AboutFields value={draft.about} update={(value) => edit("about", value)} assets={state.assets} />;
