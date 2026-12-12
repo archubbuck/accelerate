@@ -167,13 +167,16 @@ function CampaignHomepage({ content, preview, facebook }: {
       </section>
       {topics.items.length > 0 && <section id="issues" className="campaign-issues" aria-labelledby="topics-heading">
         <div className="site-container">
-          <h2 id="topics-heading">{topics.heading || campaign.issuesLink || "Issues"}</h2>
+          <div className="campaign-section-heading">
+            <h2 id="topics-heading">{topics.heading || campaign.issuesLink || "Issues"}</h2>
+            <a className="campaign-index-link" href={issuesPath}>View all issues <span aria-hidden="true">→</span></a>
+          </div>
           {summaries.length > 0 && <ul className="campaign-priorities">
             {summaries.map(({ id, label, summary }) => <li key={id}>
-              <h3><a href={`${issuesPath}#${issueAnchor(id)}`}>{label}</a></h3><p>{summary}</p>
+              <h3><a href={`${issuesPath}#${issueAnchor(id)}`}>{label}<span aria-hidden="true">→</span></a></h3>
+              <p>{summary}</p>
             </li>)}
           </ul>}
-          <a className="campaign-section-link" href={issuesPath}>View all issues</a>
         </div>
       </section>}
       {featured && <section id="updates" className="campaign-updates" aria-labelledby="updates-heading">
@@ -257,14 +260,26 @@ function CampaignParticipation({ content, preview }: { content: Content; preview
   const { contact } = content.header;
   const participation = content.about.campaign?.participation;
   const events = upcomingEvents(participation?.events ?? []);
-  if (!contact && !participation?.volunteer && !events.length && !participation?.voterResources.length) return null;
+  const voterResources = participation?.voterResources ?? [];
+  if (!contact && !participation?.volunteer && !events.length && !voterResources.length) return null;
   return <section className="campaign-participation" id="get-involved" aria-labelledby="participation-heading">
     <div className="site-container">
-      <h2 id="participation-heading">Get involved</h2>
-      {(contact || participation?.volunteer) && <div className="campaign-participation-actions">
-        {contact && <a href={`mailto:${contact.email}`} className="public-action">{contact.label || "Contact the campaign"}</a>}
-        {participation?.volunteer && <External href={participation.volunteer}>Volunteer signup</External>}
-      </div>}
+      <div className={voterResources.length ? "campaign-participation-grid" : undefined}>
+        <div>
+          <h2 id="participation-heading">Get involved</h2>
+          {(contact || participation?.volunteer) && <div className="campaign-participation-actions">
+            {contact && <a href={`mailto:${contact.email}`} className="public-action">{contact.label || "Contact the campaign"}</a>}
+            {participation?.volunteer && <External href={participation.volunteer}>Volunteer signup</External>}
+          </div>}
+        </div>
+        {voterResources.length > 0 && <div className="campaign-voter-panel">
+          <h3>Voter information</h3>
+          <ul className="campaign-voter-links">
+            {voterResources.map(({ label, url }, index) =>
+              <li key={`${url}-${index}`}><External href={url}>{label}<span aria-hidden="true">↗</span></External></li>)}
+          </ul>
+        </div>}
+      </div>
       {events.length > 0 && <div className="campaign-participation-group">
         <h3>Upcoming events</h3>
         <ul className="campaign-update-list campaign-event-list">
@@ -283,13 +298,7 @@ function CampaignParticipation({ content, preview }: { content: Content; preview
           </li>)}
         </ul>
       </div>}
-      {participation?.voterResources.length ? <div className="campaign-participation-group">
-        <h3>Voter information</h3>
-        <ul className="campaign-voter-links">
-          {participation.voterResources.map(({ label, url }, index) =>
-            <li key={`${url}-${index}`}><External href={url}>{label}</External></li>)}
-        </ul>
-      </div> : null}
+
     </div>
   </section>;
 }

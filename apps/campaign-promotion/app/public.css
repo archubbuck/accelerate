@@ -206,7 +206,7 @@ a { color: inherit; }
   display: block;
   border-radius: 10px 10px 0 0;
 }
-.campaign-story, .campaign-issues, .campaign-updates { padding-block: clamp(48px, 7vw, 86px); }
+.campaign-story, .campaign-updates { padding-block: clamp(48px, 7vw, 86px); }
 
 .campaign-site h2 { font-size: clamp(32px, 5vw, 53px); font-weight: 750; letter-spacing: -.055em; line-height: 1.05; margin-bottom: 20px; }
 .campaign-prose { max-width: 58ch; }
@@ -216,9 +216,35 @@ a { color: inherit; }
 .campaign-commitments summary { cursor: pointer; font-weight: 700; padding-block: 8px; }
 .campaign-commitments ul { padding: 12px 0 12px 20px; }
 .campaign-commitments li + li { margin-top: 8px; }
-.campaign-issues { background: color-mix(in srgb, var(--campaign-coral) 13%, var(--campaign-paper)); }
-.campaign-priorities { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.campaign-priorities li { padding: 22px; border-top: 4px solid var(--campaign-coral); background: var(--campaign-paper); }
+.campaign-issues {
+  padding-block: clamp(32px, 5vw, 64px);
+  border-top: 1px solid color-mix(in srgb, var(--campaign-navy) 14%, transparent);
+}
+.campaign-section-heading {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 8px 20px; margin-bottom: 20px;
+}
+.campaign-section-heading h2 { margin-bottom: 0; }
+.campaign-index-link { font-weight: 700; }
+.campaign-priorities {
+  list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(12px, 2vw, 22px);
+}
+.campaign-priorities li {
+  position: relative; display: grid; grid-template-rows: subgrid; grid-row: span 2;
+  row-gap: 10px; align-content: start; padding: clamp(14px, 2.25vw, 24px);
+  background: color-mix(in srgb, white 40%, var(--campaign-paper));
+  border: 1px solid color-mix(in srgb, var(--campaign-navy) 18%, transparent);
+  border-radius: 8px;
+}
+.campaign-priorities li h3 { margin: 0; }
+.campaign-priorities a, .campaign-voter-links a {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; text-decoration: none;
+}
+.campaign-priorities a::after { position: absolute; inset: 0; content: ""; }
+.campaign-priorities li:hover, .campaign-priorities li:focus-within { border-color: var(--campaign-navy); }
+.campaign-priorities a:hover, .campaign-voter-links a:hover { text-decoration: underline; }
+.campaign-priorities p { line-height: 1.5; }
 .campaign-site h3 { margin: 0 0 10px; font: 720 22px/1.15 var(--heading-font); letter-spacing: -.03em; }
 .campaign-updates .social-strip { margin-top: 18px; }
 .campaign-footer { background: var(--campaign-navy); color: var(--campaign-paper); padding-block: 28px; }
@@ -243,7 +269,8 @@ a { color: inherit; }
   .campaign-introduction { margin-top: 12px !important; }
   .campaign-portrait { width: min(100%, 420px); justify-self: center; }
   .campaign-portrait img { height: min(84vw, 400px); }
-  .campaign-priorities { grid-template-columns: 1fr; }
+  .campaign-priorities { grid-template-columns: 1fr; gap: 12px; }
+  .campaign-priorities li { grid-row: auto; grid-template-rows: auto auto; }
 }
 
 .campaign-subpage { padding-block: clamp(40px, 6vw, 76px); min-height: 55vh; }
@@ -251,7 +278,7 @@ a { color: inherit; }
 .campaign-issue-index {
   display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0; list-style: none; margin-bottom: 30px !important;
 }
-.campaign-issue-index a, .campaign-section-link, .campaign-priorities a { font-weight: 700; }
+.campaign-issue-index a, .campaign-section-link { font-weight: 700; }
 .campaign-issue {
   max-width: 760px; padding-block: 24px; border-top: 1px solid color-mix(in srgb, var(--campaign-navy) 20%, transparent);
 }
@@ -270,8 +297,17 @@ a { color: inherit; }
 }
 
 .campaign-participation {
-  padding-block: clamp(48px, 7vw, 86px);
-  background: color-mix(in srgb, var(--campaign-coral) 12%, var(--campaign-paper));
+  padding-block: clamp(32px, 5vw, 64px);
+  background: color-mix(in srgb, var(--campaign-coral) 10%, var(--campaign-paper));
+  border-top: 1px solid color-mix(in srgb, var(--campaign-navy) 14%, transparent);
+}
+.campaign-participation-grid {
+  display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  align-items: start; gap: clamp(20px, 4vw, 52px);
+}
+.campaign-voter-panel {
+  padding: clamp(16px, 2.5vw, 24px); background: var(--campaign-paper);
+  border: 1px solid color-mix(in srgb, var(--campaign-navy) 16%, transparent); border-radius: 8px;
 }
 .campaign-participation-actions, .campaign-event-links {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font-weight: 700;
@@ -281,8 +317,11 @@ a { color: inherit; }
 .campaign-event-list h4 { margin: 0; font: 720 19px/1.2 var(--heading-font); }
 .campaign-event-list .campaign-update-card { background: var(--campaign-paper); }
 .campaign-event-links { margin-top: auto; }
-.campaign-voter-links { display: grid; gap: 4px; max-width: 600px; }
-.campaign-voter-links a { display: inline-block; padding-block: 6px; font-weight: 650; }
+.campaign-voter-links li + li { border-top: 1px solid color-mix(in srgb, var(--campaign-navy) 14%, transparent); }
+.campaign-voter-links a { align-items: center; min-height: 44px; padding-block: 8px; font-weight: 650; line-height: 1.35; }
+@media (max-width: 720px) {
+  .campaign-participation-grid { grid-template-columns: 1fr; }
+}
 
 .campaign-nav a:hover { text-decoration: underline; }
 .campaign-admin-link { font-size: 14px; }
