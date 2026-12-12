@@ -65,6 +65,7 @@ a { color: inherit; }
 .post-badge { color: #fff; background: #1766cf; border-radius: 50%; width: 19px; height: 19px; flex: none; text-align: center; line-height: 20px; font-weight: 700; }
 .public-site .post-copy p { margin-block: 12px 4px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .post-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--navy); font-weight: 700; }
+.post-card-text { grid-template-columns: minmax(0, 1fr); }
 .post-image { background: var(--navy); }
 .post-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .about-section { padding-block: 120px; background: #fff url("/fixtures/linework.webp") center / cover no-repeat; }
