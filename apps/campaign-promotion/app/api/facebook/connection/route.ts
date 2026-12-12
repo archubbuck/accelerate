@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { currentAccount } from "../../../../lib/auth";
 import { configuration } from "../../../../lib/config";
 import { AppError, requireOwner } from "../../../../lib/store";
-import { disconnectFacebook, oauthCookie, oauthLifetime, startFacebook, syncFacebook } from "../../../../lib/facebook";
+import { disconnectFacebook, oauthCookie, oauthLifetime, startFacebook, subscribeFacebookWebhook, syncFacebook } from "../../../../lib/facebook";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -24,6 +24,8 @@ export async function POST(request: Request) {
     const back = new URL("/admin?section=social", origin);
     if (operation === "disconnect") {
       await disconnectFacebook();
+    } else if (operation === "subscribe") {
+      back.searchParams.set("facebook", await subscribeFacebookWebhook());
     } else if (operation === "sync") {
       back.searchParams.set("facebook", await syncFacebook(true));
     } else {

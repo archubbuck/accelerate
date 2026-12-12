@@ -45,3 +45,9 @@ The posters use [St Mary's Lighthouse at high tide](https://commons.wikimedia.or
 5. Publish a uniquely identifiable public post to the test Page. Verify that the homepage shows exactly one card with its matching source link within 15 minutes under scheduled polling, without a new CMS publish or manual sync. Then verify an edit, removal, and the manual-card fallback after disconnect.
 
 The test integration is configured for one Page per deployment. It keeps a recent 20-post snapshot and displays up to six text cards, including links to posts with attachments. Provider failures preserve the most recent verified snapshot for up to 24 hours. Verify the app's permissions and Meta data requirements before using this with customer accounts.
+
+### Enable instant Facebook updates
+
+Set a Preview-only `FACEBOOK_WEBHOOK_VERIFY_TOKEN` of at least 32 random characters. In the Meta app, subscribe the **Page** webhook object to the **feed** field. Use `https://<preview-branch-domain>/api/facebook/webhook` as the callback URL and use the same value for the verify token.
+
+Add `pages_manage_metadata` to the app. If using a Facebook Login for Business configuration, add it to that configuration as well. In **Social updates**, reconnect only the test Page to grant the new permission, then choose **Enable instant sync**. The route verifies Meta's signature, accepts events only for the configured Page, and immediately fetches eligible posts from Graph. Existing published feed settings do not require another publish. Keep periodic reconciliation available for delivery delays.

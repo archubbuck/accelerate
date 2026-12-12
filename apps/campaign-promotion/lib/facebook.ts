@@ -10,6 +10,11 @@ export const permissions = ["pages_show_list", "pages_read_engagement"];
 export const oauthCookie = "campaign_facebook_state";
 export const oauthLifetime = 600;
 
+export function facebookWebhookToken() {
+  const token = process.env.FACEBOOK_WEBHOOK_VERIFY_TOKEN;
+  return token && token.length >= 32 ? token : undefined;
+}
+
 const pageSchema = z.object({ id: z.string().regex(/^\d+$/), name: z.string().min(1), access_token: z.string().min(1) });
 const envelope = z.object({ data: z.array(z.unknown()), paging: z.object({
   next: z.string().optional(), cursors: z.object({ after: z.string().optional() }).optional(),
@@ -56,9 +61,12 @@ export async function startFacebook(owner: Account) {
       owner_stamp = EXCLUDED.owner_stamp, expires_at = EXCLUDED.expires_at, consumed = false
   `, [configuration().site, stateHash(state), owner.stamp]);
   const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`);
+  const requestedPermissions = facebookWebhookToken()
+    ? [...permissions, "pages_manage_metadata"]
+    : permissions;
   url.search = new URLSearchParams({
     client_id: settings.appId, redirect_uri: settings.redirect, state,
-    ...(settings.configId ? { config_id: settings.configId } : { scope: permissions.join(",") }),
+    ...(settings.configId ? { config_id: settings.configId } : { scope: requestedPermissions.join(",") }),
     response_type: "code",
   }).toString();
   return { url, state };
@@ -83,10 +91,11 @@ export class FacebookError extends Error {
   ) { super("Facebook request failed."); }
 }
 
-async function requestGraph(path: string, params: Record<string, string>, token?: string) {
+async function requestGraph(path: string, params: Record<string, string>, token?: string, method = "GET") {
   const url = new URL(path, graph);
   url.search = new URLSearchParams(params).toString();
   const result = await fetch(url, {
+    method,
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(6000),
   });
@@ -232,6 +241,30 @@ export async function facebookConnection() {
     FROM website_facebook_feed WHERE site_id = $1 AND page_id = $2
   `, [configuration().site, settings.pageId]);
   return rows[0] ?? null;
+}
+
+export async function subscribeFacebookWebhook() {
+  const settings = requireSettings();
+  if (!facebookWebhookToken()) return "webhook-unconfigured";
+  const { rows } = await storage().query<{ credential: string }>(`
+    SELECT credential FROM website_facebook_feed WHERE site_id = $1 AND page_id = $2
+  `, [configuration().site, settings.pageId]);
+  if (!rows[0]) return "webhook-reconnect";
+  try {
+    const token = unseal(rows[0].credential, settings.key, settings.pageId);
+    const result = z.object({ success: z.boolean() }).parse(await requestGraph(`${settings.pageId}/subscribed_apps`, {
+      subscribed_fields: "feed", appsecret_proof: appProof(token, settings.secret),
+    }, token, "POST"));
+    return result.success ? "webhook-enabled" : "webhook-failed";
+  } catch (error) {
+    if (error instanceof FacebookError && error.reconnect) return "webhook-reconnect";
+    if (error instanceof FacebookError) {
+      console.warn("Facebook Page subscription request failed.", {
+        status: error.status, code: error.providerCode, subcode: error.providerSubcode,
+      });
+    }
+    return "webhook-failed";
+  }
 }
 
 export async function disconnectFacebook() {

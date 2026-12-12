@@ -21,12 +21,17 @@ const editable: Area[] = ["Identity", "Header", "Social updates", "About", "Topi
 
 type FacebookPanel = {
   available: boolean;
+  webhookAvailable: boolean;
   notice: string;
   connection: { id: string; name: string; status: string; count: number; lastSuccess: string } | null;
 };
 const facebookNotices = new Map([
   ["connected", "Facebook Page connected. Enable it in the draft, then publish to show it on the homepage."],
   ["synced", "Facebook posts synced."],
+  ["webhook-enabled", "Facebook has subscribed this Page to instant sync."],
+  ["webhook-reconnect", "Reconnect Facebook and allow the Page metadata permission, then enable instant sync again."],
+  ["webhook-unconfigured", "The Facebook webhook is unavailable on this deployment."],
+  ["webhook-failed", "Facebook could not subscribe the Page. Check the app’s Page feed webhook settings and try again."],
   ["skipped", "No sync ran. Check the connection status or try again after the current sync finishes."],
   ["retry", "Facebook could not be reached. A later sync will retry."],
   ["reconnect", "Facebook access expired or was revoked. Reconnect the Page."],
@@ -170,6 +175,9 @@ export function Dashboard({ initial, role, username, social, facebook }: {
               <Button type="submit" variant="outline" disabled={dirty}>{facebookPage ? "Reconnect Facebook" : "Connect Facebook"}</Button>
             </form>
             {facebookPage && <>
+              {facebook.webhookAvailable && <form action="/api/facebook/connection?action=subscribe" method="post">
+                <Button type="submit" variant="outline" disabled={dirty}>Enable instant sync</Button>
+              </form>}
               <form action="/api/facebook/connection?action=sync" method="post">
                 <Button type="submit" variant="outline" disabled={dirty}>Sync now</Button>
               </form>
