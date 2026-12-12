@@ -95,6 +95,7 @@ export function Website({ content, preview = false, facebook = [] }: {
     </main>
     <SectionEntrances />
     <ScrollProgress />
+    {!preview && <footer className="site-container workspace-entry"><a href="/admin">Content admin</a></footer>}
   </div>;
 }
 
@@ -128,7 +129,8 @@ function CampaignShell({ content, preview, page, children }: {
     <footer className="campaign-footer">
       <div className="site-container">
         {header.disclosure && <p>{header.disclosure}</p>}
-        <Utilities header={header} />
+        <Utilities header={page === "home" ? { ...header, contact: null } : header} />
+        {!preview && <a className="campaign-admin-link" href="/admin">Content admin</a>}
       </div>
     </footer>
   </div>;
@@ -137,7 +139,7 @@ function CampaignShell({ content, preview, page, children }: {
 function CampaignHomepage({ content, preview, facebook }: {
   content: Content; preview: boolean; facebook: FacebookPost[];
 }) {
-  const { about, header, identity, socialStrip, topics } = content;
+  const { about, identity, socialStrip, topics } = content;
   const campaign = about.campaign!;
   const organization = identity.organization || "Your organization";
   const summaries = topics.items.filter(({ summary }) => summary).slice(0, 3);
@@ -152,10 +154,6 @@ function CampaignHomepage({ content, preview, facebook }: {
             <h1 id="campaign-heading">{organization}</h1>
             {campaign.tagline && <p className="campaign-tagline">{campaign.tagline}</p>}
             {campaign.introduction && <p className="campaign-introduction">{campaign.introduction}</p>}
-            <div className="campaign-hero-actions">
-              <PrimaryAction action={header.primary} preview={preview} />
-              {campaign.aboutLink && <a href="#about">{campaign.aboutLink}</a>}
-            </div>
           </div>
           {about.portrait && <div className="campaign-portrait"><Picture media={about.portrait} eager /></div>}
         </div>
@@ -166,10 +164,6 @@ function CampaignHomepage({ content, preview, facebook }: {
           <div className="campaign-prose"><Prose value={about.bio} /></div>
           {campaign.poster && <a className="campaign-poster" href={mediaPath(campaign.poster.id)} download>Download the campaign poster</a>}
         </div>
-        {about.commitments.length > 0 && <details className="campaign-commitments">
-          <summary>{about.commitmentTitle || "Our commitments"}</summary>
-          <ul>{about.commitments.map(({ id, text }) => <li key={id}>{text}</li>)}</ul>
-        </details>}
       </section>
       {topics.items.length > 0 && <section id="issues" className="campaign-issues" aria-labelledby="topics-heading">
         <div className="site-container">
@@ -179,18 +173,15 @@ function CampaignHomepage({ content, preview, facebook }: {
               <h3><a href={`${issuesPath}#${issueAnchor(id)}`}>{label}</a></h3><p>{summary}</p>
             </li>)}
           </ul>}
-          <div className="campaign-topic-details">
-            <h3>Explore the issues</h3>
-            <TopicTabs topics={topics.items} panels={topics.items.map(({ id, body }) => <Prose key={id} value={body} />)} />
-          </div>
+          <a className="campaign-section-link" href={issuesPath}>View all issues</a>
         </div>
       </section>}
       {featured && <section id="updates" className="campaign-updates" aria-labelledby="updates-heading">
         <div className="site-container">
           <h2 id="updates-heading">Latest from the campaign</h2>
           <div className="campaign-update-list">
-            <UpdateCard post={featured} featured />
-            {recent.map((post) => <UpdateCard key={post.id} post={post} />)}
+            <UpdateCard post={featured} featured archive={updatesPath} />
+            {recent.map((post) => <UpdateCard key={post.id} post={post} archive={updatesPath} />)}
           </div>
           <a className="campaign-section-link" href={updatesPath}>View all updates</a>
         </div>
@@ -201,16 +192,22 @@ function CampaignHomepage({ content, preview, facebook }: {
   </CampaignShell>;
 }
 
-function UpdateCard({ post, featured = false }: { post: CampaignUpdate; featured?: boolean }) {
-  return <article className="campaign-update-card">
+function UpdateCard({ post, featured = false, archive }: { post: CampaignUpdate; featured?: boolean; archive?: string }) {
+  const id = `update-${post.id}`;
+  const excerpt = post.caption.length > 140
+    ? `${post.caption.slice(0, 140).replace(/\s+\S*$/, "")}…`
+    : post.caption;
+  return <article className="campaign-update-card" id={archive ? undefined : id}>
     <p className="campaign-update-meta">
       {featured ? "Featured · " : ""}{post.source} · <time dateTime={post.date}>
         {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(post.date))}
       </time>
     </p>
-    {post.photo && <Picture media={post.photo} />}
-    <p>{post.caption}</p>
-    <External href={post.url} label={`Read update by ${post.author} on ${post.date}`}>Read original update</External>
+    {!archive && post.photo && <Picture media={post.photo} />}
+    <p>{archive ? excerpt : post.caption}</p>
+    {archive
+      ? <a href={`${archive}#${id}`}>Read update</a>
+      : <External href={post.url} label={`Read update by ${post.author} on ${post.date}`}>Read original update</External>}
   </article>;
 }
 
@@ -224,12 +221,15 @@ export function CampaignIssues({ content, preview = false }: { content: Content;
           <li key={id}><a href={`#${issueAnchor(id)}`}>{label}</a></li>
         )}</ul>
       </nav>}
-      {topics.items.map(({ id, label, summary, body }) => <section key={id} id={issueAnchor(id)}
+      {topics.items.map(({ id, label, body }) => <section key={id} id={issueAnchor(id)}
         aria-labelledby={`${issueAnchor(id)}-heading`} className="campaign-issue">
         <h2 id={`${issueAnchor(id)}-heading`}>{label}</h2>
-        {summary && <p className="campaign-issue-summary">{summary}</p>}
         <div className="campaign-prose"><Prose value={body} /></div>
       </section>)}
+      {about.commitments.length > 0 && <details className="campaign-commitments campaign-issue">
+        <summary>{about.commitmentTitle || "Our commitments"}</summary>
+        <ul>{about.commitments.map(({ id, text }) => <li key={id}>{text}</li>)}</ul>
+      </details>}
     </div>
   </CampaignShell>;
 }

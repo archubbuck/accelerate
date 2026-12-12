@@ -15,6 +15,7 @@ export type Revision = { id: string; sequence: number; at: string; by: string; s
 export type Audit = { at: string; by: string; action: string };
 export type State = {
   version: number;
+  consumedOwnerSetups?: Record<string, number>;
   draftVersion: number;
   draft: Content;
   source: string | null;

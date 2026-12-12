@@ -67,3 +67,5 @@ For an authorized campaign Page, set `FACEBOOK_PAGE_ID` on its isolated deployme
 ### Get involved
 
 The campaign layout uses the contact from Header. In Get involved, editors can add an approved volunteer signup URL, official voter resources, and optional events. Events accept either dates or ISO timestamps with a UTC offset. All-day end dates are inclusive in the editor. Published events can include an RSVP destination and download an iCalendar file. The campaign site sends visitors to the approved signup provider for the form, confirmation, and submission handling.
+
+Use **Content admin** in the public footer to sign in to the existing workspace. The homepage shows issue summaries and short update excerpts. Full policy statements and commitments are on Issues, and full updates are on Updates.

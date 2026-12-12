@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import { configuration } from "../../../lib/config";
 import { contentSchema, mediaUses } from "../../../lib/content";
+import { setupPreviewOwner } from "../../../lib/owner-setup";
 import { cookieName, currentAccount, signIn } from "../../../lib/auth";
 import {
   AppError, assertMedia, change, passwordHash, passwordMatches, publish, published, readState,
@@ -25,6 +26,7 @@ const metadata = {
 const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("login"), username, password: z.string().max(256) }),
   z.object({ type: z.literal("logout") }),
+  z.object({ type: z.literal("setupOwner"), token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: z.string().min(16).max(256) }),
   z.object({ type: z.literal("save"), expected: version, content: contentSchema }),
   z.object({ type: z.literal("publish"), expected: version, live: z.uuid().nullable(), key: z.uuid() }),
   z.object({ type: z.literal("restore"), expected: version, revision: z.uuid() }),
@@ -170,6 +172,11 @@ export async function POST(request: Request) {
     }
     const data = action.parse(await readJson(request));
     if (data.type === "login") return login(data).catch(handle);
+    if (data.type === "setupOwner") {
+      await setupPreviewOwner(data.token, data.password);
+      (await cookies()).delete(cookieName);
+      return json({ ok: true });
+    }
     if (data.type === "logout") {
       (await cookies()).delete(cookieName);
       return json({ ok: true });
