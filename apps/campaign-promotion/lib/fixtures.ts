@@ -1,3 +1,4 @@
+import { northCarolinaVoterResources } from "./campaign-participation";
 import { sydnieIssueDetails } from "./sydnie-issues";
 import { paragraphs, type Content, type MediaUse } from "./content";
 
@@ -81,7 +82,8 @@ export function initialContent(preset: Preset): Content {
           "Sydnie Hutchinson has spent her career as a paralegal helping people through some of the most difficult periods in their lives. That work showed her firsthand how legislation can affect the people and communities it is meant to serve.",
           "She is running for the North Carolina House to serve Gaston County and improve policies that make it harder for people and their communities to thrive.",
         ),
-        campaign: { office, tagline, introduction: description, aboutLink: "Meet Sydnie", issuesLink: "Issues", updatesLink: "Updates", poster },
+        campaign: { office, tagline, introduction: description, aboutLink: "Meet Sydnie", issuesLink: "Issues", updatesLink: "Updates", poster,
+          participation: { volunteer: null, voterResources: northCarolinaVoterResources, events: [] } },
         commitments: commitments.map((text, index) => ({ id: identifier(index + 1), status: "included", text })),
       },
       topics: {

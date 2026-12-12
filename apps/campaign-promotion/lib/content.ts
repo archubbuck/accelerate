@@ -37,6 +37,21 @@ const rich = (total: number, max: number) => z.array(z.array(span).min(1).max(10
     `Use at most ${total} characters.`);
 export type RichText = z.infer<ReturnType<typeof rich>>;
 const record = z.object({ id: z.uuid(), status: z.enum(["draft", "included", "archived"]) });
+const eventDate = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
+const campaignEvent = record.extend({
+  title: text(100), location: text(200), description: text(600),
+  start: z.union([eventDate, z.literal("")]),
+  end: z.union([eventDate, z.literal("")]),
+  rsvp: httpsUrl.nullable(),
+});
+const participation = z.object({
+  volunteer: httpsUrl.nullable(),
+  voterResources: z.array(z.object({ label: text(80).min(1), url: httpsUrl })).max(6),
+  events: z.array(campaignEvent).max(24),
+});
+export type CampaignEvent = z.infer<typeof campaignEvent>;
+export type Participation = z.infer<typeof participation>;
+
 const seo = z.object({
   title: text(80),
   description: text(320),
@@ -79,6 +94,7 @@ export const contentSchema = z.object({
       office: text(120), tagline: text(120), introduction: text(400),
       aboutLink: text(40), issuesLink: text(40), updatesLink: text(40),
       poster: media.nullable(),
+      participation: participation.optional(),
     }).optional(),
     portrait: media.nullable(), commitmentTitle: text(90),
     commitments: z.array(record.extend({ text: text(300) })).max(24),
@@ -93,6 +109,7 @@ export const contentSchema = z.object({
     ["socialStrip", "posts", content.socialStrip.posts],
     ["about", "commitments", content.about.commitments],
     ["topics", "items", content.topics.items],
+    ["about", "campaign", content.about.campaign?.participation?.events ?? []],
   ] as const;
   for (const [section, field, records] of collections) {
     if (new Set(records.map(({ id }) => id)).size !== records.length) {
@@ -109,6 +126,8 @@ export function publicationContent(content: Content): Content {
   snapshot.socialStrip.posts = snapshot.socialStrip.posts.filter(included).slice(0, content.about.campaign ? 30 : 5);
   snapshot.about.commitments = snapshot.about.commitments.filter(included);
   snapshot.topics.items = snapshot.topics.items.filter(included);
+  const participation = snapshot.about.campaign?.participation;
+  if (participation) participation.events = participation.events.filter(included);
   return snapshot;
 }
 
@@ -143,6 +162,15 @@ export function publicationIssues(content: Content, origin: string) {
   }
   if (content.socialStrip.posts.some(({ author, caption, photo }) => !author || !caption || (photo && !photo.alt))) {
     issues.push("Complete the included posts and provide alternative text for post photos.");
+  }
+  for (const event of content.about.campaign?.participation?.events ?? []) {
+    if (!event.title || !event.location || !event.start) {
+      issues.push("Enter a title, location and start date for each included event.");
+    }
+    if (event.end && (!event.start || (event.start.length === 10) !== (event.end.length === 10)
+        || Date.parse(event.end) <= Date.parse(event.start))) {
+      issues.push("Use matching date formats and an end date or time after the start for each included event.");
+    }
   }
   if ([content.seo.defaults.canonical, content.seo.home.canonical].some((url) => {
     if (!url) return false;

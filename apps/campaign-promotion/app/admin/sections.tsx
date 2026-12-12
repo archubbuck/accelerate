@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@acceleratorsdk/react/components";
-import type { Content, Destination, RecordStatus } from "../../lib/content";
+import type { Content, Destination, Participation, RecordStatus } from "../../lib/content";
 import type { Asset } from "../../lib/store";
 import { Collection, Field, MediaSelect, Multiline, RichField, SelectField } from "./editor-controls";
 
@@ -142,6 +142,49 @@ export function AboutFields({ value, update, assets }: Editor<"about"> & Assets)
       onChange={(commitments) => update({ ...value, commitments })} create={() => ({ ...newRecord(), text: "" })}
       title={(item) => item.text}
       fields={(item, apply) => <Multiline label="Commitment text" value={item.text} max={300} onChange={(text) => apply({ ...item, text })} />} />
+  </>;
+}
+
+export function ParticipationFields({ value, update }: Editor<"about">) {
+  const campaign = value.campaign;
+  if (!campaign) return <p>Enable the campaign homepage in About to manage participation.</p>;
+  const participation = campaign.participation ?? { volunteer: null, voterResources: [], events: [] };
+  function edit(patch: Partial<Participation>) {
+    update({ ...value, campaign: { ...campaign!, participation: { ...participation, ...patch } } });
+  }
+  return <>
+    <fieldset className="admin-group"><legend>Volunteer signup</legend>
+      <Field label="Volunteer form URL" type="url" value={participation.volunteer ?? ""}
+        onChange={(volunteer) => edit({ volunteer: volunteer || null })} />
+      <p className="admin-hint">Link to the campaign’s approved signup form.</p>
+    </fieldset>
+    <fieldset className="admin-group"><legend>Voter information</legend>
+      {participation.voterResources.map((resource, index) => <div className="field-columns" key={index}>
+        <Field label={`Resource ${index + 1} label`} value={resource.label} max={80}
+          onChange={(label) => edit({ voterResources: participation.voterResources.map((item, position) =>
+            index === position ? { ...item, label } : item) })} />
+        <Field label={`Resource ${index + 1} URL`} type="url" value={resource.url}
+          onChange={(url) => edit({ voterResources: participation.voterResources.map((item, position) =>
+            index === position ? { ...item, url } : item) })} />
+        <Button variant="ghost" onClick={() => edit({ voterResources: participation.voterResources.filter((_, position) => position !== index) })}>
+          Remove resource {index + 1}
+        </Button>
+      </div>)}
+      <Button variant="outline" disabled={participation.voterResources.length >= 6}
+        onClick={() => edit({ voterResources: [...participation.voterResources, { label: "", url: "" }] })}>Add voter resource</Button>
+    </fieldset>
+    <Collection label="Events" records={participation.events} maximum={24} onChange={(events) => edit({ events })}
+      create={() => ({ ...newRecord(), status: "draft", title: "", location: "", description: "", start: "", end: "", rsvp: null })}
+      title={(event) => event.title} fields={(event, apply) => <>
+        <Field label="Event title" value={event.title} max={100} onChange={(title) => apply({ ...event, title })} />
+        <Field label="Location" value={event.location} max={200} onChange={(location) => apply({ ...event, location })} />
+        <Multiline label="Description" value={event.description} max={600} onChange={(description) => apply({ ...event, description })} />
+        <Field label="Start date or time" value={event.start} placeholder="2027-01-15 or 2027-01-15T18:00-05:00"
+          onChange={(start) => apply({ ...event, start })} />
+        <Field label="End date or time" value={event.end} placeholder="Optional. Use the same format as the start."
+          onChange={(end) => apply({ ...event, end })} />
+        <Field label="RSVP URL" type="url" value={event.rsvp ?? ""} onChange={(rsvp) => apply({ ...event, rsvp: rsvp || null })} />
+      </>} />
   </>;
 }
 

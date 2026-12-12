@@ -277,3 +277,18 @@ a { color: inherit; }
 @media (max-width: 720px) {
   .campaign-update-list { grid-template-columns: minmax(0, 1fr); }
 }
+
+.campaign-participation {
+  padding-block: clamp(48px, 7vw, 86px);
+  background: color-mix(in srgb, var(--campaign-coral) 12%, var(--campaign-paper));
+}
+.campaign-participation-actions, .campaign-event-links {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font-weight: 700;
+}
+.campaign-participation-group { margin-top: 28px; }
+.campaign-event-list, .campaign-voter-links { list-style: none; padding: 0; }
+.campaign-event-list h4 { margin: 0; font: 720 19px/1.2 var(--heading-font); }
+.campaign-event-list .campaign-update-card { background: var(--campaign-paper); }
+.campaign-event-links { margin-top: auto; }
+.campaign-voter-links { display: grid; gap: 4px; max-width: 600px; }
+.campaign-voter-links a { display: inline-block; padding-block: 6px; font-weight: 650; }

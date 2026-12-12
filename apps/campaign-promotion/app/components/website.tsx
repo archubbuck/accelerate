@@ -1,3 +1,4 @@
+import { eventCalendar, eventDateLabel, upcomingEvents } from "../../lib/campaign-participation";
 import type { CSSProperties, ReactNode } from "react";
 import { mediaPath, mediaSources } from "../../lib/media-path";
 import { campaignUpdates, issueAnchor, type CampaignUpdate } from "../../lib/campaign-content";
@@ -104,10 +105,14 @@ function CampaignShell({ content, preview, page, children }: {
   const campaign = about.campaign!;
   const organization = identity.organization || "Your organization";
   const home = preview ? "/admin/preview" : "/";
+  const participation = campaign.participation;
+  const hasParticipation = header.contact || participation?.volunteer || participation?.voterResources.length
+    || upcomingEvents(participation?.events ?? []).length;
   const links = [
     { href: page === "home" ? "#about" : `${home}#about`, label: campaign.aboutLink },
     { href: preview ? `${home}/issues` : "/issues", label: topics.items.length ? campaign.issuesLink : "" },
     { href: preview ? `${home}/updates` : "/updates", label: campaign.updatesLink },
+    { href: page === "home" ? "#get-involved" : `${home}#get-involved`, label: hasParticipation ? "Get involved" : "" },
   ].filter(({ label }) => label);
   const brandStyle = identity.brand ? {
     "--campaign-navy": identity.brand.navy,
@@ -191,6 +196,7 @@ function CampaignHomepage({ content, preview, facebook }: {
         </div>
       </section>}
       {!featured && <span id="updates" />}
+      <CampaignParticipation content={content} preview={preview} />
       {!preview && socialStrip.facebookConnection && <CampaignRefresh />}
   </CampaignShell>;
 }
@@ -245,4 +251,45 @@ export function CampaignArchive({ content, facebook, preview = false }: {
     </div>
     {!preview && socialStrip.facebookConnection && <CampaignRefresh />}
   </CampaignShell>;
+}
+
+function CampaignParticipation({ content, preview }: { content: Content; preview: boolean }) {
+  const { contact } = content.header;
+  const participation = content.about.campaign?.participation;
+  const events = upcomingEvents(participation?.events ?? []);
+  if (!contact && !participation?.volunteer && !events.length && !participation?.voterResources.length) return null;
+  return <section className="campaign-participation" id="get-involved" aria-labelledby="participation-heading">
+    <div className="site-container">
+      <h2 id="participation-heading">Get involved</h2>
+      {(contact || participation?.volunteer) && <div className="campaign-participation-actions">
+        {contact && <a href={`mailto:${contact.email}`} className="public-action">{contact.label || "Contact the campaign"}</a>}
+        {participation?.volunteer && <External href={participation.volunteer}>Volunteer signup</External>}
+      </div>}
+      {events.length > 0 && <div className="campaign-participation-group">
+        <h3>Upcoming events</h3>
+        <ul className="campaign-update-list campaign-event-list">
+          {events.map((event) => <li key={event.id} className="campaign-update-card">
+            <h4>{event.title}</h4>
+            <time dateTime={event.start}>{eventDateLabel(event.start)}</time>
+            {event.end && <p>Ends <time dateTime={event.end}>{eventDateLabel(event.end)}</time></p>}
+            <p>{event.location}</p>
+            {event.description && <p>{event.description}</p>}
+            <div className="campaign-event-links">
+              {event.rsvp && <External href={event.rsvp} label={`RSVP for ${event.title}`}>RSVP</External>}
+              <a download="campaign-event.ics" aria-label={`Add ${event.title} to calendar`} href={preview
+                ? `data:text/calendar;charset=utf-8,${encodeURIComponent(eventCalendar(event, "https://preview.invalid", new Date().toISOString()))}`
+                : `/events/${event.id}/calendar`}>Add to calendar</a>
+            </div>
+          </li>)}
+        </ul>
+      </div>}
+      {participation?.voterResources.length ? <div className="campaign-participation-group">
+        <h3>Voter information</h3>
+        <ul className="campaign-voter-links">
+          {participation.voterResources.map(({ label, url }, index) =>
+            <li key={`${url}-${index}`}><External href={url}>{label}</External></li>)}
+        </ul>
+      </div> : null}
+    </div>
+  </section>;
 }
