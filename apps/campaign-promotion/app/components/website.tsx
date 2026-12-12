@@ -276,7 +276,7 @@ function CampaignParticipation({ content, preview }: { content: Content; preview
           <h3>Voter information</h3>
           <ul className="campaign-voter-links">
             {voterResources.map(({ label, url }, index) =>
-              <li key={`${url}-${index}`}><External href={url}>{label}<span aria-hidden="true">↗</span></External></li>)}
+              <li key={`${url}-${index}`}><External href={url}>{label}<span aria-hidden="true">→</span></External></li>)}
           </ul>
         </div>}
       </div>

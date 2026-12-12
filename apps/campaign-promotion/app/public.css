@@ -237,7 +237,7 @@ a { color: inherit; }
   border: 1px solid color-mix(in srgb, var(--campaign-navy) 18%, transparent);
   border-radius: 8px;
 }
-.campaign-priorities li h3 { margin: 0; }
+.campaign-priorities li h3 { margin: 0; font-size: clamp(18px, 2.4vw, 22px); }
 .campaign-priorities a, .campaign-voter-links a {
   display: flex; align-items: baseline; justify-content: space-between; gap: 10px; text-decoration: none;
 }
@@ -319,6 +319,7 @@ a { color: inherit; }
 .campaign-event-links { margin-top: auto; }
 .campaign-voter-links li + li { border-top: 1px solid color-mix(in srgb, var(--campaign-navy) 14%, transparent); }
 .campaign-voter-links a { align-items: center; min-height: 44px; padding-block: 8px; font-weight: 650; line-height: 1.35; }
+.campaign-voter-links a span { transform: rotate(-45deg); }
 @media (max-width: 720px) {
   .campaign-participation-grid { grid-template-columns: 1fr; }
 }
