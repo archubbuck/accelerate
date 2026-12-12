@@ -11,7 +11,9 @@ export const oauthCookie = "campaign_facebook_state";
 export const oauthLifetime = 600;
 
 const pageSchema = z.object({ id: z.string().regex(/^\d+$/), name: z.string().min(1), access_token: z.string().min(1) });
-const envelope = z.object({ data: z.array(z.unknown()) });
+const envelope = z.object({ data: z.array(z.unknown()), paging: z.object({
+  next: z.string().optional(), cursors: z.object({ after: z.string().optional() }).optional(),
+}).optional() });
 const providerPost = z.object({
   id: z.string().min(1), message: z.string().optional(), created_time: z.string(), permalink_url: z.string(),
 });
@@ -68,8 +70,14 @@ export async function consumeFacebookState(state: string) {
   return rows[0]?.owner_stamp;
 }
 
-class FacebookError extends Error {
-  constructor(readonly reconnect: boolean) { super("Facebook request failed."); }
+export class FacebookError extends Error {
+  constructor(
+    readonly reconnect: boolean,
+    readonly operation: string,
+    readonly status: number,
+    readonly providerCode?: number,
+    readonly providerSubcode?: number,
+  ) { super("Facebook request failed."); }
 }
 
 async function requestGraph(path: string, params: Record<string, string>, token?: string) {
@@ -80,10 +88,14 @@ async function requestGraph(path: string, params: Record<string, string>, token?
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(6000),
   });
   const data: unknown = await result.json();
-  const error = z.object({ error: z.object({ code: z.number() }) }).safeParse(data);
-  if (!result.ok || error.success) throw new FacebookError(
-    result.status === 401 || (error.success && [10, 190, 200].includes(error.data.error.code)),
-  );
+  const error = z.object({ error: z.object({ code: z.number(), error_subcode: z.number().optional() }) }).safeParse(data);
+  if (!result.ok || error.success) {
+    const providerError = error.success ? error.data.error : undefined;
+    const code = providerError?.code;
+    const operation = path.replace(/^\d+/, "page");
+    throw new FacebookError(result.status === 401 || (code !== undefined && [10, 190, 200].includes(code)),
+      operation, result.status, code, providerError?.error_subcode);
+  }
   return data;
 }
 
@@ -149,14 +161,40 @@ export async function connectFacebook(code: string, ownerStamp: string, state: s
     client_id: settings.appId, client_secret: settings.secret, grant_type: "fb_exchange_token",
     fb_exchange_token: short.access_token,
   }));
-  const resultForPage = await requestGraph(settings.pageId, {
-    fields: "id,name,access_token", appsecret_proof: appProof(long.access_token, settings.secret),
-  }, long.access_token);
-  const candidate = pageSchema.safeParse(resultForPage);
-  if (!candidate.success || candidate.data.id !== settings.pageId) {
-    throw new AppError(403, "Facebook did not grant access to the configured test Page. Check access to the Page and approve both permissions.");
+  const proof = appProof(long.access_token, settings.secret);
+  let page: z.infer<typeof pageSchema> | undefined;
+  let after: string | undefined;
+  for (let batch = 0; batch < 3; batch++) {
+    const accounts = envelope.parse(await requestGraph("me/accounts", {
+      fields: "id,name,access_token", limit: "100", appsecret_proof: proof, ...(after ? { after } : {}),
+    }, long.access_token));
+    for (const entry of accounts.data) {
+      const candidate = pageSchema.safeParse(entry);
+      if (candidate.success && candidate.data.id === settings.pageId) {
+        page = candidate.data;
+        break;
+      }
+    }
+    after = accounts.paging?.next ? accounts.paging.cursors?.after : undefined;
+    if (page || !after) break;
   }
-  const page = candidate.data;
+  if (!page) {
+    try {
+      const candidate = pageSchema.safeParse(await requestGraph(settings.pageId, {
+        fields: "id,name,access_token", appsecret_proof: proof,
+      }, long.access_token));
+      if (candidate.success && candidate.data.id === settings.pageId) page = candidate.data;
+    } catch (error) {
+      if (error instanceof FacebookError && error.status === 400) {
+        console.warn("Facebook did not return the configured Page.", {
+          status: error.status, code: error.providerCode, subcode: error.providerSubcode,
+        });
+      } else {
+        throw error;
+      }
+    }
+  }
+  if (!page) throw new AppError(403, "Facebook did not grant access to the configured test Page.");
   const posts = await fetchPosts(page.id, page.name, page.access_token, settings.secret);
   const result = await storage().query(`
     INSERT INTO website_facebook_feed

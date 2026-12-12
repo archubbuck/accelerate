@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { configuration } from "../../../../lib/config";
-import { connectFacebook, consumeFacebookState, oauthCookie } from "../../../../lib/facebook";
+import { connectFacebook, consumeFacebookState, FacebookError, oauthCookie } from "../../../../lib/facebook";
 import { AppError, readState } from "../../../../lib/store";
 
 function result(status: string) {
@@ -35,7 +35,13 @@ export async function GET(request: Request) {
     return result("connected");
   } catch (error) {
     if (error instanceof AppError && error.status === 403) return result("missing-page");
-    console.error("Facebook authorization failed.");
+    if (error instanceof FacebookError) {
+      console.error("Facebook Graph rejected authorization.", {
+        operation: error.operation, status: error.status, code: error.providerCode, subcode: error.providerSubcode,
+      });
+    } else {
+      console.error("Facebook authorization failed.", { type: error instanceof Error ? error.name : "Unknown" });
+    }
     return result("failed");
   }
 }
