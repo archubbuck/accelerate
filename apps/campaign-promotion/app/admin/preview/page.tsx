@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentAccount } from "../../../lib/auth";
 import { publicationContent } from "../../../lib/content";
-import { facebookPosts } from "../../../lib/facebook";
+import { campaignFacebook } from "../../components/campaign-facebook";
 import { readState } from "../../../lib/store";
 import { Website } from "../../components/website";
 
@@ -10,6 +10,7 @@ export const metadata = { title: "Draft preview", robots: { index: false, follow
 
 export default async function Preview() {
   if (!(await currentAccount())) redirect("/admin/login");
-  const content = publicationContent((await readState()).draft);
-  return <Website content={content} facebook={await facebookPosts(content, content.about.campaign ? 20 : 6)} preview />;
+  const state = await readState();
+  const content = publicationContent(state.draft);
+  return <Website content={content} facebook={await campaignFacebook(content, state, true)} preview />;
 }

@@ -21,12 +21,14 @@ const editable: Area[] = ["Identity", "Header", "Social updates", "About", "Topi
 
 type FacebookPanel = {
   available: boolean;
+  settings: { pageId: string; appId: string; configId: string; redirect: string; savedInWorkspace: boolean } | null;
   webhookAvailable: boolean;
   notice: string;
   connection: { id: string; name: string; status: string; count: number; lastSuccess: string } | null;
 };
 const facebookNotices = new Map([
-  ["connected", "Facebook Page connected. Enable it in the draft, then publish to show it on the homepage."],
+  ["connected", "Facebook Page connected."],
+  ["settings-saved", "Meta app settings saved. Select Connect Facebook to authorize the Page."],
   ["synced", "Facebook posts synced."],
   ["webhook-enabled", "Facebook has subscribed this Page to instant sync."],
   ["webhook-reconnect", "Reconnect Facebook and allow the Page metadata permission, then enable instant sync again."],
@@ -37,7 +39,7 @@ const facebookNotices = new Map([
   ["reconnect", "Facebook access expired or was revoked. Reconnect the Page."],
   ["expired", "Facebook authorization expired. Start again from Social updates."],
   ["cancelled", "Facebook authorization was cancelled."],
-  ["missing-page", "The test Page was unavailable. Check your Page access and allow both requested permissions."],
+  ["missing-page", "The configured Page was unavailable. Check your Page access and allow both requested permissions."],
   ["failed", "Facebook could not complete the connection."],
 ]);
 
@@ -143,6 +145,18 @@ export function Dashboard({ initial, role, username, social, facebook }: {
     if (success) setUserDrawer(null);
   }
 
+  async function updateFacebookApp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (dirty || busy) return;
+    const form = new FormData(event.currentTarget);
+    const settings = {
+      pageId: form.get("pageId"), appId: form.get("appId"), configId: form.get("configId"), secret: form.get("secret"),
+    };
+    if (await run({ type: "saveFacebookApp", settings }, "Meta app settings saved.")) {
+      window.location.assign("/admin?section=social&facebook=settings-saved");
+    }
+  }
+
   let panel: ReactNode;
   switch (area) {
     case "Identity":
@@ -153,22 +167,35 @@ export function Dashboard({ initial, role, username, social, facebook }: {
       break;
     case "Social updates":
       panel = <>
-        {role === "owner" && (facebook.available || draft.socialStrip.facebookConnection) && <section className="admin-stack">
+        {role === "owner" && facebook.settings && <section className="admin-stack">
           <h2>Facebook Page</h2>
           {facebookNotices.has(facebook.notice) && <p role="status">{facebookNotices.get(facebook.notice)}</p>}
+          {facebook.notice === "connected" && !draft.about.campaign && <p>Enable the feed in this draft and publish it to show Facebook posts.</p>}
+          <details open={!facebook.available || undefined}>
+            <summary>Meta app settings</summary>
+            <form className="admin-stack" onSubmit={updateFacebookApp}>
+              <p>In your Meta app, add this URL as a valid OAuth redirect URI.</p>
+              <input aria-label="Facebook callback URL" readOnly value={facebook.settings.redirect} />
+              <label className="admin-field">Facebook Page ID<input name="pageId" defaultValue={facebook.settings.pageId} inputMode="numeric" pattern="[0-9]+" maxLength={32} required /></label>
+              <label className="admin-field">Meta App ID<input name="appId" defaultValue={facebook.settings.appId} inputMode="numeric" pattern="[0-9]+" maxLength={32} required /></label>
+              <label className="admin-field">Meta App Secret<input name="secret" type="password" autoComplete="new-password" maxLength={512} required={!facebook.settings.savedInWorkspace} /></label>
+              <label className="admin-field">Facebook Login configuration ID (optional)<input name="configId" defaultValue={facebook.settings.configId} inputMode="numeric" pattern="[0-9]+" maxLength={32} /></label>
+              <Button type="submit" variant="outline" disabled={dirty || busy}>Save Meta app settings</Button>
+            </form>
+          </details>
           {facebookPage && <>
             <p>{facebookPage.name} · {facebookPage.count} cached posts.
               Last successful sync <time dateTime={facebookPage.lastSuccess}>
                 {new Date(facebookPage.lastSuccess).toLocaleString("en-US", { timeZone: "UTC" })} UTC
               </time>. {facebookPage.status === "reconnect" ? "Reconnect to resume syncing."
                 : facebookPage.status === "retry" ? "Waiting to retry." : ""}</p>
-            <label><input type="checkbox"
+            {draft.about.campaign ? <p>This Page supplies the homepage and Updates archive automatically.</p> : <label><input type="checkbox"
               checked={draft.socialStrip.facebookConnection === facebookPage.id}
               onChange={(event) => edit("socialStrip", { ...draft.socialStrip,
                 facebookConnection: event.target.checked ? facebookPage.id : null })} />
-              {" "}Show Facebook posts when available</label>
+              {" "}Show Facebook posts when available</label>}
           </>}
-          {!facebookPage && draft.socialStrip.facebookConnection && <Button variant="outline"
+          {!draft.about.campaign && !facebookPage && draft.socialStrip.facebookConnection && <Button variant="outline"
             onClick={() => edit("socialStrip", { ...draft.socialStrip, facebookConnection: null })}>Remove feed from draft</Button>}
           {facebook.available && <div className="admin-actions">
             <form action="/api/facebook/connection?action=connect" method="post">
@@ -187,10 +214,9 @@ export function Dashboard({ initial, role, username, social, facebook }: {
             </>}
           </div>}
         </section>}
-        {role === "owner" && !facebook.available && !draft.socialStrip.facebookConnection && <p className="admin-hint">
-          Automatic Facebook updates need a Meta app configured for this deployment. You can add individual published posts below.
-        </p>}
-        <SocialFields value={draft.socialStrip} update={(value) => edit("socialStrip", value)} assets={state.assets} />
+        {draft.about.campaign
+          ? role === "editor" && <p>Ask the site owner to connect the campaign’s Facebook Page.</p>
+          : <SocialFields value={draft.socialStrip} update={(value) => edit("socialStrip", value)} assets={state.assets} />}
       </>;
       break;
     case "About":

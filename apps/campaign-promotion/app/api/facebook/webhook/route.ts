@@ -5,9 +5,9 @@ export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 const maxBody = 512 * 1024;
 
-export function GET(request: Request) {
+export async function GET(request: Request) {
   const token = facebookWebhookToken();
-  if (!token || !facebookSettings()) return new Response(null, { status: 404, headers });
+  if (!token || !(await facebookSettings())) return new Response(null, { status: 404, headers });
   const params = new URL(request.url).searchParams;
   const supplied = Buffer.from(params.get("hub.verify_token") ?? "");
   const expected = Buffer.from(token);
@@ -20,7 +20,7 @@ export function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const settings = facebookSettings();
+  const settings = await facebookSettings();
   if (!facebookWebhookToken() || !settings) return new Response(null, { status: 404, headers });
   const signature = request.headers.get("x-hub-signature-256") ?? "";
   if (!/^sha256=[a-f\d]{64}$/i.test(signature)) return new Response(null, { status: 401, headers });
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   );
   if (!relevant) return new Response(null, { status: 200, headers });
 
-  const connection = await facebookConnection();
+  const connection = await facebookConnection(settings);
   if (!connection || connection.status === "reconnect") return new Response(null, { status: 200, headers });
   const status = await syncFacebook(true);
   // Let Meta retry if an earlier refresh is still running or the provider is temporarily unavailable.

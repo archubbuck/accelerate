@@ -31,9 +31,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Home() {
-  const live = published(await readState());
+  const state = await readState();
+  const live = published(state);
   if (!live) return <main className="site-container" style={{ paddingBlock: 80 }}>
     <h1>Website setup</h1><p>This website will be available after its first publication.</p><a href="/admin">Open content workspace</a>
   </main>;
-  return <Website content={live.content} facebook={await campaignFacebook(live.content)} />;
+  return <Website content={live.content} facebook={await campaignFacebook(live.content, state)} />;
 }

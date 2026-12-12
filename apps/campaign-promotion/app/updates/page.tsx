@@ -15,7 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function UpdatesPage() {
-  const content = published(await readState())?.content;
+  const state = await readState();
+  const content = published(state)?.content;
   if (!content?.about.campaign) notFound();
-  return <CampaignArchive content={content} facebook={await campaignFacebook(content)} />;
+  return <CampaignArchive content={content} facebook={await campaignFacebook(content, state)} />;
 }

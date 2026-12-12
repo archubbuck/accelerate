@@ -1,7 +1,7 @@
 import { eventCalendar, eventDateLabel, upcomingEvents } from "../../lib/campaign-participation";
 import type { CSSProperties, ReactNode } from "react";
 import { mediaPath, mediaSources } from "../../lib/media-path";
-import { campaignUpdates, issueAnchor, type CampaignUpdate } from "../../lib/campaign-content";
+import { campaignUpdates, issueAnchor } from "../../lib/campaign-content";
 import { CampaignRefresh } from "./campaign-refresh";
 import type { FacebookPost } from "../../lib/facebook";
 import type { Content, MediaUse, RichText } from "../../lib/content";
@@ -22,19 +22,21 @@ function Prose({ value }: { value: RichText }) {
   })}</p>)}</>;
 }
 
-export function Website({ content, preview = false, facebook = [] }: {
-  content: Content; preview?: boolean; facebook?: FacebookPost[];
+type FacebookFeed = { posts: FacebookPost[]; connected: boolean; pageUrl?: string };
+
+export function Website({ content, preview = false, facebook = { posts: [], connected: false } }: {
+  content: Content; preview?: boolean; facebook?: FacebookFeed;
 }) {
   const { about, header, identity, socialStrip, topics } = content;
-  const posts = facebook.length
-    ? facebook.map((post) => ({ ...post, avatar: null, photo: null }))
+  const posts = facebook.posts.length
+    ? facebook.posts.map((post) => ({ ...post, avatar: null, photo: null }))
     : socialStrip.posts;
   const organization = identity.organization || "Your organization";
   const social = <section className="social-strip" aria-label="Social updates" data-section="social">
         <div className="site-container social-frame">
           {posts.length > 0 && <ul className="social-rail" aria-label="Recent posts">
             {posts.map((post) => <li key={post.id}>
-              <article className={facebook.length ? "post-card post-card-text" : "post-card"}>
+              <article className={facebook.posts.length ? "post-card post-card-text" : "post-card"}>
                 <div className="post-copy">
                   <div className="post-author">
                     {post.avatar ? <Picture media={post.avatar} avatar /> : <span className="post-avatar" aria-hidden="true">{post.author[0]?.toUpperCase()}</span>}
@@ -47,7 +49,7 @@ export function Website({ content, preview = false, facebook = [] }: {
                   <p>{post.caption}</p>
                   <External href={post.url} className="post-link" label={`Read post by ${post.author} on ${post.date}`}>Read post</External>
                 </div>
-                {!facebook.length && <div className="post-image">{post.photo && <Picture media={post.photo} />}</div>}
+                {!facebook.posts.length && <div className="post-image">{post.photo && <Picture media={post.photo} />}</div>}
               </article>
             </li>)}
           </ul>}
@@ -137,13 +139,14 @@ function CampaignShell({ content, preview, page, children }: {
 }
 
 function CampaignHomepage({ content, preview, facebook }: {
-  content: Content; preview: boolean; facebook: FacebookPost[];
+  content: Content; preview: boolean; facebook: FacebookFeed;
 }) {
   const { about, identity, socialStrip, topics } = content;
   const campaign = about.campaign!;
   const organization = identity.organization || "Your organization";
   const summaries = topics.items.filter(({ summary }) => summary).slice(0, 3);
-  const { featured, recent } = campaignUpdates(socialStrip, facebook);
+  const { latest, recent } = campaignUpdates(facebook.posts);
+  const socialPage = facebook.pageUrl ?? socialStrip.profile;
   const issuesPath = preview ? "/admin/preview/issues" : "/issues";
   const updatesPath = preview ? "/admin/preview/updates" : "/updates";
   return <CampaignShell content={content} preview={preview} page="home">
@@ -179,38 +182,37 @@ function CampaignHomepage({ content, preview, facebook }: {
           </ul>}
         </div>
       </section>}
-      {(featured || socialStrip.profile) && <section id="updates" className="campaign-updates" aria-labelledby="updates-heading">
+      {(latest || socialPage) && <section id="updates" className="campaign-updates" aria-labelledby="updates-heading">
         <div className="site-container">
           <div className="campaign-section-heading">
             <h2 id="updates-heading">Latest from the campaign</h2>
-            {featured && <a className="campaign-index-link" href={updatesPath}>View all updates <span aria-hidden="true">→</span></a>}
+            {latest && <a className="campaign-index-link" href={updatesPath}>View all updates <span aria-hidden="true">→</span></a>}
           </div>
-          {featured ? <div className="campaign-update-list">
-            <UpdateCard post={featured} featured archive={updatesPath} />
+          {latest ? <div className="campaign-update-list">
+            <UpdateCard post={latest} archive={updatesPath} />
             {recent.map((post) => <UpdateCard key={post.id} post={post} archive={updatesPath} />)}
-          </div> : socialStrip.profile && <External href={socialStrip.profile} className="campaign-index-link">
+          </div> : socialPage && <External href={socialPage} className="campaign-index-link">
             {socialStrip.profileLabel || "See posts on our social page"} <span aria-hidden="true">→</span>
           </External>}
         </div>
       </section>}
-      {!featured && !socialStrip.profile && <span id="updates" />}
+      {!latest && !socialPage && <span id="updates" />}
       <CampaignParticipation content={content} preview={preview} />
-      {!preview && socialStrip.facebookConnection && <CampaignRefresh />}
+      {!preview && facebook.connected && <CampaignRefresh />}
   </CampaignShell>;
 }
 
-function UpdateCard({ post, featured = false, archive }: { post: CampaignUpdate; featured?: boolean; archive?: string }) {
+function UpdateCard({ post, archive }: { post: FacebookPost; archive?: string }) {
   const id = `update-${post.id}`;
   const excerpt = post.caption.length > 140
     ? `${post.caption.slice(0, 140).replace(/\s+\S*$/, "")}…`
     : post.caption;
   return <article className="campaign-update-card" id={archive ? undefined : id}>
     <p className="campaign-update-meta">
-      {featured ? "Featured · " : ""}{post.source} · <time dateTime={post.date}>
+      Facebook · <time dateTime={post.date}>
         {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(post.date))}
       </time>
     </p>
-    {post.photo && <Picture media={post.photo} />}
     <p>{archive ? excerpt : post.caption}</p>
     {archive
       ? <a href={`${archive}#${id}`}>Read update</a>
@@ -242,21 +244,22 @@ export function CampaignIssues({ content, preview = false }: { content: Content;
 }
 
 export function CampaignArchive({ content, facebook, preview = false }: {
-  content: Content; facebook: FacebookPost[]; preview?: boolean;
+  content: Content; facebook: FacebookFeed; preview?: boolean;
 }) {
   const { socialStrip, about } = content;
-  const { all } = campaignUpdates(socialStrip, facebook);
+  const { all } = campaignUpdates(facebook.posts);
+  const socialPage = facebook.pageUrl ?? socialStrip.profile;
   return <CampaignShell content={content} preview={preview} page="updates">
     <div className="site-container campaign-subpage">
       <h1>{about.campaign?.updatesLink || "Updates"}</h1>
       {all.length ? <div className="campaign-update-list">
-        {all.map((post) => <UpdateCard key={post.id} post={post} featured={post.id === socialStrip.featuredPostId} />)}
+        {all.map((post) => <UpdateCard key={post.id} post={post} />)}
       </div> : <p>No updates have been published yet.</p>}
-      {socialStrip.profile && <External href={socialStrip.profile} className="campaign-section-link">
+      {socialPage && <External href={socialPage} className="campaign-section-link">
         {socialStrip.profileLabel || "Follow the campaign"}
       </External>}
     </div>
-    {!preview && socialStrip.facebookConnection && <CampaignRefresh />}
+    {!preview && facebook.connected && <CampaignRefresh />}
   </CampaignShell>;
 }
 

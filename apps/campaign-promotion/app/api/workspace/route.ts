@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import { configuration } from "../../../lib/config";
 import { contentSchema, mediaUses } from "../../../lib/content";
+import { facebookAppInput, saveFacebookApp } from "../../../lib/facebook";
 import { setupPreviewOwner } from "../../../lib/owner-setup";
 import { cookieName, currentAccount, signIn } from "../../../lib/auth";
 import {
@@ -26,6 +27,7 @@ const metadata = {
 const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("login"), username, password: z.string().max(256) }),
   z.object({ type: z.literal("logout") }),
+  z.object({ type: z.literal("saveFacebookApp"), settings: facebookAppInput }),
   z.object({ type: z.literal("setupOwner"), token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: z.string().min(16).max(256) }),
   z.object({ type: z.literal("save"), expected: version, content: contentSchema }),
   z.object({ type: z.literal("publish"), expected: version, live: z.uuid().nullable(), key: z.uuid() }),
@@ -185,8 +187,13 @@ export async function POST(request: Request) {
     const { state, value } = await change(actor, {
       save: "Saved draft", publish: "Published website", restore: "Restored revision into draft", archive: "Archived media",
       editMedia: "Updated media metadata", addEditor: "Added editor", revokeEditor: "Revoked editor", changePassword: "Changed password",
+      saveFacebookApp: "Saved Facebook app settings",
     }[data.type], (current, user) => {
       switch (data.type) {
+        case "saveFacebookApp":
+          requireOwner(user);
+          saveFacebookApp(current, data.settings);
+          break;
         case "save":
           sameDraft(current, data.expected);
           if ((current.draft.socialStrip.facebookConnection ?? null) !== (data.content.socialStrip.facebookConnection ?? null)) {

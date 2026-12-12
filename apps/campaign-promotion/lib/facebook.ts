@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 import { z } from "zod";
 import { configuration } from "./config";
 import { type Content } from "./content";
-import { AppError, storage, type Account } from "./store";
+import { AppError, readState, storage, type Account, type State } from "./store";
 
 const version = "v27.0";
 const graph = `https://graph.facebook.com/${version}/`;
@@ -30,7 +30,55 @@ type Connection = {
   last_success: Date; status: FeedStatus;
 };
 
-export function facebookSettings() {
+function credentialKey() {
+  const key = process.env.FACEBOOK_TOKEN_KEY;
+  return key && /^[a-f0-9]{64}$/i.test(key)
+    ? Buffer.from(key, "hex")
+    : createHmac("sha256", configuration().secret).update("campaign-promotion/facebook").digest();
+}
+
+export function facebookAdminSettings(state: State) {
+  return {
+    pageId: state.facebookApp?.pageId ?? process.env.FACEBOOK_PAGE_ID ?? process.env.FACEBOOK_TEST_PAGE_ID ?? "",
+    appId: state.facebookApp?.appId ?? process.env.FACEBOOK_APP_ID ?? "",
+    configId: state.facebookApp?.configId ?? process.env.FACEBOOK_LOGIN_CONFIG_ID ?? "",
+    redirect: new URL("/api/facebook/callback", configuration().origin).href,
+    savedInWorkspace: Boolean(state.facebookApp),
+  };
+}
+
+export const facebookAppInput = z.object({
+  appId: z.string().trim().regex(/^\d{1,32}$/),
+  pageId: z.string().trim().regex(/^\d{1,32}$/),
+  configId: z.string().trim().regex(/^\d{0,32}$/),
+  secret: z.string().trim().max(512),
+});
+
+export function saveFacebookApp(state: State, input: z.infer<typeof facebookAppInput>) {
+  const { appId, pageId, secret } = input;
+  const configId = input.configId || undefined;
+  const current = state.facebookApp;
+  const scope = `app:${appId}:${pageId}`;
+  if (!secret && (!current || current.appId !== appId || current.pageId !== pageId)) {
+    throw new AppError(400, "Enter the Meta App Secret to save this Facebook setup.");
+  }
+  if (!secret && current?.configId === configId) return;
+  const credential = secret ? seal(secret, credentialKey(), scope) : current!.credential;
+  state.facebookApp = { id: randomUUID(), appId, pageId, configId, credential };
+}
+
+export async function facebookSettings(state?: State) {
+  const saved = (state ?? (process.env.DATABASE_URL ? await readState() : undefined))?.facebookApp;
+  const redirect = new URL("/api/facebook/callback", configuration().origin).href;
+  if (saved) {
+    const { id, appId, pageId, configId, credential } = saved;
+    const key = credentialKey();
+    try {
+      return { id, appId, pageId, configId, key, redirect, secret: unseal(credential, key, `app:${appId}:${pageId}`) };
+    } catch {
+      return null;
+    }
+  }
   const { FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_PAGE_ID, FACEBOOK_TEST_PAGE_ID, FACEBOOK_TOKEN_KEY } = process.env;
   const pageId = FACEBOOK_PAGE_ID || FACEBOOK_TEST_PAGE_ID;
   if (!FACEBOOK_APP_ID || !/^\d+$/.test(FACEBOOK_APP_ID) || !FACEBOOK_APP_SECRET
@@ -38,29 +86,31 @@ export function facebookSettings() {
       || !FACEBOOK_TOKEN_KEY || !/^[a-f0-9]{64}$/i.test(FACEBOOK_TOKEN_KEY)) return null;
   const configId = process.env.FACEBOOK_LOGIN_CONFIG_ID;
   if (configId && !/^\d+$/.test(configId)) return null;
-  return { appId: FACEBOOK_APP_ID, secret: FACEBOOK_APP_SECRET, pageId, configId,
-    key: Buffer.from(FACEBOOK_TOKEN_KEY, "hex"), redirect: new URL("/api/facebook/callback", configuration().origin).href };
+  return { id: null, appId: FACEBOOK_APP_ID, secret: FACEBOOK_APP_SECRET, pageId, configId,
+    key: Buffer.from(FACEBOOK_TOKEN_KEY, "hex"), redirect };
 }
 
-function requireSettings() {
-  const settings = facebookSettings();
-  if (!settings) throw new AppError(503, "Facebook is unavailable on this deployment.");
+type FacebookSettings = NonNullable<Awaited<ReturnType<typeof facebookSettings>>>;
+
+async function requireSettings() {
+  const settings = await facebookSettings();
+  if (!settings) throw new AppError(503, "Save the Meta app settings in Content admin before connecting Facebook.");
   return settings;
 }
 
-function stateHash(state: string) {
-  return createHash("sha256").update(state).digest("hex");
+function stateHash(state: string, settingsId: string | null) {
+  return createHash("sha256").update(settingsId ? `${settingsId}:${state}` : state).digest("hex");
 }
 
 export async function startFacebook(owner: Account) {
-  const settings = requireSettings();
+  const settings = await requireSettings();
   const state = randomBytes(32).toString("hex");
   await storage().query(`
     INSERT INTO website_facebook_oauth (site_id, state_hash, owner_stamp, expires_at)
     VALUES ($1, $2, $3, now() + interval '10 minutes')
     ON CONFLICT (site_id) DO UPDATE SET state_hash = EXCLUDED.state_hash,
       owner_stamp = EXCLUDED.owner_stamp, expires_at = EXCLUDED.expires_at, consumed = false
-  `, [configuration().site, stateHash(state), owner.stamp]);
+  `, [configuration().site, stateHash(state, settings.id), owner.stamp]);
   const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`);
   const requestedPermissions = facebookWebhookToken()
     ? [...permissions, "pages_manage_metadata"]
@@ -74,11 +124,13 @@ export async function startFacebook(owner: Account) {
 }
 
 export async function consumeFacebookState(state: string) {
+  const settings = await facebookSettings();
+  if (!settings) return undefined;
   const { rows } = await storage().query<{ owner_stamp: string }>(`
     UPDATE website_facebook_oauth SET consumed = true
     WHERE site_id = $1 AND state_hash = $2 AND expires_at > now() AND NOT consumed
     RETURNING owner_stamp
-  `, [configuration().site, stateHash(state)]);
+  `, [configuration().site, stateHash(state, settings.id)]);
   return rows[0]?.owner_stamp;
 }
 
@@ -146,16 +198,16 @@ export function facebookPost(raw: unknown, name: string, since: number): Faceboo
     caption: (post.message?.trim() || "View this update on Facebook.").slice(0, 2000), url: url.href };
 }
 
-async function fetchPosts(pageId: string, name: string, token: string, secret: string) {
-  const proof = appProof(token, secret);
+async function fetchPosts(pageId: string, name: string, token: string, settings: FacebookSettings) {
+  const proof = appProof(token, settings.secret);
   const page = z.object({ is_published: z.boolean() }).parse(await requestGraph(pageId, {
     fields: "is_published", appsecret_proof: proof,
   }, token));
   if (!page.is_published) return [];
-  const since = Date.now() - 30 * 86400_000;
+  const since = settings.id ? 0 : Date.now() - 30 * 86400_000;
   const response = envelope.parse(await requestGraph(`${pageId}/published_posts`, {
     fields: "id,message,created_time,permalink_url", limit: "20",
-    since: String(Math.floor(since / 1000)), appsecret_proof: proof,
+    ...(since ? { since: String(Math.floor(since / 1000)) } : {}), appsecret_proof: proof,
   }, token));
   const posts = new Map<string, FacebookPost>();
   for (const item of response.data) {
@@ -166,7 +218,7 @@ async function fetchPosts(pageId: string, name: string, token: string, secret: s
 }
 
 export async function connectFacebook(code: string, ownerStamp: string, state: string) {
-  const settings = requireSettings();
+  const settings = await requireSettings();
   const short = tokenResponse.parse(await requestGraph("oauth/access_token", {
     client_id: settings.appId, client_secret: settings.secret, redirect_uri: settings.redirect, code,
   }));
@@ -207,14 +259,14 @@ export async function connectFacebook(code: string, ownerStamp: string, state: s
       }
     }
   }
-  if (!page) throw new AppError(403, "Facebook did not grant access to the configured test Page.");
-  const posts = await fetchPosts(page.id, page.name, page.access_token, settings.secret);
+  if (!page) throw new AppError(403, "Facebook did not grant access to the configured Page.");
+  const posts = await fetchPosts(page.id, page.name, page.access_token, settings);
   const result = await storage().query(`
     INSERT INTO website_facebook_feed
-      (site_id, connection_id, page_id, page_name, credential, posts, last_success, last_attempt)
-    SELECT $1, $2, $3, $4, $5, $6::jsonb, now(), now()
+      (site_id, connection_id, page_id, page_name, credential, posts, last_success, last_attempt, settings_id)
+    SELECT $1, $2, $3, $4, $5, $6::jsonb, now(), now(), $9::uuid
     FROM website_content_state
-    WHERE site_id = $1 AND EXISTS (
+    WHERE site_id = $1 AND document::jsonb#>>'{facebookApp,id}' IS NOT DISTINCT FROM ($9::uuid)::text AND EXISTS (
       SELECT FROM jsonb_array_elements(document::jsonb->'accounts') AS account
       WHERE account->>'role' = 'owner' AND account->>'stamp' = $7
     )
@@ -225,31 +277,32 @@ export async function connectFacebook(code: string, ownerStamp: string, state: s
     )
     ON CONFLICT (site_id) DO UPDATE SET
       connection_id = CASE WHEN website_facebook_feed.page_id = EXCLUDED.page_id
+        AND website_facebook_feed.settings_id IS NOT DISTINCT FROM EXCLUDED.settings_id
         THEN website_facebook_feed.connection_id ELSE EXCLUDED.connection_id END,
       page_id = EXCLUDED.page_id, page_name = EXCLUDED.page_name, credential = EXCLUDED.credential,
       posts = EXCLUDED.posts, last_success = now(), last_attempt = now(),
-      sync_id = NULL, status = 'connected'
+      sync_id = NULL, status = 'connected', settings_id = EXCLUDED.settings_id
   `, [configuration().site, randomUUID(), page.id, page.name,
-    seal(page.access_token, settings.key, page.id), JSON.stringify(posts), ownerStamp, stateHash(state)]);
+    seal(page.access_token, settings.key, page.id), JSON.stringify(posts), ownerStamp, stateHash(state, settings.id), settings.id]);
   if (!result.rowCount) throw new AppError(401, "Sign in again and restart the Facebook connection.");
 }
 
-export async function facebookConnection() {
-  const settings = facebookSettings();
+export async function facebookConnection(settings?: FacebookSettings | null) {
+  if (settings === undefined) settings = await facebookSettings();
   if (!settings) return null;
   const { rows } = await storage().query<Connection>(`
     SELECT connection_id, page_id, page_name, posts, last_success, status
-    FROM website_facebook_feed WHERE site_id = $1 AND page_id = $2
-  `, [configuration().site, settings.pageId]);
+    FROM website_facebook_feed WHERE site_id = $1 AND page_id = $2 AND settings_id IS NOT DISTINCT FROM $3::uuid
+  `, [configuration().site, settings.pageId, settings.id]);
   return rows[0] ?? null;
 }
 
 export async function subscribeFacebookWebhook() {
-  const settings = requireSettings();
+  const settings = await requireSettings();
   if (!facebookWebhookToken()) return "webhook-unconfigured";
   const { rows } = await storage().query<{ credential: string }>(`
-    SELECT credential FROM website_facebook_feed WHERE site_id = $1 AND page_id = $2
-  `, [configuration().site, settings.pageId]);
+    SELECT credential FROM website_facebook_feed WHERE site_id = $1 AND page_id = $2 AND settings_id IS NOT DISTINCT FROM $3::uuid
+  `, [configuration().site, settings.pageId, settings.id]);
   if (!rows[0]) return "webhook-reconnect";
   try {
     const token = unseal(rows[0].credential, settings.key, settings.pageId);
@@ -274,23 +327,23 @@ export async function disconnectFacebook() {
 }
 
 export async function syncFacebook(force = false) {
-  const settings = facebookSettings();
+  const settings = await facebookSettings();
   if (!settings) return "unconfigured";
   const site = configuration().site;
   const syncId = randomUUID();
   const { rows } = await storage().query<Pick<Connection, "page_id" | "page_name"> & { credential: string }>(`
     UPDATE website_facebook_feed SET sync_id = $2, last_attempt = now()
-    WHERE site_id = $1 AND page_id = $3 AND status <> 'reconnect'
+    WHERE site_id = $1 AND page_id = $3 AND status <> 'reconnect' AND settings_id IS NOT DISTINCT FROM $5::uuid
       AND (sync_id IS NULL OR last_attempt < now() - interval '1 minute')
       AND ($4 OR last_attempt <= now() - interval '5 minutes')
     RETURNING page_id, page_name, credential
-  `, [site, syncId, settings.pageId, force]);
+  `, [site, syncId, settings.pageId, force, settings.id]);
   const row = rows[0];
   if (!row) return "skipped";
   let posts: FacebookPost[];
   try {
     const token = unseal(row.credential, settings.key, row.page_id);
-    posts = await fetchPosts(row.page_id, row.page_name, token, settings.secret);
+    posts = await fetchPosts(row.page_id, row.page_name, token, settings);
   } catch (error) {
     const status = error instanceof FacebookError && error.reconnect ? "reconnect" : "retry";
     await storage().query("UPDATE website_facebook_feed SET status = $3, sync_id = NULL WHERE site_id = $1 AND sync_id = $2",
@@ -304,10 +357,14 @@ export async function syncFacebook(force = false) {
   return result.rowCount ? "synced" : "skipped";
 }
 
-export async function facebookPosts(content: Content, limit = 6): Promise<FacebookPost[]> {
-  if (!content.socialStrip.facebookConnection) return [];
-  const connection = await facebookConnection();
-  if (!connection || connection.connection_id !== content.socialStrip.facebookConnection
-      || Date.now() - connection.last_success.getTime() >= 86400_000) return [];
-  return connection.posts.slice(0, limit);
+export async function websiteFacebookFeed(content: Content, state: State, limit = 6) {
+  const campaign = Boolean(content.about.campaign);
+  if (!campaign && !content.socialStrip.facebookConnection) return { posts: [], connected: false, pageUrl: undefined };
+  const connection = await facebookConnection(await facebookSettings(state));
+  const connected = Boolean(connection && (campaign || connection.connection_id === content.socialStrip.facebookConnection));
+  const pageUrl = connected && connection ? `https://www.facebook.com/${connection.page_id}` : undefined;
+  if (!connection || !connected || Date.now() - connection.last_success.getTime() >= 86400_000) {
+    return { posts: [], connected, pageUrl };
+  }
+  return { posts: connection.posts.slice(0, limit), connected, pageUrl };
 }

@@ -16,6 +16,7 @@ export type Audit = { at: string; by: string; action: string };
 export type State = {
   version: number;
   consumedOwnerSetups?: Record<string, number>;
+  facebookApp?: { id: string; appId: string; pageId: string; configId?: string; credential: string };
   draftVersion: number;
   draft: Content;
   source: string | null;
@@ -44,8 +45,9 @@ const schema = `
     site_id TEXT PRIMARY KEY, connection_id UUID NOT NULL, page_id TEXT NOT NULL,
     page_name TEXT NOT NULL, credential TEXT NOT NULL, posts JSONB NOT NULL,
     last_success TIMESTAMPTZ NOT NULL, last_attempt TIMESTAMPTZ NOT NULL,
-    sync_id UUID, status TEXT NOT NULL DEFAULT 'connected'
+    sync_id UUID, status TEXT NOT NULL DEFAULT 'connected', settings_id UUID
   );
+  ALTER TABLE website_facebook_feed ADD COLUMN IF NOT EXISTS settings_id UUID;
   CREATE TABLE IF NOT EXISTS website_media (
     site_id TEXT NOT NULL, asset_id TEXT NOT NULL, width INTEGER NOT NULL,
     bytes BYTEA NOT NULL, PRIMARY KEY (site_id, asset_id, width)

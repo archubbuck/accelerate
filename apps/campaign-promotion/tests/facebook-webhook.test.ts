@@ -25,9 +25,9 @@ test("Facebook webhook proves its challenge and rejects unauthenticated events",
   challenge.searchParams.set("hub.mode", "subscribe");
   challenge.searchParams.set("hub.challenge", "19877234");
   challenge.searchParams.set("hub.verify_token", config.FACEBOOK_WEBHOOK_VERIFY_TOKEN);
-  assert.equal(await GET(new Request(challenge)).text(), "19877234");
+  assert.equal(await (await GET(new Request(challenge))).text(), "19877234");
   challenge.searchParams.set("hub.verify_token", "b".repeat(32));
-  assert.equal(GET(new Request(challenge)).status, 403);
+  assert.equal((await GET(new Request(challenge))).status, 403);
 
   const body = JSON.stringify({ object: "page", entry: [{ id: "other-page", changes: [{ field: "feed" }] }] });
   const signature = createHmac("sha256", config.FACEBOOK_APP_SECRET).update(body).digest("hex");
