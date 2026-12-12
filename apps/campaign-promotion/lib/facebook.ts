@@ -11,9 +11,7 @@ export const oauthCookie = "campaign_facebook_state";
 export const oauthLifetime = 600;
 
 const pageSchema = z.object({ id: z.string().regex(/^\d+$/), name: z.string().min(1), access_token: z.string().min(1) });
-const envelope = z.object({ data: z.array(z.unknown()), paging: z.object({
-  next: z.string().optional(), cursors: z.object({ after: z.string().optional() }).optional(),
-}).optional() });
+const envelope = z.object({ data: z.array(z.unknown()) });
 const providerPost = z.object({
   id: z.string().min(1), message: z.string().optional(), created_time: z.string(), permalink_url: z.string(),
 });
@@ -151,24 +149,14 @@ export async function connectFacebook(code: string, ownerStamp: string, state: s
     client_id: settings.appId, client_secret: settings.secret, grant_type: "fb_exchange_token",
     fb_exchange_token: short.access_token,
   }));
-  let page: z.infer<typeof pageSchema> | undefined;
-  let after: string | undefined;
-  for (let batch = 0; batch < 3; batch++) {
-    const accounts = envelope.parse(await requestGraph("me/accounts", {
-      fields: "id,name,access_token", limit: "100", appsecret_proof: appProof(long.access_token, settings.secret),
-      ...(after ? { after } : {}),
-    }, long.access_token));
-    for (const entry of accounts.data) {
-      const candidate = pageSchema.safeParse(entry);
-      if (candidate.success && candidate.data.id === settings.pageId) {
-        page = candidate.data;
-        break;
-      }
-    }
-    after = accounts.paging?.next ? accounts.paging.cursors?.after : undefined;
-    if (page || !after) break;
+  const resultForPage = await requestGraph(settings.pageId, {
+    fields: "id,name,access_token", appsecret_proof: appProof(long.access_token, settings.secret),
+  }, long.access_token);
+  const candidate = pageSchema.safeParse(resultForPage);
+  if (!candidate.success || candidate.data.id !== settings.pageId) {
+    throw new AppError(403, "Facebook did not grant access to the configured test Page. Check access to the Page and approve both permissions.");
   }
-  if (!page) throw new AppError(403, "The configured test Page was not returned. Check access to that Page and approve both requested permissions.");
+  const page = candidate.data;
   const posts = await fetchPosts(page.id, page.name, page.access_token, settings.secret);
   const result = await storage().query(`
     INSERT INTO website_facebook_feed
