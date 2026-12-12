@@ -30,7 +30,9 @@ export function facebookSettings() {
   if (!FACEBOOK_APP_ID || !/^\d+$/.test(FACEBOOK_APP_ID) || !FACEBOOK_APP_SECRET
       || !FACEBOOK_TEST_PAGE_ID || !/^\d+$/.test(FACEBOOK_TEST_PAGE_ID)
       || !FACEBOOK_TOKEN_KEY || !/^[a-f0-9]{64}$/i.test(FACEBOOK_TOKEN_KEY)) return null;
-  return { appId: FACEBOOK_APP_ID, secret: FACEBOOK_APP_SECRET, pageId: FACEBOOK_TEST_PAGE_ID,
+  const configId = process.env.FACEBOOK_LOGIN_CONFIG_ID;
+  if (configId && !/^\d+$/.test(configId)) return null;
+  return { appId: FACEBOOK_APP_ID, secret: FACEBOOK_APP_SECRET, pageId: FACEBOOK_TEST_PAGE_ID, configId,
     key: Buffer.from(FACEBOOK_TOKEN_KEY, "hex"), redirect: new URL("/api/facebook/callback", configuration().origin).href };
 }
 
@@ -56,7 +58,8 @@ export async function startFacebook(owner: Account) {
   const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`);
   url.search = new URLSearchParams({
     client_id: settings.appId, redirect_uri: settings.redirect, state,
-    scope: permissions.join(","), response_type: "code",
+    ...(settings.configId ? { config_id: settings.configId } : { scope: permissions.join(",") }),
+    response_type: "code",
   }).toString();
   return { url, state };
 }
