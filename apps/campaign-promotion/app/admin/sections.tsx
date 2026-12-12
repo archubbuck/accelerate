@@ -9,11 +9,13 @@ type Editor<K extends keyof Content> = { value: Content[K]; update: (content: Co
 type Assets = { assets: Asset[] };
 const newRecord = () => ({ id: crypto.randomUUID(), status: "included" as RecordStatus });
 
-function DestinationInput({ label, value, update }: { label: string; value: Destination; update: (destination: Destination) => void }) {
+function DestinationInput({ label, value, update, urlLabel }: {
+  label: string; value: Destination; update: (destination: Destination) => void; urlLabel?: string;
+}) {
   return <>
     <SelectField label={label} value={value.kind} options={[["top", "Top of page"], ["home", "Homepage"], ["external", "External website"]]}
       onChange={(selected) => update(selected === "external" ? { kind: "external", url: "" } : { kind: selected as "top" | "home" })} />
-    {value.kind === "external" && <Field label={`${label} URL`} type="url" value={value.url} onChange={(url) => update({ kind: "external", url })} />}
+    {value.kind === "external" && <Field label={urlLabel ?? `${label} URL`} type="url" value={value.url} onChange={(url) => update({ kind: "external", url })} />}
   </>;
 }
 
@@ -64,7 +66,9 @@ export function HeaderFields({ value, update }: Editor<"header">) {
       {primary ? <>
         <Field label="Action label" value={primary.label} onChange={(label) => update({ ...value, primary: { ...primary, label } })} max={40} />
         <DestinationInput label="Action destination" value={primary.destination}
+          urlLabel={primary.label.trim().toLowerCase() === "donate" ? "Donation link" : undefined}
           update={(destination) => update({ ...value, primary: { ...primary, destination } })} />
+        {primary.destination.kind === "external" && <p className="admin-hint">Leave the link blank to hide this button.</p>}
         <Button variant="ghost" onClick={() => update({ ...value, primary: null })}>Remove action</Button>
       </> : <Button variant="outline" onClick={() => update({ ...value, primary: { label: "", destination: { kind: "home" } } })}>Add action</Button>}
     </fieldset>

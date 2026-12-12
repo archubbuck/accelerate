@@ -8,9 +8,9 @@ export const httpsUrl = z.url({ protocol: /^https$/ }).max(2048).refine((value) 
   const url = new URL(value);
   return !url.username && !url.password;
 }, "Use an HTTPS URL without credentials.");
+const localDestinations = [z.object({ kind: z.literal("top") }), z.object({ kind: z.literal("home") })] as const;
 export const destination = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("top") }),
-  z.object({ kind: z.literal("home") }),
+  ...localDestinations,
   z.object({ kind: z.literal("external"), url: httpsUrl }),
 ]);
 const campaignBrand = z.object({
@@ -19,6 +19,12 @@ const campaignBrand = z.object({
   coral: z.string().regex(/^#[0-9a-f]{6}$/i),
 });
 const action = z.object({ label: text(40).min(1), destination });
+const primaryAction = action.extend({
+  destination: z.discriminatedUnion("kind", [
+    ...localDestinations,
+    z.object({ kind: z.literal("external"), url: z.string().trim().pipe(z.union([z.literal(""), httpsUrl])) }),
+  ]),
+});
 const media = z.object({
   id: z.string().regex(/^(?:[a-z0-9-]{1,50}|[0-9a-f-]{36})$/),
   alt: text(240),
@@ -76,7 +82,7 @@ export const contentSchema = z.object({
       platform: z.enum(["LinkedIn", "Facebook", "Instagram"]), url: httpsUrl, name: text(80),
     })).max(3).refine((items) => new Set(items.map(({ platform }) => platform)).size === items.length, "Use each platform once."),
     home: action,
-    primary: action.nullable(),
+    primary: primaryAction.nullable(),
   }),
   socialStrip: z.object({
     facebookConnection: z.uuid().nullable().optional(),

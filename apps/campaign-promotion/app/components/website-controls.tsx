@@ -8,7 +8,7 @@ export function External({ href, children, label, className }: { href: string; c
 }
 
 export function PrimaryAction({ action, preview }: { action: Content["header"]["primary"]; preview: boolean }) {
-  if (!action) return null;
+  if (!action || (action.destination.kind === "external" && !action.destination.url.trim())) return null;
   const href = hrefFor(action.destination, preview);
   return action.destination.kind === "external"
     ? <External href={href} className="public-action">{action.label}</External>

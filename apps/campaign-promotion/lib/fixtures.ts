@@ -72,7 +72,7 @@ export function initialContent(preset: Preset): Content {
           { platform: "Facebook", url: facebook, name: "" },
           { platform: "Instagram", url: "https://www.instagram.com/sydniehutchinsonfornchouse108/", name: "" },
         ],
-        primary: { label: "Donate", destination: { kind: "external", url: "https://secure.actblue.com/donate/committee-to-elect-sydnie-hutchinson-1" } },
+        primary: { label: "Donate", destination: { kind: "external", url: "" } },
       },
       socialStrip: { ...common.socialStrip, profile: facebook, profileLabel: "Follow the campaign on Facebook" },
       about: {

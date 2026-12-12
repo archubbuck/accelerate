@@ -60,3 +60,13 @@ test("version checks, idempotency, role enforcement and revision restore", () =>
   assert.equal(workspace.draftVersion, 2);
   assert.throws(() => restore(workspace, owner, first, 1), /newer draft/);
 });
+
+test("a blank external action URL can be published without weakening navigation validation", () => {
+  const content = initialContent("sydnie");
+  content.header.primary!.destination = { kind: "external", url: "   " };
+  const parsed = contentSchema.parse(content);
+  assert.deepEqual(parsed.header.primary?.destination, { kind: "external", url: "" });
+  assert.deepEqual(publicationIssues(publicationContent(parsed), "https://example.org"), []);
+  content.header.home.destination = { kind: "external", url: "" };
+  assert.equal(contentSchema.safeParse(content).success, false);
+});
