@@ -65,6 +65,7 @@ export const contentSchema = z.object({
   }),
   socialStrip: z.object({
     facebookConnection: z.uuid().nullable().optional(),
+    featuredPostId: z.uuid().nullable().optional(),
     profile: httpsUrl.nullable(),
     profileLabel: text(80),
     posts: z.array(record.extend({
@@ -105,7 +106,7 @@ export type RecordStatus = z.infer<typeof record>["status"];
 
 export function publicationContent(content: Content): Content {
   const snapshot = structuredClone(content);
-  snapshot.socialStrip.posts = snapshot.socialStrip.posts.filter(included).slice(0, 5);
+  snapshot.socialStrip.posts = snapshot.socialStrip.posts.filter(included).slice(0, content.about.campaign ? 30 : 5);
   snapshot.about.commitments = snapshot.about.commitments.filter(included);
   snapshot.topics.items = snapshot.topics.items.filter(included);
   return snapshot;

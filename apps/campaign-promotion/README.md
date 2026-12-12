@@ -57,3 +57,9 @@ The test integration is configured for one Page per deployment. It keeps a recen
 Set a Preview-only `FACEBOOK_WEBHOOK_VERIFY_TOKEN` of at least 32 random characters. In the Meta app, subscribe the **Page** webhook object to the **feed** field. Use `https://<preview-branch-domain>/api/facebook/webhook` as the callback URL and use the same value for the verify token.
 
 Add `pages_manage_metadata` to the app. If using a Facebook Login for Business configuration, add it to that configuration as well. In **Social updates**, reconnect only the test Page to grant the new permission, then choose **Enable instant sync**. The route verifies Meta's signature, accepts events only for the configured Page, and immediately fetches eligible posts from Graph. Existing published feed settings do not require another publish. Keep periodic reconciliation available for delivery delays.
+
+### Campaign issues and updates
+
+Campaign layouts expose `/issues` and `/updates`. The first three included topics with summaries appear on the homepage. Issue anchors use each topic's persistent ID. Editors can feature an included manual post in Social updates. The homepage shows that post and the two newest distinct posts. The archive orders the complete published manual collection and the latest available Facebook posts by date.
+
+For an authorized campaign Page, set `FACEBOOK_PAGE_ID` on its isolated deployment. `FACEBOOK_TEST_PAGE_ID` remains supported for existing test deployments. The signed webhook refreshes the stored feed, eligible page requests trigger the throttled fallback sync, and a visible open campaign page checks for changes every 30 seconds. The archive continues to show the last successful Facebook snapshot for up to 24 hours during a sync interruption. Live delivery timing depends on the Page, webhook delivery, and whether the viewer's tab is active.

@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { mediaPath, mediaSources } from "../../lib/media-path";
+import { campaignUpdates, issueAnchor, type CampaignUpdate } from "../../lib/campaign-content";
+import { CampaignRefresh } from "./campaign-refresh";
 import type { FacebookPost } from "../../lib/facebook";
 import type { Content, MediaUse, RichText } from "../../lib/content";
 import { CampaignNavigation, External, PrimaryAction, Utilities, ScrollProgress, SectionEntrances, TopicTabs, WebsiteHeader } from "./website-controls";
@@ -53,7 +55,7 @@ export function Website({ content, preview = false, facebook = [] }: {
           </External>}
         </div>
       </section>;
-  if (about.campaign) return <CampaignHomepage content={content} preview={preview} social={posts.length ? social : null} />;
+  if (about.campaign) return <CampaignHomepage content={content} preview={preview} facebook={facebook} />;
   return <div className="public-site" id="top" tabIndex={-1}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <WebsiteHeader header={header} name={organization} preview={preview} />
@@ -95,18 +97,17 @@ export function Website({ content, preview = false, facebook = [] }: {
   </div>;
 }
 
-function CampaignHomepage({ content, preview, social }: {
-  content: Content; preview: boolean; social: ReactNode;
+function CampaignShell({ content, preview, page, children }: {
+  content: Content; preview: boolean; page: "home" | "issues" | "updates"; children: ReactNode;
 }) {
-  const { about, header, identity, socialStrip, topics } = content;
+  const { about, header, identity, topics } = content;
   const campaign = about.campaign!;
   const organization = identity.organization || "Your organization";
-  const summaries = topics.items.filter(({ summary }) => summary).slice(0, 3);
-  const hasUpdates = Boolean(social || socialStrip.profile);
+  const home = preview ? "/admin/preview" : "/";
   const links = [
-    { href: "#about", label: campaign.aboutLink },
-    { href: "#issues", label: topics.items.length ? campaign.issuesLink : "" },
-    { href: "#updates", label: hasUpdates ? campaign.updatesLink : "" },
+    { href: page === "home" ? "#about" : `${home}#about`, label: campaign.aboutLink },
+    { href: preview ? `${home}/issues` : "/issues", label: topics.items.length ? campaign.issuesLink : "" },
+    { href: preview ? `${home}/updates` : "/updates", label: campaign.updatesLink },
   ].filter(({ label }) => label);
   const brandStyle = identity.brand ? {
     "--campaign-navy": identity.brand.navy,
@@ -116,8 +117,29 @@ function CampaignHomepage({ content, preview, social }: {
   return <div className="public-site campaign-site" id="top" tabIndex={-1} style={brandStyle}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <CampaignNavigation header={header} preview={preview} name={organization} links={links}
+      home={page === "home" ? undefined : home}
       wordmark={identity.logo ? <Picture media={identity.logo} /> : <strong>{organization}</strong>} />
-    <main id="main-content" tabIndex={-1}>
+    <main id="main-content" tabIndex={-1}>{children}</main>
+    <footer className="campaign-footer">
+      <div className="site-container">
+        {header.disclosure && <p>{header.disclosure}</p>}
+        <Utilities header={header} />
+      </div>
+    </footer>
+  </div>;
+}
+
+function CampaignHomepage({ content, preview, facebook }: {
+  content: Content; preview: boolean; facebook: FacebookPost[];
+}) {
+  const { about, header, identity, socialStrip, topics } = content;
+  const campaign = about.campaign!;
+  const organization = identity.organization || "Your organization";
+  const summaries = topics.items.filter(({ summary }) => summary).slice(0, 3);
+  const { featured, recent } = campaignUpdates(socialStrip, facebook);
+  const issuesPath = preview ? "/admin/preview/issues" : "/issues";
+  const updatesPath = preview ? "/admin/preview/updates" : "/updates";
+  return <CampaignShell content={content} preview={preview} page="home">
       <section className="campaign-hero" aria-labelledby="campaign-heading">
         <div className="site-container campaign-hero-grid">
           <div className="campaign-hero-copy">
@@ -149,7 +171,7 @@ function CampaignHomepage({ content, preview, social }: {
           <h2 id="topics-heading">{topics.heading || campaign.issuesLink || "Issues"}</h2>
           {summaries.length > 0 && <ul className="campaign-priorities">
             {summaries.map(({ id, label, summary }) => <li key={id}>
-              <h3>{label}</h3><p>{summary}</p>
+              <h3><a href={`${issuesPath}#${issueAnchor(id)}`}>{label}</a></h3><p>{summary}</p>
             </li>)}
           </ul>}
           <div className="campaign-topic-details">
@@ -158,21 +180,69 @@ function CampaignHomepage({ content, preview, social }: {
           </div>
         </div>
       </section>}
-      {hasUpdates && <section id="updates" className="campaign-updates" aria-labelledby="updates-heading">
+      {featured && <section id="updates" className="campaign-updates" aria-labelledby="updates-heading">
         <div className="site-container">
           <h2 id="updates-heading">Latest from the campaign</h2>
-          {!social && socialStrip.profile && <External href={socialStrip.profile}>
-            {socialStrip.profileLabel || "Follow the campaign"}
-          </External>}
+          <div className="campaign-update-list">
+            <UpdateCard post={featured} featured />
+            {recent.map((post) => <UpdateCard key={post.id} post={post} />)}
+          </div>
+          <a className="campaign-section-link" href={updatesPath}>View all updates</a>
         </div>
-        {social}
       </section>}
-    </main>
-    <footer className="campaign-footer">
-      <div className="site-container">
-        {header.disclosure && <p>{header.disclosure}</p>}
-        <Utilities header={header} />
-      </div>
-    </footer>
-  </div>;
+      {!featured && <span id="updates" />}
+      {!preview && socialStrip.facebookConnection && <CampaignRefresh />}
+  </CampaignShell>;
+}
+
+function UpdateCard({ post, featured = false }: { post: CampaignUpdate; featured?: boolean }) {
+  return <article className="campaign-update-card">
+    <p className="campaign-update-meta">
+      {featured ? "Featured · " : ""}{post.source} · <time dateTime={post.date}>
+        {new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(post.date))}
+      </time>
+    </p>
+    {post.photo && <Picture media={post.photo} />}
+    <p>{post.caption}</p>
+    <External href={post.url} label={`Read update by ${post.author} on ${post.date}`}>Read original update</External>
+  </article>;
+}
+
+export function CampaignIssues({ content, preview = false }: { content: Content; preview?: boolean }) {
+  const { topics, about } = content;
+  return <CampaignShell content={content} preview={preview} page="issues">
+    <div className="site-container campaign-subpage">
+      <h1>{about.campaign?.issuesLink || "Issues"}</h1>
+      {topics.items.length > 0 && <nav aria-label="On this page">
+        <ul className="campaign-issue-index">{topics.items.map(({ id, label }) =>
+          <li key={id}><a href={`#${issueAnchor(id)}`}>{label}</a></li>
+        )}</ul>
+      </nav>}
+      {topics.items.map(({ id, label, summary, body }) => <section key={id} id={issueAnchor(id)}
+        aria-labelledby={`${issueAnchor(id)}-heading`} className="campaign-issue">
+        <h2 id={`${issueAnchor(id)}-heading`}>{label}</h2>
+        {summary && <p className="campaign-issue-summary">{summary}</p>}
+        <div className="campaign-prose"><Prose value={body} /></div>
+      </section>)}
+    </div>
+  </CampaignShell>;
+}
+
+export function CampaignArchive({ content, facebook, preview = false }: {
+  content: Content; facebook: FacebookPost[]; preview?: boolean;
+}) {
+  const { socialStrip, about } = content;
+  const { all } = campaignUpdates(socialStrip, facebook);
+  return <CampaignShell content={content} preview={preview} page="updates">
+    <div className="site-container campaign-subpage">
+      <h1>{about.campaign?.updatesLink || "Updates"}</h1>
+      {all.length ? <div className="campaign-update-list">
+        {all.map((post) => <UpdateCard key={post.id} post={post} featured={post.id === socialStrip.featuredPostId} />)}
+      </div> : <p>No updates have been published yet.</p>}
+      {socialStrip.profile && <External href={socialStrip.profile} className="campaign-section-link">
+        {socialStrip.profileLabel || "Follow the campaign"}
+      </External>}
+    </div>
+    {!preview && socialStrip.facebookConnection && <CampaignRefresh />}
+  </CampaignShell>;
 }

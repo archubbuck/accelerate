@@ -91,6 +91,10 @@ export function SocialFields({ value, update, assets }: Editor<"socialStrip"> & 
       <Field label="Profile URL" value={value.profile ?? ""} type="url" onChange={(profile) => update({ ...value, profile: profile || null })} />
       <Field label="Profile link accessible name" value={value.profileLabel} max={80} onChange={(profileLabel) => update({ ...value, profileLabel })} />
     </div>
+    <SelectField label="Featured announcement" value={value.featuredPostId ?? ""}
+      options={[[ "", "Use the latest update" ], ...value.posts.filter(({ status }) => status === "included")
+        .map(({ id, caption, date }): [string, string] => [id, caption.trim().slice(0, 80) || date])]}
+      onChange={(id) => update({ ...value, featuredPostId: id || null })} />
     <Collection label="Social posts" records={value.posts} maximum={30} onChange={(posts) => update({ ...value, posts })}
       create={() => ({ ...newRecord(), author: "", date: new Date().toISOString().slice(0, 10), caption: "", url: "", photo: null, avatar: null })}
       title={(item) => item.caption || item.author} fields={(item, apply) => <>
@@ -101,7 +105,7 @@ export function SocialFields({ value, update, assets }: Editor<"socialStrip"> & 
         <MediaSelect label="Avatar" assets={assets} value={item.avatar} onChange={(avatar) => apply({ ...item, avatar })} focal />
         <MediaSelect label="Post photo" assets={assets} value={item.photo} onChange={(photo) => apply({ ...item, photo })} focal />
       </>} />
-    {value.posts.filter((post) => post.status === "included").length > 5 && <p className="admin-hint">The site displays the first five included posts in display order.</p>}
+    {value.posts.filter((post) => post.status === "included").length > 5 && <p className="admin-hint">The original homepage displays up to five included posts. The campaign homepage links to a full archive.</p>}
   </>;
 }
 

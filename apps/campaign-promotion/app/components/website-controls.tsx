@@ -87,9 +87,9 @@ export function WebsiteHeader({ header, name, preview }: { header: Content["head
   </header>;
 }
 
-export function CampaignNavigation({ header, preview, name, wordmark, links }: {
+export function CampaignNavigation({ header, preview, name, wordmark, links, home }: {
   header: Content["header"]; preview: boolean; name: string; wordmark: ReactNode;
-  links: { href: string; label: string }[];
+  links: { href: string; label: string }[]; home?: string;
 }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -100,7 +100,7 @@ export function CampaignNavigation({ header, preview, name, wordmark, links }: {
     button.current?.focus();
   }}>
     <div className="site-container campaign-header-row">
-      <a className="campaign-wordmark" aria-label={name} href={hrefFor(header.home.destination, preview)}>{wordmark}</a>
+      <a className="campaign-wordmark" aria-label={name} href={home ?? hrefFor(header.home.destination, preview)}>{wordmark}</a>
       <nav id={navId} className="campaign-nav" data-open={open} aria-label="Main navigation">
         {links.map(({ href, label }) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}
       </nav>

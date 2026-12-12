@@ -31,13 +31,14 @@ type Connection = {
 };
 
 export function facebookSettings() {
-  const { FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_TEST_PAGE_ID, FACEBOOK_TOKEN_KEY } = process.env;
+  const { FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_PAGE_ID, FACEBOOK_TEST_PAGE_ID, FACEBOOK_TOKEN_KEY } = process.env;
+  const pageId = FACEBOOK_PAGE_ID || FACEBOOK_TEST_PAGE_ID;
   if (!FACEBOOK_APP_ID || !/^\d+$/.test(FACEBOOK_APP_ID) || !FACEBOOK_APP_SECRET
-      || !FACEBOOK_TEST_PAGE_ID || !/^\d+$/.test(FACEBOOK_TEST_PAGE_ID)
+      || !pageId || !/^\d+$/.test(pageId)
       || !FACEBOOK_TOKEN_KEY || !/^[a-f0-9]{64}$/i.test(FACEBOOK_TOKEN_KEY)) return null;
   const configId = process.env.FACEBOOK_LOGIN_CONFIG_ID;
   if (configId && !/^\d+$/.test(configId)) return null;
-  return { appId: FACEBOOK_APP_ID, secret: FACEBOOK_APP_SECRET, pageId: FACEBOOK_TEST_PAGE_ID, configId,
+  return { appId: FACEBOOK_APP_ID, secret: FACEBOOK_APP_SECRET, pageId, configId,
     key: Buffer.from(FACEBOOK_TOKEN_KEY, "hex"), redirect: new URL("/api/facebook/callback", configuration().origin).href };
 }
 
@@ -303,10 +304,10 @@ export async function syncFacebook(force = false) {
   return result.rowCount ? "synced" : "skipped";
 }
 
-export async function facebookPosts(content: Content): Promise<FacebookPost[]> {
+export async function facebookPosts(content: Content, limit = 6): Promise<FacebookPost[]> {
   if (!content.socialStrip.facebookConnection) return [];
   const connection = await facebookConnection();
   if (!connection || connection.connection_id !== content.socialStrip.facebookConnection
       || Date.now() - connection.last_success.getTime() >= 86400_000) return [];
-  return connection.posts.slice(0, 6);
+  return connection.posts.slice(0, limit);
 }

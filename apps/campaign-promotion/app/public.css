@@ -253,3 +253,27 @@ a { color: inherit; }
   .campaign-portrait img { height: min(84vw, 400px); }
   .campaign-story, .campaign-priorities { grid-template-columns: 1fr; }
 }
+
+.campaign-subpage { padding-block: clamp(40px, 6vw, 76px); min-height: 55vh; }
+.campaign-subpage h1 { margin-bottom: 22px; font-size: clamp(44px, 8vw, 80px); line-height: 1; letter-spacing: -.06em; }
+.campaign-issue-index {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0; list-style: none; margin-bottom: 30px !important;
+}
+.campaign-issue-index a, .campaign-section-link, .campaign-priorities a { font-weight: 700; }
+.campaign-issue {
+  max-width: 760px; padding-block: 24px; border-top: 1px solid color-mix(in srgb, var(--campaign-navy) 20%, transparent);
+}
+.campaign-issue h2 { font-size: clamp(27px, 4vw, 38px); margin-bottom: 12px; }
+.campaign-issue-summary { margin-bottom: 12px !important; font-weight: 700; }
+.campaign-update-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.campaign-update-card {
+  padding: 18px; display: flex; flex-direction: column; gap: 10px; align-items: start;
+  border: 1px solid color-mix(in srgb, var(--campaign-navy) 18%, transparent);
+}
+.campaign-update-card img { width: 100%; max-height: 220px; object-fit: cover; }
+.campaign-update-card a { margin-top: auto; }
+.campaign-update-meta { font-weight: 700; font-size: 14px; }
+.campaign-section-link { display: inline-block; margin-top: 20px; }
+@media (max-width: 720px) {
+  .campaign-update-list { grid-template-columns: minmax(0, 1fr); }
+}

@@ -11,5 +11,5 @@ export const metadata = { title: "Draft preview", robots: { index: false, follow
 export default async function Preview() {
   if (!(await currentAccount())) redirect("/admin/login");
   const content = publicationContent((await readState()).draft);
-  return <Website content={content} facebook={await facebookPosts(content)} preview />;
+  return <Website content={content} facebook={await facebookPosts(content, content.about.campaign ? 20 : 6)} preview />;
 }

@@ -1,3 +1,4 @@
+import { sydnieIssueDetails } from "./sydnie-issues";
 import { paragraphs, type Content, type MediaUse } from "./content";
 
 export const presets = ["harborfield", "alder-trails", "sydnie", "blank"] as const;
@@ -51,15 +52,12 @@ export function initialContent(preset: Preset): Content {
       "Expand access to affordable, high-quality healthcare.",
     ];
     const issues = [
-      ["Public Education", "Invest in public schools, support teachers and school staff, and give students access to healthy school meals.",
-        "Sydnie supports equitable K–12 funding, livable wages and good benefits for educators, and universal healthy school lunches. She supports North Carolina’s obligation to provide every child with a sound basic education."],
-      ["Housing & Cost of Living", "Expand homeownership and affordable rentals, reduce homelessness, and address corporate purchases of single-family homes.",
-        "Sydnie cites her own experience struggling to afford a local apartment. She supports limiting large corporate purchases of single-family homes, particularly in Gaston County, and expanding both homeownership and affordable rental options."],
-      ["Healthcare", "Build on Medicaid expansion, address drug and hospital costs, and expand access to care in rural communities.",
-        "Sydnie supports hospital price transparency, more rural providers, and stronger mental health, behavioral health, and substance-use treatment services."],
-      ["Economic Growth", "", "Sydnie supports investing in workers and local businesses, supporting unions, lowering household costs, raising the minimum wage, and cutting taxes for working families."],
-      ["Fundamental Rights", "", "Sydnie opposes voter suppression, partisan gerrymandering, restrictions on reproductive healthcare, and discrimination against LGBTQ+ North Carolinians."],
-    ];
+      ["Public Education", "Invest in public schools, support teachers and school staff, and give students access to healthy school meals."],
+      ["Housing & Cost of Living", "Expand homeownership and affordable rentals, reduce homelessness, and address corporate purchases of single-family homes."],
+      ["Healthcare", "Build on Medicaid expansion, address drug and hospital costs, and expand access to care in rural communities."],
+      ["Economic Growth", ""],
+      ["Fundamental Rights", ""],
+    ] as const;
     return {
       ...common,
       identity: { ...common.identity, name, organization: name, description, shareImage: poster,
@@ -88,7 +86,7 @@ export function initialContent(preset: Preset): Content {
       },
       topics: {
         eyebrow: "", heading: "My Views",
-        items: issues.map(([label, summary, body], index) => ({ id: identifier(index + 30), status: "included", label, summary, body: paragraphs(body) })),
+        items: issues.map(([label, summary], index) => ({ id: identifier(index + 30), status: "included", label, summary, body: paragraphs(...sydnieIssueDetails[label]) })),
       },
       seo: { ...common.seo, defaults: { ...common.seo.defaults, title: `${name} for NC House District 108`, description } },
     };
