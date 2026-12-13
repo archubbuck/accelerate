@@ -22,6 +22,16 @@ function Prose({ value }: { value: RichText }) {
   })}</p>)}</>;
 }
 
+function SettingsLink() {
+  return <a className="campaign-admin-link" href="/admin" aria-label="Settings" title="Settings">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M9.5 4.8 10 2h4l.5 2.8 2 1.15 2.7-.95 2 3.46-2.2 1.85v2.3l2.2 1.85-2 3.46-2.7-.95-2 1.15-.5 2.8h-4l-.5-2.8-2-1.15-2.7.95-2-3.46L5 12.6v-2.3L2.8 8.45l2-3.46 2.7.95Z" transform="translate(0 .55)" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  </a>;
+}
+
 type FacebookFeed = { posts: FacebookPost[]; connected: boolean; pageUrl?: string };
 
 export function Website({ content, preview = false, facebook = { posts: [], connected: false } }: {
@@ -97,7 +107,7 @@ export function Website({ content, preview = false, facebook = { posts: [], conn
     </main>
     <SectionEntrances />
     <ScrollProgress />
-    {!preview && <footer className="site-container workspace-entry"><a href="/admin">Settings</a></footer>}
+    {!preview && <footer className="site-container workspace-entry"><SettingsLink /></footer>}
   </div>;
 }
 
@@ -132,7 +142,7 @@ function CampaignShell({ content, preview, page, children }: {
       <div className="site-container">
         {header.disclosure && <p>{header.disclosure}</p>}
         <Utilities header={page === "home" ? { ...header, contact: null } : header} />
-        {!preview && <a className="campaign-admin-link" href="/admin">Settings</a>}
+        {!preview && <SettingsLink />}
       </div>
     </footer>
   </div>;

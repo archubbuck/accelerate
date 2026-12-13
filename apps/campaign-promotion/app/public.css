@@ -329,6 +329,6 @@ a { color: inherit; }
 }
 
 .campaign-nav a:hover { text-decoration: underline; }
-.campaign-admin-link { font-size: 14px; }
+.campaign-admin-link { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
 .workspace-entry { padding-block: 16px; text-align: end; }
 .campaign-update-card[id] { scroll-margin-top: 84px; }
