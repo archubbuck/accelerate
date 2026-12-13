@@ -205,11 +205,21 @@ function CampaignHomepage({ content, preview, facebook }: {
         {latest ? <div className="campaign-post-strip">
           <UpdateCard post={latest} archive={updatesPath} />
           {recent.map((post) => <UpdateCard key={post.id} post={post} archive={updatesPath} />)}
-        </div> : socialPage && <div className="site-container campaign-updates-fallback">
-          <External href={socialPage} className="campaign-index-link">
-            {socialStrip.profileLabel || "See posts on our social page"} <span aria-hidden="true">→</span>
-          </External>
-        </div>}
+        </div> : <>
+          {!facebook.connected && <div className="campaign-post-strip" aria-hidden="true">
+            {["first", "second", "third"].map((slot) => <div key={slot} className="campaign-update-card campaign-post-placeholder">
+              <span className="campaign-post-placeholder-meta" />
+              <span className="campaign-post-placeholder-line" />
+              <span className="campaign-post-placeholder-line" />
+              <span className="campaign-post-placeholder-line" />
+            </div>)}
+          </div>}
+          {socialPage && <div className="site-container campaign-updates-fallback">
+            <External href={socialPage} className="campaign-index-link">
+              {socialStrip.profileLabel || "See posts on our social page"} <span aria-hidden="true">→</span>
+            </External>
+          </div>}
+        </>}
       </section>}
       {!latest && !socialPage && <span id="updates" />}
       <CampaignParticipation content={content} preview={preview} />

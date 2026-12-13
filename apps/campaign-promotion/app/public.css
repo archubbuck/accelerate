@@ -323,6 +323,15 @@ a { color: inherit; }
 .campaign-post-strip .campaign-update-card + .campaign-update-card {
   border-inline-start: 1px solid color-mix(in srgb, var(--campaign-navy) 22%, transparent);
 }
+.campaign-post-placeholder { min-height: 136px; }
+.campaign-post-placeholder span {
+  display: block;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--campaign-navy) 9%, var(--campaign-paper));
+}
+.campaign-post-placeholder .campaign-post-placeholder-meta { width: 36%; height: 12px; margin-bottom: 6px; }
+.campaign-post-placeholder-line { width: 100%; height: 10px; }
+.campaign-post-placeholder-line:last-child { width: 66%; }
 .campaign-update-card img { width: 100%; max-height: 220px; object-fit: cover; }
 .campaign-update-card a { margin-top: auto; }
 .campaign-update-meta { font-weight: 700; font-size: 14px; }
