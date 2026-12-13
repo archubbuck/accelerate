@@ -262,13 +262,7 @@ a { color: inherit; }
 }
 .campaign-site h3 { margin: 0 0 10px; font: 720 22px/1.15 var(--heading-font); letter-spacing: -.03em; }
 .campaign-footer { background: var(--campaign-navy); color: var(--campaign-paper); padding-block: 8px; }
-.campaign-footer .site-container {
-  display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-}
-.campaign-footer .utility-social { grid-area: 1 / 2; }
-.campaign-footer .utility-email {
-  grid-area: 1 / 1; justify-self: start; margin-inline-end: 10px; text-decoration: underline;
-}
+.campaign-footer .utility-social { justify-content: center; flex-wrap: wrap; }
 .campaign-disclosure {
   padding-block: 8px;
   background: color-mix(in srgb, var(--campaign-navy) 90%, black);
@@ -342,8 +336,6 @@ a { color: inherit; }
 
 .campaign-participation {
   --participation-panel-padding: clamp(20px, 3.2vw, 38px);
-  padding-block: clamp(24px, 4vw, 48px);
-  border-top: 1px solid color-mix(in srgb, var(--campaign-navy) 14%, transparent);
 }
 .campaign-participation-grid:has(.campaign-voter-panel) {
   display: grid;
@@ -370,7 +362,7 @@ a { color: inherit; }
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font-weight: 700;
 }
 .campaign-volunteer-link { display: inline-flex; align-items: center; min-height: 44px; }
-.campaign-participation-group { margin-top: 28px; }
+.campaign-participation-group { padding-block: 28px; }
 .campaign-event-list, .campaign-voter-links { list-style: none; padding: 0; }
 .campaign-event-list h4 { margin: 0; font: 720 19px/1.2 var(--heading-font); }
 .campaign-event-list .campaign-update-card { background: var(--campaign-paper); }

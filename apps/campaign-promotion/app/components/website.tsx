@@ -148,7 +148,7 @@ async function CampaignShell({ content, preview, page, children }: {
     <main id="main-content" tabIndex={-1}>{children}</main>
     <footer className="campaign-footer">
       <div className="site-container">
-        <Utilities header={page === "home" ? { ...header, contact: null } : header} />
+        <Utilities header={header} emailIcon />
       </div>
     </footer>
     {header.disclosure && <div className="campaign-disclosure">
@@ -315,46 +315,44 @@ function CampaignParticipation({ content, preview }: { content: Content; preview
   const voterResources = participation?.voterResources ?? [];
   if (!contact && !volunteer && !events.length && !voterResources.length) return null;
   return <section className="campaign-participation" id="get-involved" aria-labelledby="participation-heading">
-    <div className="site-container">
-      <div className="campaign-participation-grid">
-        <div className="campaign-participation-feature">
-          <h2 id="participation-heading">Get involved</h2>
-          {(contact || volunteer) && <div className="campaign-participation-actions">
-            {contact && <a href={`mailto:${contact.email}`} className="public-action">{contact.label || "Contact the campaign"}</a>}
-            {volunteer && <External href={volunteer} className={contact ? "campaign-volunteer-link" : "public-action"}>Volunteer signup</External>}
-          </div>}
-        </div>
-        {voterResources.length > 0 && <div className="campaign-voter-panel">
-          <h3>Voter information</h3>
-          <ul className="campaign-voter-links">
-            {voterResources.map(({ label, url }, index) =>
-              <li key={`${url}-${index}`}><External href={url}>{label}
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                  strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                  <path d="M4 12 12 4M5 4h7v7" />
-                </svg>
-              </External></li>)}
-          </ul>
+    <div className="campaign-participation-grid">
+      <div className="campaign-participation-feature">
+        <h2 id="participation-heading">Get involved</h2>
+        {(contact || volunteer) && <div className="campaign-participation-actions">
+          {contact && <a href={`mailto:${contact.email}`} className="public-action">{contact.label || "Contact the campaign"}</a>}
+          {volunteer && <External href={volunteer} className={contact ? "campaign-volunteer-link" : "public-action"}>Volunteer signup</External>}
         </div>}
       </div>
-      {events.length > 0 && <div className="campaign-participation-group">
-        <h3>Upcoming events</h3>
-        <ul className="campaign-update-list campaign-event-list">
-          {events.map((event) => <li key={event.id} className="campaign-update-card">
-            <h4>{event.title}</h4>
-            <time dateTime={event.start}>{eventDateLabel(event.start)}</time>
-            {event.end && <p>Ends <time dateTime={event.end}>{eventDateLabel(event.end)}</time></p>}
-            <p>{event.location}</p>
-            {event.description && <p>{event.description}</p>}
-            <div className="campaign-event-links">
-              {event.rsvp && <External href={event.rsvp} label={`RSVP for ${event.title}`}>RSVP</External>}
-              <a download="campaign-event.ics" aria-label={`Add ${event.title} to calendar`} href={preview
-                ? `data:text/calendar;charset=utf-8,${encodeURIComponent(eventCalendar(event, "https://preview.invalid", new Date().toISOString()))}`
-                : `/events/${event.id}/calendar`}>Add to calendar</a>
-            </div>
-          </li>)}
+      {voterResources.length > 0 && <div className="campaign-voter-panel">
+        <h3>Voter information</h3>
+        <ul className="campaign-voter-links">
+          {voterResources.map(({ label, url }, index) =>
+            <li key={`${url}-${index}`}><External href={url}>{label}
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 12 12 4M5 4h7v7" />
+              </svg>
+            </External></li>)}
         </ul>
       </div>}
     </div>
+    {events.length > 0 && <div className="site-container campaign-participation-group">
+      <h3>Upcoming events</h3>
+      <ul className="campaign-update-list campaign-event-list">
+        {events.map((event) => <li key={event.id} className="campaign-update-card">
+          <h4>{event.title}</h4>
+          <time dateTime={event.start}>{eventDateLabel(event.start)}</time>
+          {event.end && <p>Ends <time dateTime={event.end}>{eventDateLabel(event.end)}</time></p>}
+          <p>{event.location}</p>
+          {event.description && <p>{event.description}</p>}
+          <div className="campaign-event-links">
+            {event.rsvp && <External href={event.rsvp} label={`RSVP for ${event.title}`}>RSVP</External>}
+            <a download="campaign-event.ics" aria-label={`Add ${event.title} to calendar`} href={preview
+              ? `data:text/calendar;charset=utf-8,${encodeURIComponent(eventCalendar(event, "https://preview.invalid", new Date().toISOString()))}`
+              : `/events/${event.id}/calendar`}>Add to calendar</a>
+          </div>
+        </li>)}
+      </ul>
+    </div>}
   </section>;
 }

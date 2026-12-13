@@ -21,11 +21,19 @@ function platformIcon(platform: Content["header"]["socials"][number]["platform"]
   return <span aria-hidden="true" className="network-instagram" />;
 }
 
-export function Utilities({ header }: { header: Content["header"] }) {
+export function Utilities({ header, emailIcon = false }: { header: Content["header"]; emailIcon?: boolean }) {
+  const { contact, socials } = header;
   return <>
-    {header.contact && <a className="utility-email" href={`mailto:${header.contact.email}`}>{header.contact.label || header.contact.email}</a>}
-    {header.socials.length > 0 && <ul className="utility-social">
-      {header.socials.map(({ platform, url, name }) => (
+    {contact && !emailIcon && <a className="utility-email" href={`mailto:${contact.email}`}>{contact.label || contact.email}</a>}
+    {(socials.length > 0 || (emailIcon && contact)) && <ul className="utility-social">
+      {emailIcon && contact && <li><a href={`mailto:${contact.email}`} aria-label="Email the campaign">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="m3 6 9 7 9-7" />
+        </svg>
+      </a></li>}
+      {socials.map(({ platform, url, name }) => (
         <li key={platform}><External href={url} label={name || platform}>{platformIcon(platform)}</External></li>
       ))}
     </ul>}
