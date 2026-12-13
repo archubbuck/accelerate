@@ -141,7 +141,9 @@ a { color: inherit; }
   background: var(--campaign-paper);
 }
 .campaign-site .site-container { max-width: 1220px; padding-inline: clamp(20px, 5vw, 72px); }
-.campaign-site section[id] { scroll-margin-top: 84px; }
+.campaign-site { --campaign-scroll-offset: 84px; }
+.campaign-site:has(.campaign-account-bar) { --campaign-scroll-offset: 128px; }
+.campaign-site :is(main, section)[id] { scroll-margin-top: var(--campaign-scroll-offset); }
 .campaign-header {
   position: sticky;
   top: 0;
@@ -149,6 +151,15 @@ a { color: inherit; }
   background: var(--campaign-paper);
   border-bottom: 1px solid color-mix(in srgb, var(--campaign-navy) 16%, transparent);
 }
+.campaign-account-bar {
+  background: color-mix(in srgb, var(--campaign-navy) 4%, var(--campaign-paper));
+  border-bottom: 1px solid color-mix(in srgb, var(--campaign-navy) 12%, transparent);
+}
+.campaign-account-row {
+  min-height: 44px; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; font-size: 13px;
+}
+.campaign-account-row .campaign-admin-link { flex-shrink: 0; margin-inline-end: -12px; }
 .campaign-header-row { min-height: 72px; position: relative; display: flex; align-items: center; gap: 24px; }
 .campaign-wordmark { margin-right: auto; min-width: 0; text-decoration: none; font: 740 20px/1.08 var(--heading-font); letter-spacing: -.035em; }
 .campaign-wordmark img { display: block; max-width: 130px; height: 44px; object-fit: contain; object-position: left; }
@@ -252,8 +263,13 @@ a { color: inherit; }
 .campaign-site h3 { margin: 0 0 10px; font: 720 22px/1.15 var(--heading-font); letter-spacing: -.03em; }
 .campaign-updates .social-strip { margin-top: 18px; }
 .campaign-footer { background: var(--campaign-navy); color: var(--campaign-paper); padding-block: 8px; }
-.campaign-footer .site-container { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 24px; }
-.campaign-footer .utility-email { margin-inline-end: auto; text-decoration: underline; }
+.campaign-footer .site-container {
+  display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.campaign-footer .utility-social { grid-area: 1 / 2; }
+.campaign-footer .utility-email {
+  grid-area: 1 / 1; justify-self: start; margin-inline-end: 10px; text-decoration: underline;
+}
 .campaign-disclosure {
   padding-block: 8px;
   background: color-mix(in srgb, var(--campaign-navy) 90%, black);
@@ -339,4 +355,4 @@ a { color: inherit; }
 .campaign-nav a:hover { text-decoration: underline; }
 .campaign-admin-link { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
 .workspace-entry { padding-block: 16px; text-align: end; }
-.campaign-update-card[id] { scroll-margin-top: 84px; }
+.campaign-update-card[id] { scroll-margin-top: var(--campaign-scroll-offset); }

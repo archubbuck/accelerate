@@ -1,3 +1,4 @@
+import { currentAccount } from "../../lib/auth";
 import { eventCalendar, eventDateLabel, upcomingEvents } from "../../lib/campaign-participation";
 import type { CSSProperties, ReactNode } from "react";
 import { mediaPath, mediaSources } from "../../lib/media-path";
@@ -111,11 +112,12 @@ export function Website({ content, preview = false, facebook = { posts: [], conn
   </div>;
 }
 
-function CampaignShell({ content, preview, page, children }: {
+async function CampaignShell({ content, preview, page, children }: {
   content: Content; preview: boolean; page: "home" | "issues" | "updates"; children: ReactNode;
 }) {
   const { about, header, identity, topics } = content;
   const campaign = about.campaign!;
+  const account = preview ? null : await currentAccount();
   const organization = identity.organization || "Your organization";
   const home = preview ? "/admin/preview" : "/";
   const participation = campaign.participation;
@@ -135,13 +137,18 @@ function CampaignShell({ content, preview, page, children }: {
   return <div className="public-site campaign-site" id="top" tabIndex={-1} style={brandStyle}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     <CampaignNavigation header={header} preview={preview} name={organization} links={links}
+      accountBar={preview ? undefined : <div className="campaign-account-bar">
+        <div className="site-container campaign-account-row">
+          <span>Hello, {account?.username ?? "guest"}</span>
+          <SettingsLink />
+        </div>
+      </div>}
       home={page === "home" ? undefined : home}
       wordmark={identity.logo ? <Picture media={identity.logo} /> : <strong>{organization}</strong>} />
     <main id="main-content" tabIndex={-1}>{children}</main>
     <footer className="campaign-footer">
       <div className="site-container">
         <Utilities header={page === "home" ? { ...header, contact: null } : header} />
-        {!preview && <SettingsLink />}
       </div>
     </footer>
     {header.disclosure && <div className="campaign-disclosure">

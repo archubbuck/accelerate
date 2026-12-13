@@ -68,4 +68,4 @@ For a campaign, sign in as owner and open **Social updates**. In **Meta app sett
 
 The campaign layout uses the contact from Header. In Get involved, editors can add an approved volunteer signup URL, official voter resources, and optional events. Events accept either dates or ISO timestamps with a UTC offset. All-day end dates are inclusive in the editor. Published events can include an RSVP destination and download an iCalendar file. The campaign site sends visitors to the approved signup provider for the form, confirmation, and submission handling.
 
-Use the **Settings** gear in the public footer to sign in to the existing workspace. The homepage shows issue summaries and short update excerpts. Full policy statements and commitments are on Issues, and full updates are on Updates.
+Use the **Settings** gear above campaign navigation to sign in to the workspace. The homepage shows issue summaries and short update excerpts. Full policy statements and commitments are on Issues, and full updates are on Updates.
