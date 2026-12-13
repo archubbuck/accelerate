@@ -6,18 +6,18 @@ import { type Content } from "../../lib/content";
 import type { Role, Workspace } from "../../lib/store";
 import { send } from "./client";
 import { Drawer } from "./editor-controls";
-import { AboutFields, HeaderFields, IdentityFields, ParticipationFields, SeoFields, SocialFields, TopicsFields } from "./sections";
+import { AboutFields, CommunityFields, HeaderFields, IdentityFields, ParticipationFields, SeoFields, SocialFields, TopicsFields } from "./sections";
 import { MediaEditor } from "./media-editor";
 
-type Area = "Overview" | "Identity" | "Header" | "Social updates" | "About" | "Get involved" | "Topics" | "Media" | "SEO" | "Publishing" | "Users";
+type Area = "Overview" | "Identity" | "Header" | "Social updates" | "About" | "In the Community" | "Get involved" | "Topics" | "Media" | "SEO" | "Publishing" | "Users";
 const groups = [
   ["Site", ["Overview", "Identity", "Header"]],
-  ["Home page", ["Social updates", "About", "Topics", "Get involved"]],
+  ["Home page", ["Social updates", "About", "Topics", "In the Community", "Get involved"]],
   ["Workspace", ["Media", "SEO", "Publishing", "Users"]],
 ] as const satisfies ReadonlyArray<readonly [string, readonly Area[]]>;
 const sizes = [[1440, "Desktop"], [820, "Tablet"], [390, "Phone"], [320, "Small phone"]] as const;
 type Dialog = { kind: "publish" | "reload" } | { kind: "restore" | "revoke"; id: string };
-const editable: Area[] = ["Identity", "Header", "Social updates", "About", "Topics", "Get involved", "SEO"];
+const editable: Area[] = ["Identity", "Header", "Social updates", "About", "Topics", "In the Community", "Get involved", "SEO"];
 
 type FacebookPanel = {
   available: boolean;
@@ -221,6 +221,9 @@ export function Dashboard({ initial, role, username, social, facebook }: {
       break;
     case "About":
       panel = <AboutFields value={draft.about} update={(value) => edit("about", value)} assets={state.assets} />;
+      break;
+    case "In the Community":
+      panel = <CommunityFields value={draft.about} update={(value) => edit("about", value)} assets={state.assets} />;
       break;
     case "Get involved":
       panel = <ParticipationFields value={draft.about} update={(value) => edit("about", value)} />;

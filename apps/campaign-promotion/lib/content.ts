@@ -51,6 +51,15 @@ const campaignEvent = record.extend({
   end: z.union([eventDate, z.literal("")]),
   rsvp: httpsUrl.nullable(),
 });
+const community = z.object({
+  photo: media.nullable(),
+  headline: text(120),
+  story: text(3000),
+  linkLabel: text(80),
+  linkUrl: z.union([httpsUrl, z.string().max(2048).regex(/^\/(?!\/)[^\s\\]*$/, "Use a site path or HTTPS URL.")]).nullable(),
+});
+export type Community = z.infer<typeof community>;
+
 const participation = z.object({
   volunteer: httpsUrl.nullable(),
   voterResources: z.array(z.object({ label: text(80).min(1), url: httpsUrl })).max(6),
@@ -102,6 +111,7 @@ export const contentSchema = z.object({
       aboutLink: text(40), issuesLink: text(40), updatesLink: text(40),
       poster: media.nullable(),
       participation: participation.optional(),
+      community: community.optional(),
     }).optional(),
     portrait: media.nullable(), commitmentTitle: text(90),
     commitments: z.array(record.extend({ text: text(300) })).max(24),
@@ -133,7 +143,9 @@ export function publicationContent(content: Content): Content {
   snapshot.socialStrip.posts = snapshot.socialStrip.posts.filter(included).slice(0, content.about.campaign ? 30 : 5);
   snapshot.about.commitments = snapshot.about.commitments.filter(included);
   snapshot.topics.items = snapshot.topics.items.filter(included);
-  const participation = snapshot.about.campaign?.participation;
+  const campaign = snapshot.about.campaign;
+  if (campaign?.community && !campaign.community.story.trim()) delete campaign.community;
+  const participation = campaign?.participation;
   if (participation) participation.events = participation.events.filter(included);
   return snapshot;
 }
@@ -145,7 +157,8 @@ function included(item: { status: RecordStatus }) {
 export function mediaUses(content: Content) {
   return [
     content.identity.favicon, content.identity.logo, content.identity.alternateLogo, content.identity.shareImage,
-    content.about.portrait, content.about.campaign?.poster ?? null, content.seo.defaults.image, content.seo.home.image,
+    content.about.portrait, content.about.campaign?.poster ?? null, content.about.campaign?.community?.photo ?? null,
+    content.seo.defaults.image, content.seo.home.image,
     ...content.socialStrip.posts.flatMap(({ avatar, photo }) => [avatar, photo]),
   ].filter((value): value is MediaUse => value !== null);
 }
@@ -170,6 +183,8 @@ export function publicationIssues(content: Content, origin: string) {
   if (content.socialStrip.posts.some(({ author, caption, photo }) => !author || !caption || (photo && !photo.alt))) {
     issues.push("Complete the included posts and provide alternative text for post photos.");
   }
+  const community = content.about.campaign?.community;
+  if (community?.story && community.photo && !community.photo.alt) issues.push("Provide alternative text for the community photo.");
   for (const event of content.about.campaign?.participation?.events ?? []) {
     if (!event.title || !event.location || !event.start) {
       issues.push("Enter a title, location and start date for each included event.");

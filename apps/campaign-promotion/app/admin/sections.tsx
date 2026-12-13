@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@acceleratorsdk/react/components";
-import type { Content, Destination, Participation, RecordStatus } from "../../lib/content";
+import type { Community, Content, Destination, Participation, RecordStatus } from "../../lib/content";
 import type { Asset } from "../../lib/store";
 import { Collection, Field, MediaSelect, Multiline, RichField, SelectField } from "./editor-controls";
 
@@ -146,6 +146,25 @@ export function AboutFields({ value, update, assets }: Editor<"about"> & Assets)
       onChange={(commitments) => update({ ...value, commitments })} create={() => ({ ...newRecord(), text: "" })}
       title={(item) => item.text}
       fields={(item, apply) => <Multiline label="Commitment text" value={item.text} max={300} onChange={(text) => apply({ ...item, text })} />} />
+  </>;
+}
+
+export function CommunityFields({ value, update, assets }: Editor<"about"> & Assets) {
+  const campaign = value.campaign;
+  if (!campaign) return <p>Enable the campaign homepage in About to manage this section.</p>;
+  const community = campaign.community ?? { photo: null, headline: "", story: "", linkLabel: "", linkUrl: null };
+  function edit(patch: Partial<Community>) {
+    update({ ...value, campaign: { ...campaign!, community: { ...community, ...patch } } });
+  }
+  return <>
+    <p className="admin-hint">Leave the story blank to hide this section from the homepage.</p>
+    <MediaSelect label="Community photo" assets={assets} value={community.photo} focal
+      onChange={(photo) => edit({ photo })} />
+    <Field label="Headline" value={community.headline} max={120} onChange={(headline) => edit({ headline })} />
+    <Multiline label="Story" value={community.story} max={3000} rows={6} onChange={(story) => edit({ story })} />
+    <Field label="Link label" value={community.linkLabel} max={80} onChange={(linkLabel) => edit({ linkLabel })} />
+    <Field label="Link address" value={community.linkUrl ?? ""} max={2048}
+      placeholder="/issues or https://example.org/story" onChange={(linkUrl) => edit({ linkUrl: linkUrl.trim() || null })} />
   </>;
 }
 

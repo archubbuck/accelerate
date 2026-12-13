@@ -70,3 +70,16 @@ test("a blank external action URL can be published without weakening navigation 
   content.header.home.destination = { kind: "external", url: "" };
   assert.equal(contentSchema.safeParse(content).success, false);
 });
+
+test("the community story keeps draft media private until the story is included", () => {
+  const draft = initialContent("sydnie");
+  const photo = { id: "community-photo", alt: "Community volunteers", x: .5, y: .5 };
+  draft.about.campaign!.community = { headline: "Local event", story: " ", linkLabel: "", linkUrl: "/issues#education", photo };
+  assert.ok(contentSchema.safeParse(draft).success);
+  assert.equal(publicationContent(draft).about.campaign?.community, undefined);
+  assert.equal(draft.about.campaign!.community.photo, photo);
+  draft.about.campaign!.community.story = "Neighbors worked together.";
+  assert.deepEqual(publicationContent(draft).about.campaign?.community, draft.about.campaign!.community);
+  draft.about.campaign!.community.linkUrl = "//example.org";
+  assert.equal(contentSchema.safeParse(draft).success, false);
+});

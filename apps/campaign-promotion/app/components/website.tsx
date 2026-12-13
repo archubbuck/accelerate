@@ -5,7 +5,7 @@ import { mediaPath, mediaSources } from "../../lib/media-path";
 import { campaignUpdates, issueAnchor } from "../../lib/campaign-content";
 import { CampaignRefresh } from "./campaign-refresh";
 import type { FacebookPost } from "../../lib/facebook";
-import type { Content, MediaUse, RichText } from "../../lib/content";
+import type { Community, Content, MediaUse, RichText } from "../../lib/content";
 import { CampaignNavigation, External, PrimaryAction, Utilities, ScrollProgress, SectionEntrances, TopicTabs, WebsiteHeader } from "./website-controls";
 
 function Picture({ media, avatar = false, eager = false }: { media: MediaUse; avatar?: boolean; eager?: boolean }) {
@@ -201,6 +201,9 @@ function CampaignHomepage({ content, preview, facebook }: {
           <a className="campaign-index-link" href={issuesPath}>View all issues <span aria-hidden="true">→</span></a>
         </div>}
       </section>}
+      {campaign.community?.story.trim()
+        ? <CampaignCommunity community={campaign.community} preview={preview} />
+        : (preview || process.env.VERCEL_ENV === "preview") && <CampaignCommunity preview={preview} />}
       {latest || showPlaceholders ? <section id="updates" className="campaign-updates" aria-label="Campaign social posts">
         {latest ? <div className="campaign-post-strip">
           <UpdateCard post={latest} archive={updatesPath} />
@@ -217,6 +220,30 @@ function CampaignHomepage({ content, preview, facebook }: {
       <CampaignParticipation content={content} preview={preview} />
       {!preview && facebook.connected && <CampaignRefresh />}
   </CampaignShell>;
+}
+
+function CampaignCommunity({ community, preview }: { community?: Community; preview: boolean }) {
+  const { headline, linkUrl, linkLabel, photo, story } = community ?? {
+    headline: "A story from the community", photo: null, linkUrl: null, linkLabel: "",
+    story: "This is a preview of how a community story will look. Add your own photo, headline, story, and link in Settings.",
+  };
+  const label = linkLabel || "Read more";
+  const issueLink = linkUrl && /^\/issues(?:[?#]|$)/.test(linkUrl);
+  const href = preview && issueLink ? `/admin/preview${linkUrl}` : linkUrl;
+  return <section id="community" className="campaign-community" aria-labelledby="community-heading">
+    <div className={`site-container campaign-community-grid${photo || !community ? " has-photo" : ""}`}>
+      {photo && <div className="campaign-community-photo"><Picture media={photo} /></div>}
+      {!community && <div className="campaign-community-placeholder">Photo placeholder</div>}
+      <div className="campaign-community-copy">
+        {headline && <p className="campaign-community-label">In the Community</p>}
+        <h2 id="community-heading">{headline || "In the Community"}</h2>
+        <p className="campaign-community-story">{story}</p>
+        {href && (href.startsWith("/")
+          ? <a className="campaign-section-link" href={href}>{label}</a>
+          : <External className="campaign-section-link" href={href}>{label}</External>)}
+      </div>
+    </div>
+  </section>;
 }
 
 function UpdateCard({ post, archive }: { post: FacebookPost; archive?: string }) {

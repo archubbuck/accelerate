@@ -375,3 +375,41 @@ a { color: inherit; }
 .campaign-admin-link { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
 .workspace-entry { padding-block: 16px; text-align: end; }
 .campaign-update-card[id] { scroll-margin-top: var(--campaign-scroll-offset); }
+
+.campaign-community {
+  padding-block: clamp(30px, 5vw, 64px);
+  background: var(--campaign-paper);
+}
+.campaign-community-grid.has-photo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 64px);
+  align-items: center;
+}
+.campaign-community-photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.campaign-community-copy { max-width: 59ch; }
+.campaign-community-label {
+  margin-bottom: 10px !important;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.campaign-community-story { white-space: pre-line; }
+@media (max-width: 660px) {
+  .campaign-community-grid.has-photo { grid-template-columns: 1fr; }
+}
+.campaign-community-placeholder {
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+  color: var(--campaign-navy);
+  background: color-mix(in srgb, var(--campaign-coral) 12%, var(--campaign-paper));
+  border: 1px dashed color-mix(in srgb, var(--campaign-navy) 32%, var(--campaign-paper));
+  font-size: 14px;
+}
