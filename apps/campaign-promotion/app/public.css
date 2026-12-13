@@ -219,7 +219,6 @@ a { color: inherit; }
 }
 .campaign-story { padding-block: clamp(48px, 7vw, 86px); }
 .campaign-updates { border-top: 1px solid color-mix(in srgb, var(--campaign-navy) 14%, transparent); }
-.campaign-updates-fallback { padding-block: 14px; }
 
 .campaign-site h2 { font-size: clamp(32px, 5vw, 53px); font-weight: 750; letter-spacing: -.055em; line-height: 1.05; margin-bottom: 20px; }
 .campaign-prose { max-width: 58ch; }

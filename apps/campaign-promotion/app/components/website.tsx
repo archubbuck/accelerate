@@ -165,7 +165,7 @@ function CampaignHomepage({ content, preview, facebook }: {
   const organization = identity.organization || "Your organization";
   const summaries = topics.items.filter(({ summary }) => summary).slice(0, 3);
   const { latest, recent } = campaignUpdates(facebook.posts);
-  const socialPage = facebook.pageUrl ?? socialStrip.profile;
+  const showPlaceholders = !facebook.connected && Boolean(socialStrip.profile);
   const issuesPath = preview ? "/admin/preview/issues" : "/issues";
   const updatesPath = preview ? "/admin/preview/updates" : "/updates";
   return <CampaignShell content={content} preview={preview} page="home">
@@ -201,27 +201,19 @@ function CampaignHomepage({ content, preview, facebook }: {
           </ul>}
         </div>
       </section>}
-      {(latest || socialPage) && <section id="updates" className="campaign-updates" aria-label="Campaign social posts">
+      {latest || showPlaceholders ? <section id="updates" className="campaign-updates" aria-label="Campaign social posts">
         {latest ? <div className="campaign-post-strip">
           <UpdateCard post={latest} archive={updatesPath} />
           {recent.map((post) => <UpdateCard key={post.id} post={post} archive={updatesPath} />)}
-        </div> : <>
-          {!facebook.connected && <div className="campaign-post-strip" aria-hidden="true">
-            {["first", "second", "third"].map((slot) => <div key={slot} className="campaign-update-card campaign-post-placeholder">
-              <span className="campaign-post-placeholder-meta" />
-              <span className="campaign-post-placeholder-line" />
-              <span className="campaign-post-placeholder-line" />
-              <span className="campaign-post-placeholder-line" />
-            </div>)}
-          </div>}
-          {socialPage && <div className="site-container campaign-updates-fallback">
-            <External href={socialPage} className="campaign-index-link">
-              {socialStrip.profileLabel || "See posts on our social page"} <span aria-hidden="true">→</span>
-            </External>
-          </div>}
-        </>}
-      </section>}
-      {!latest && !socialPage && <span id="updates" />}
+        </div> : <div className="campaign-post-strip" aria-hidden="true">
+          {["first", "second", "third"].map((slot) => <div key={slot} className="campaign-update-card campaign-post-placeholder">
+            <span className="campaign-post-placeholder-meta" />
+            <span className="campaign-post-placeholder-line" />
+            <span className="campaign-post-placeholder-line" />
+            <span className="campaign-post-placeholder-line" />
+          </div>)}
+        </div>}
+      </section> : <span id="updates" />}
       <CampaignParticipation content={content} preview={preview} />
       {!preview && facebook.connected && <CampaignRefresh />}
   </CampaignShell>;
