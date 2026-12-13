@@ -120,15 +120,16 @@ async function CampaignShell({ content, preview, page, children }: {
   const account = preview ? null : await currentAccount();
   const organization = identity.organization || "Your organization";
   const home = preview ? "/admin/preview" : "/";
+  const sectionPrefix = page === "home" ? "" : home;
   const participation = campaign.participation;
   const hasParticipation = header.contact || participation?.volunteer || participation?.voterResources.length
     || upcomingEvents(participation?.events ?? []).length;
   const links = [
-    { href: page === "home" ? "#about" : `${home}#about`, label: campaign.aboutLink },
-    { href: preview ? `${home}/issues` : "/issues", label: topics.items.length ? campaign.issuesLink : "" },
-    { href: preview ? `${home}/updates` : "/updates", label: campaign.updatesLink },
-    { href: page === "home" ? "#get-involved" : `${home}#get-involved`, label: hasParticipation ? "Get involved" : "" },
-  ].filter(({ label }) => label);
+    { id: "about", label: campaign.aboutLink },
+    { id: "issues", label: topics.items.length ? campaign.issuesLink : "" },
+    { id: "updates", label: campaign.updatesLink },
+    { id: "get-involved", label: hasParticipation ? "Get involved" : "" },
+  ].filter(({ label }) => label).map(({ id, label }) => ({ href: `${sectionPrefix}#${id}`, label }));
   const brandStyle = identity.brand ? {
     "--campaign-navy": identity.brand.navy,
     "--campaign-paper": identity.brand.paper,
@@ -216,7 +217,9 @@ function CampaignHomepage({ content, preview, facebook }: {
             <span className="campaign-post-placeholder-line" />
           </div>)}
         </div>}
-      </section> : <span id="updates" />}
+      </section> : campaign.updatesLink && <section id="updates" className="campaign-updates" aria-label="Campaign social posts">
+        <div className="campaign-update-card"><p>No updates have been published yet.</p></div>
+      </section>}
       <CampaignParticipation content={content} preview={preview} />
       {!preview && facebook.connected && <CampaignRefresh />}
   </CampaignShell>;
