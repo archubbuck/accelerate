@@ -97,7 +97,7 @@ export function Website({ content, preview = false, facebook = { posts: [], conn
     </main>
     <SectionEntrances />
     <ScrollProgress />
-    {!preview && <footer className="site-container workspace-entry"><a href="/admin">Content admin</a></footer>}
+    {!preview && <footer className="site-container workspace-entry"><a href="/admin">Settings</a></footer>}
   </div>;
 }
 
@@ -132,7 +132,7 @@ function CampaignShell({ content, preview, page, children }: {
       <div className="site-container">
         {header.disclosure && <p>{header.disclosure}</p>}
         <Utilities header={page === "home" ? { ...header, contact: null } : header} />
-        {!preview && <a className="campaign-admin-link" href="/admin">Content admin</a>}
+        {!preview && <a className="campaign-admin-link" href="/admin">Settings</a>}
       </div>
     </footer>
   </div>;
