@@ -252,9 +252,17 @@ a { color: inherit; }
 .campaign-site h3 { margin: 0 0 10px; font: 720 22px/1.15 var(--heading-font); letter-spacing: -.03em; }
 .campaign-updates .social-strip { margin-top: 18px; }
 .campaign-footer { background: var(--campaign-navy); color: var(--campaign-paper); padding-block: 28px; }
-.campaign-footer .site-container { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
-.campaign-footer .site-container p { margin-right: auto; }
-.campaign-footer .utility-email { text-decoration: underline; }
+.campaign-footer .site-container { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 24px; }
+.campaign-footer .utility-email { margin-inline-end: auto; text-decoration: underline; }
+.campaign-disclosure {
+  padding-block: 8px;
+  background: color-mix(in srgb, var(--campaign-navy) 90%, black);
+  color: color-mix(in srgb, var(--campaign-paper) 82%, var(--campaign-navy));
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.campaign-disclosure .site-container { margin-inline: auto; }
 @media (max-width: 720px) {
   .campaign-header-row { min-height: 64px; gap: 10px; }
   .campaign-wordmark { font-size: 17px; }

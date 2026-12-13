@@ -140,11 +140,13 @@ function CampaignShell({ content, preview, page, children }: {
     <main id="main-content" tabIndex={-1}>{children}</main>
     <footer className="campaign-footer">
       <div className="site-container">
-        {header.disclosure && <p>{header.disclosure}</p>}
         <Utilities header={page === "home" ? { ...header, contact: null } : header} />
         {!preview && <SettingsLink />}
       </div>
     </footer>
+    {header.disclosure && <div className="campaign-disclosure">
+      <p className="site-container">{header.disclosure}</p>
+    </div>}
   </div>;
 }
 
