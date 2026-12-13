@@ -112,6 +112,11 @@ export function Website({ content, preview = false, facebook = { posts: [], conn
   </div>;
 }
 
+function visibleCommunity(community: Community | undefined, preview: boolean): Community | null | undefined {
+  if (community?.story.trim()) return community;
+  return preview || process.env.VERCEL_ENV === "preview" ? null : undefined;
+}
+
 async function CampaignShell({ content, preview, page, children }: {
   content: Content; preview: boolean; page: "home" | "issues" | "updates"; children: ReactNode;
 }) {
@@ -127,6 +132,7 @@ async function CampaignShell({ content, preview, page, children }: {
   const links = [
     { id: "about", label: campaign.aboutLink },
     { id: "issues", label: topics.items.length ? campaign.issuesLink : "" },
+    { id: "community", label: visibleCommunity(campaign.community, preview) !== undefined ? "In the Community" : "" },
     { id: "updates", label: campaign.updatesLink },
     { id: "get-involved", label: hasParticipation ? "Get involved" : "" },
   ].filter(({ label }) => label).map(({ id, label }) => ({ href: `${sectionPrefix}#${id}`, label }));
@@ -163,6 +169,7 @@ function CampaignHomepage({ content, preview, facebook }: {
 }) {
   const { about, identity, socialStrip, topics } = content;
   const campaign = about.campaign!;
+  const community = visibleCommunity(campaign.community, preview);
   const organization = identity.organization || "Your organization";
   const summaries = topics.items.filter(({ summary }) => summary).slice(0, 3);
   const { latest, recent } = campaignUpdates(facebook.posts);
@@ -202,9 +209,7 @@ function CampaignHomepage({ content, preview, facebook }: {
           <a className="campaign-index-link" href={issuesPath}>View all issues <span aria-hidden="true">→</span></a>
         </div>}
       </section>}
-      {campaign.community?.story.trim()
-        ? <CampaignCommunity community={campaign.community} preview={preview} />
-        : (preview || process.env.VERCEL_ENV === "preview") && <CampaignCommunity preview={preview} />}
+      {community !== undefined && <CampaignCommunity community={community} preview={preview} />}
       {latest || showPlaceholders ? <section id="updates" className="campaign-updates" aria-label="Campaign social posts">
         {latest ? <div className="campaign-post-strip">
           <UpdateCard post={latest} archive={updatesPath} />
@@ -225,7 +230,7 @@ function CampaignHomepage({ content, preview, facebook }: {
   </CampaignShell>;
 }
 
-function CampaignCommunity({ community, preview }: { community?: Community; preview: boolean }) {
+function CampaignCommunity({ community, preview }: { community: Community | null; preview: boolean }) {
   const { headline, linkUrl, linkLabel, photo, story } = community ?? {
     headline: "A story from the community", photo: null, linkUrl: null, linkLabel: "",
     story: "This is a preview of how a community story will look. Add your own photo, headline, story, and link in Settings.",
