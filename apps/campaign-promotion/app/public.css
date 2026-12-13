@@ -251,7 +251,7 @@ a { color: inherit; }
 .campaign-priorities p { line-height: 1.5; }
 .campaign-site h3 { margin: 0 0 10px; font: 720 22px/1.15 var(--heading-font); letter-spacing: -.03em; }
 .campaign-updates .social-strip { margin-top: 18px; }
-.campaign-footer { background: var(--campaign-navy); color: var(--campaign-paper); padding-block: 28px; }
+.campaign-footer { background: var(--campaign-navy); color: var(--campaign-paper); padding-block: 8px; }
 .campaign-footer .site-container { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 24px; }
 .campaign-footer .utility-email { margin-inline-end: auto; text-decoration: underline; }
 .campaign-disclosure {
