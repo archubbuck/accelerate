@@ -310,24 +310,25 @@ export function CampaignArchive({ content, facebook, preview = false }: {
 function CampaignParticipation({ content, preview }: { content: Content; preview: boolean }) {
   const { contact } = content.header;
   const participation = content.about.campaign?.participation;
+  const volunteer = participation?.volunteer;
   const events = upcomingEvents(participation?.events ?? []);
   const voterResources = participation?.voterResources ?? [];
-  if (!contact && !participation?.volunteer && !events.length && !voterResources.length) return null;
+  if (!contact && !volunteer && !events.length && !voterResources.length) return null;
   return <section className="campaign-participation" id="get-involved" aria-labelledby="participation-heading">
     <div className="site-container">
-      <div className={voterResources.length ? "campaign-participation-grid" : undefined}>
-        <div>
+      <div className="campaign-participation-grid">
+        <div className="campaign-participation-feature">
           <h2 id="participation-heading">Get involved</h2>
-          {(contact || participation?.volunteer) && <div className="campaign-participation-actions">
+          {(contact || volunteer) && <div className="campaign-participation-actions">
             {contact && <a href={`mailto:${contact.email}`} className="public-action">{contact.label || "Contact the campaign"}</a>}
-            {participation?.volunteer && <External href={participation.volunteer}>Volunteer signup</External>}
+            {volunteer && <External href={volunteer} className={contact ? "campaign-volunteer-link" : "public-action"}>Volunteer signup</External>}
           </div>}
         </div>
         {voterResources.length > 0 && <div className="campaign-voter-panel">
           <h3>Voter information</h3>
           <ul className="campaign-voter-links">
             {voterResources.map(({ label, url }, index) =>
-              <li key={`${url}-${index}`}><External href={url}>{label}<span aria-hidden="true">→</span></External></li>)}
+              <li key={`${url}-${index}`}><External href={url}>{label}<span aria-hidden="true">↗</span></External></li>)}
           </ul>
         </div>}
       </div>
@@ -349,7 +350,6 @@ function CampaignParticipation({ content, preview }: { content: Content; preview
           </li>)}
         </ul>
       </div>}
-
     </div>
   </section>;
 }
