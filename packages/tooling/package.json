@@ -67,7 +67,8 @@
     "tag": "latest"
   },
   "bin": {
-    "create-accelerate": "./dist/modules/create-accelerate/dist/cli.mjs"
+    "create-accelerate": "./dist/modules/create-accelerate/dist/cli.mjs",
+    "accelerate-ui-inventory": "./dist/modules/tooling-project/dist/ui-inventory-cli.mjs"
   },
   "dependencies": {
     "typescript": "~5.8.3"

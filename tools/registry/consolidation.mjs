@@ -88,7 +88,7 @@ const guidance = {
   observability:
     "Install the OpenTelemetry API and API Logs peers for the corresponding adapters.",
   tooling:
-    "Run `npx --package @acceleratorsdk/tooling create-accelerate --help` to use the existing scaffolding CLI. The CLI still accepts existing catalog IDs.",
+    "Run `npx --package @acceleratorsdk/tooling create-accelerate --help` to use the existing scaffolding CLI. The CLI still accepts existing catalog IDs. Use `accelerate-ui-inventory` to identify tables in an existing app. See the [UI adoption guide](../../docs/ui-adoption.md).",
 };
 
 function renderReadme(catalog, name, description) {

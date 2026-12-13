@@ -1990,14 +1990,18 @@
       "lifecycle": "in-progress",
       "priority": "P0",
       "wave": 6,
-      "dependencies": [],
+      "dependencies": [
+        "tooling-ast"
+      ],
       "publication": {
         "status": "unknown"
       },
       "path": "packages/tooling-project",
       "version": "0.1.0",
       "workspaceDependencies": {
-        "runtime": [],
+        "runtime": [
+          "@accelerate/tooling-ast"
+        ],
         "peer": [],
         "optional": []
       }
