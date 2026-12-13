@@ -388,6 +388,7 @@ a { color: inherit; }
   text-decoration: none;
 }
 .campaign-voter-links a:hover, .campaign-voter-links a:focus-visible { text-decoration: underline; }
+.campaign-voter-links svg { flex-shrink: 0; }
 @media (max-width: 660px) {
   .campaign-participation-grid:has(.campaign-voter-panel) { grid-template-columns: minmax(0, 1fr); }
 }
