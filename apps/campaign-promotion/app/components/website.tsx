@@ -201,19 +201,15 @@ function CampaignHomepage({ content, preview, facebook }: {
           </ul>}
         </div>
       </section>}
-      {(latest || socialPage) && <section id="updates" className="campaign-updates" aria-labelledby="updates-heading">
-        <div className="site-container">
-          <div className="campaign-section-heading">
-            <h2 id="updates-heading">Latest from the campaign</h2>
-            {latest && <a className="campaign-index-link" href={updatesPath}>View all updates <span aria-hidden="true">→</span></a>}
-          </div>
-          {latest ? <div className="campaign-update-list">
-            <UpdateCard post={latest} archive={updatesPath} />
-            {recent.map((post) => <UpdateCard key={post.id} post={post} archive={updatesPath} />)}
-          </div> : socialPage && <External href={socialPage} className="campaign-index-link">
+      {(latest || socialPage) && <section id="updates" className="campaign-updates" aria-label="Campaign social posts">
+        {latest ? <div className="campaign-post-strip">
+          <UpdateCard post={latest} archive={updatesPath} />
+          {recent.map((post) => <UpdateCard key={post.id} post={post} archive={updatesPath} />)}
+        </div> : socialPage && <div className="site-container campaign-updates-fallback">
+          <External href={socialPage} className="campaign-index-link">
             {socialStrip.profileLabel || "See posts on our social page"} <span aria-hidden="true">→</span>
-          </External>}
-        </div>
+          </External>
+        </div>}
       </section>}
       {!latest && !socialPage && <span id="updates" />}
       <CampaignParticipation content={content} preview={preview} />
