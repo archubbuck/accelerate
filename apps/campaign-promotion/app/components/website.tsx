@@ -187,20 +187,19 @@ function CampaignHomepage({ content, preview, facebook }: {
           {campaign.poster && <a className="campaign-poster" href={mediaPath(campaign.poster.id)} download>Download the campaign poster</a>}
         </div>
       </section>
-      {topics.items.length > 0 && <section id="issues" className="campaign-issues" aria-labelledby="topics-heading">
-        <div className="site-container">
-          <div className="campaign-section-heading">
-            <h2 id="topics-heading">{topics.heading || campaign.issuesLink || "Issues"}</h2>
-            <a className="campaign-index-link" href={issuesPath}>View all issues <span aria-hidden="true">→</span></a>
-          </div>
-          {summaries.length > 0 && <ul className="campaign-featured-issues">
-            {summaries.map(({ id, label, summary }, index) => <li key={id}
-              className={index === 0 ? "campaign-issue-feature" : "campaign-issue-option"}>
-              <h3><a href={`${issuesPath}#${issueAnchor(id)}`}>{label}<span aria-hidden="true">→</span></a></h3>
-              <p>{summary}</p>
-            </li>)}
-          </ul>}
-        </div>
+      {topics.items.length > 0 && <section id="issues" aria-label={topics.heading || campaign.issuesLink || "Issues"}>
+        {summaries.length > 0 ? <ul className="campaign-featured-issues">
+          {summaries.map(({ id, label, summary }, index) => <li key={id}
+            className={index === 0 ? "campaign-issue-feature" : "campaign-issue-option"}>
+            <h2><a href={`${issuesPath}#${issueAnchor(id)}`}>{label}<span aria-hidden="true">→</span></a></h2>
+            <p>{summary}</p>
+            {index === 0 && <a className="campaign-index-link" href={issuesPath}>
+              View all issues <span aria-hidden="true">→</span>
+            </a>}
+          </li>)}
+        </ul> : <div className="site-container">
+          <a className="campaign-index-link" href={issuesPath}>View all issues <span aria-hidden="true">→</span></a>
+        </div>}
       </section>}
       {latest || showPlaceholders ? <section id="updates" className="campaign-updates" aria-label="Campaign social posts">
         {latest ? <div className="campaign-post-strip">
