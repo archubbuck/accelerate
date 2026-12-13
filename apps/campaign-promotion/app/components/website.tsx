@@ -193,12 +193,14 @@ function CampaignHomepage({ content, preview, facebook }: {
             <h2 id="topics-heading">{topics.heading || campaign.issuesLink || "Issues"}</h2>
             <a className="campaign-index-link" href={issuesPath}>View all issues <span aria-hidden="true">→</span></a>
           </div>
-          {summaries.length > 0 && <ul className="campaign-priorities">
-            {summaries.map(({ id, label, summary }) => <li key={id}>
-              <h3><a href={`${issuesPath}#${issueAnchor(id)}`}>{label}<span aria-hidden="true">→</span></a></h3>
-              <p>{summary}</p>
-            </li>)}
-          </ul>}
+          {summaries.length > 0 && (process.env.VERCEL_ENV === "preview"
+            ? <IssueLayoutComparison issues={summaries} issuesPath={issuesPath} />
+            : <ul className="campaign-priorities">
+              {summaries.map(({ id, label, summary }) => <li key={id}>
+                <h3><a href={`${issuesPath}#${issueAnchor(id)}`}>{label}<span aria-hidden="true">→</span></a></h3>
+                <p>{summary}</p>
+              </li>)}
+            </ul>)}
         </div>
       </section>}
       {latest || showPlaceholders ? <section id="updates" className="campaign-updates" aria-label="Campaign social posts">
@@ -217,6 +219,49 @@ function CampaignHomepage({ content, preview, facebook }: {
       <CampaignParticipation content={content} preview={preview} />
       {!preview && facebook.connected && <CampaignRefresh />}
   </CampaignShell>;
+}
+
+function IssueLayoutComparison({ issues, issuesPath }: {
+  issues: Content["topics"]["items"]; issuesPath: string;
+}) {
+  const [feature, ...support] = issues;
+  const href = (id: string) => `${issuesPath}#${issueAnchor(id)}`;
+  const showIssue = ({ id, label, summary }: Content["topics"]["items"][number]) => (
+    <li key={id} className="campaign-issue-option">
+      <h4><a href={href(id)}>{label}<span aria-hidden="true">→</span></a></h4>
+      <p>{summary}</p>
+    </li>
+  );
+  return <div className="campaign-layout-comparison">
+    <section aria-labelledby="editorial-rows-heading">
+      <h3 id="editorial-rows-heading">Editorial rows</h3>
+      <ul className="campaign-issue-rows">{issues.map(showIssue)}</ul>
+    </section>
+    <hr className="campaign-layout-divider" />
+    <section aria-labelledby="featured-issue-heading">
+      <h3 id="featured-issue-heading">Featured issue</h3>
+      <ul className="campaign-featured-issues">
+        <li className="campaign-issue-feature">
+          <h4><a href={href(feature.id)}>{feature.label}<span aria-hidden="true">→</span></a></h4>
+          <p>{feature.summary}</p>
+        </li>
+        {support.map(showIssue)}
+      </ul>
+    </section>
+    <hr className="campaign-layout-divider" />
+    <section aria-labelledby="accordion-issues-heading">
+      <h3 id="accordion-issues-heading">Accordion</h3>
+      <div className="campaign-issue-accordion">
+        {issues.map(({ id, label, summary }, index) => <details key={id} name="campaign-issue-accordion" open={index === 0}>
+          <summary>{label}<span aria-hidden="true" /></summary>
+          <div className="campaign-accordion-copy">
+            <p>{summary}</p>
+            <a href={href(id)} aria-label={`Read the full position on ${label}`}>Read the full position <span aria-hidden="true">→</span></a>
+          </div>
+        </details>)}
+      </div>
+    </section>
+  </div>;
 }
 
 function UpdateCard({ post, archive }: { post: FacebookPost; archive?: string }) {
