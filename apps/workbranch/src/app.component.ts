@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
 import { AzureApiError, AzureWorkspace, type AzureDetailField, type AzureItemDetails } from './azure-workspace';
 import { AzureAssigneeComponent } from './azure-assignee.component';
+import { AzureTagsComponent, splitAzureTags } from './azure-tags.component';
 import { BoardStore } from './board-store';
 import { CARD_HEIGHT, CARD_WIDTH, connector, displayId, parentOptions, positionBelow } from './board';
 import type { ItemFields, Point, WorkItem } from './board';
@@ -30,11 +31,9 @@ const DETAIL_TABS = [
 ] as const;
 type DetailTab = typeof DETAIL_TABS[number]['id'];
 
-const OVERVIEW_FIELDS = new Set([
-  'System.Id', 'System.Title', 'System.WorkItemType', 'System.State', 'System.Reason', 'System.AssignedTo',
-  'System.Description', 'System.Tags', 'System.Parent', 'System.TeamProject',
-  'Microsoft.VSTS.Common.AcceptanceCriteria', 'Microsoft.VSTS.TCM.ReproSteps', 'Microsoft.VSTS.TCM.SystemInfo',
-]);
+const OVERVIEW_ORDER = new Map([
+  'System.Title', 'System.Description', 'System.AssignedTo', 'System.State', 'System.WorkItemType', 'System.Tags',
+].map((referenceName, index) => [referenceName, index]));
 const PLANNING_FIELDS = new Set([
   'System.AreaPath', 'System.IterationPath', 'System.BoardColumn', 'System.BoardColumnDone', 'System.BoardLane',
   'Microsoft.VSTS.Common.Priority', 'Microsoft.VSTS.Common.Severity', 'Microsoft.VSTS.Common.StackRank',
@@ -42,7 +41,7 @@ const PLANNING_FIELDS = new Set([
 ]);
 
 function detailTabFor(referenceName: string): DetailTab {
-  if (OVERVIEW_FIELDS.has(referenceName)) return 'overview';
+  if (OVERVIEW_ORDER.has(referenceName)) return 'overview';
   if (PLANNING_FIELDS.has(referenceName) || referenceName.startsWith('Microsoft.VSTS.Scheduling.')) return 'planning';
   if (/^(?:System|Microsoft[.]VSTS[.]Common)[.](?:(?:Created|Changed|Activated|Resolved|Closed|Authorized)(?:By|As|Date)|StateChangeDate|RevisedDate|History|Rev|CommentCount)$/.test(referenceName)) return 'history';
   if (!/^(?:System[.]|Microsoft[.]VSTS[.]|WEF_)/.test(referenceName)) return 'custom';
@@ -52,7 +51,7 @@ function detailTabFor(referenceName: string): DetailTab {
 @Component({
   selector: 'app-workspace',
   host: { class: 'workspace-route' },
-  imports: [LucideDynamicIcon, AzureAssigneeComponent, ItemEditorComponent, WorkItemsTableComponent, RouterLink],
+  imports: [LucideDynamicIcon, AzureAssigneeComponent, AzureTagsComponent, ItemEditorComponent, WorkItemsTableComponent, RouterLink],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -69,6 +68,7 @@ export class AppComponent {
     for (const field of this.detailFields()) {
       groups.find(tab => tab.id === detailTabFor(field.referenceName))!.fields.push(field);
     }
+    groups[0].fields.sort((a, b) => OVERVIEW_ORDER.get(a.referenceName)! - OVERVIEW_ORDER.get(b.referenceName)!);
     return groups.filter(tab => tab.fields.length > 0);
   });
   readonly activeDetailTab = computed(() => {
@@ -336,13 +336,22 @@ export class AppComponent {
     return (Object.hasOwn(changes, field.referenceName) ? changes[field.referenceName] : field.edit?.value) ?? '';
   }
 
+  changeDetailTags(field: AzureDetailField, value: string): void {
+    if (!field.edit || !this.detailCanEdit() || this.detailSaving()) return;
+    this.beginDetailEdit();
+    this.changeDetailField(field, value);
+  }
+
   changeDetailField(field: AzureDetailField, input: string): void {
     const edit = field.edit;
     if (!edit) return;
     const value = input.trim() ? input : null;
+    const unchanged = field.referenceName === 'System.Tags'
+      ? splitAzureTags(value).join('; ') === splitAzureTags(edit.value).join('; ')
+      : value === edit.value;
     this.detailDraft.update(current => {
       const next = { ...current };
-      if (value === edit.value) delete next[field.referenceName];
+      if (unchanged) delete next[field.referenceName];
       else next[field.referenceName] = value;
       return next;
     });

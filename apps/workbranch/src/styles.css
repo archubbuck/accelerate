@@ -616,3 +616,43 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
 .azure-assignee-options small,
 .azure-assignee-status { display: block; color: var(--acc-muted); }
 .azure-assignee-status { margin-top: 5px; }
+
+.azure-tag-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.azure-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  max-width: 100%;
+  padding: 2px 9px;
+  border: 1px solid var(--acc-control-border);
+  border-radius: 999px;
+  color: var(--acc-text);
+  background: #202e40;
+  font: inherit;
+  font-size: 13px;
+}
+.azure-tag-chip > span { min-width: 0; overflow-wrap: anywhere; }
+.azure-tag-add, .azure-tag-action {
+  display: inline-grid;
+  place-items: center;
+  color: var(--acc-muted);
+  cursor: pointer;
+}
+.azure-tag-add { width: 33px; padding: 0; background: transparent; }
+.azure-tag-action {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: -5px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.azure-tag-add:hover, .azure-tag-action:hover { color: var(--acc-text); background: #29384d; }
+.azure-tag-add:disabled, .azure-tag-action:disabled { opacity: .45; cursor: default; }
+.azure-tag-empty, .azure-tag-error { color: var(--acc-muted); }
+.azure-tag-editor { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+.azure-tag-editor > input { min-width: 0; }
+.azure-tag-error { display: block; margin-top: 4px; }

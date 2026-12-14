@@ -185,7 +185,12 @@
                   <div>
                     <dt [id]="'azure-field-label-' + field.referenceName" [title]="field.referenceName">{{ field.label }}</dt>
                     <dd [class.azure-field-unset]="field.value === null && !(detailEditing() && field.edit)">
-                      @if (detailEditing() && field.edit; as edit) {
+                      @if (field.referenceName === 'System.Tags') {
+                        <app-azure-tags [value]="field.edit ? detailInputValue(field) : field.value ?? ''"
+                          [editable]="!!field.edit && detailCanEdit()" [disabled]="detailSaving()"
+                          (valueChange)="changeDetailTags(field, $event)" />
+                      } @else if (detailEditing() && field.edit) {
+                        @let edit = field.edit;
                         @let current = detailInputValue(field);
                         @if (field.referenceName === 'System.AssignedTo') {
                           <app-azure-assignee [labelId]="'azure-field-label-' + field.referenceName" [value]="current"
@@ -220,11 +225,11 @@
                             [disabled]="detailSaving()" [required]="edit.required" [value]="current"
                             (input)="changeDetailField(field, $any($event.target).value)" />
                         }
-                        @if (detailReviewed() && detailDraft()[field.referenceName] !== undefined) {
-                          <small class="azure-latest-value">Latest in Azure Boards: {{ field.value ?? 'Not set' }}</small>
-                        }
                       } @else {
                         <span class="azure-detail-value">{{ field.value ?? 'Not set' }}</span>
+                      }
+                      @if (detailReviewed() && detailDraft()[field.referenceName] !== undefined) {
+                        <small class="azure-latest-value">Latest in Azure Boards: {{ field.value ?? 'Not set' }}</small>
                       }
                     </dd>
                   </div>
