@@ -22,6 +22,12 @@ interface AzureBoard {
   omitted: boolean;
 }
 
+export interface AzureDetailField {
+  referenceName: string;
+  label: string;
+  value: string | null;
+}
+
 const EMPTY: Board = { items: [], types: [], nextNumber: 1 };
 const ENDPOINT = '/api/azure-boards';
 const ERRORS: Record<string, string> = {
@@ -251,12 +257,12 @@ export class AzureWorkspace {
     }
   }
 
-  async details(id: string): Promise<string> {
+  async details(id: string): Promise<AzureDetailField[]> {
     const connection = this.connection();
-    if (!connection || !this.active()) return '';
+    if (!connection || !this.active()) return [];
     const generation = this.generation;
-    const detail = await this.request<{ description: string }>('item&connection=' + connection.id + '&id=' + encodeURIComponent(id));
-    return generation === this.generation ? detail.description : '';
+    const detail = await this.request<{ fields: AzureDetailField[] }>('item&connection=' + connection.id + '&id=' + encodeURIComponent(id));
+    return generation === this.generation ? detail.fields : [];
   }
 
   move(id: string, point: Point): void {

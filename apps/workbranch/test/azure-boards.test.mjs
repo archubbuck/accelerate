@@ -79,14 +79,56 @@ test('resolves Azure parent fields and scoped relation URLs without linking fore
   ]);
 });
 
-test('scoped details reject unavailable IDs and strip active markup and remote resources', async () => {
+test('scoped details include standard, custom and unset fields as safe display text', async () => {
   const client = createAzureClient(input, {
-    fetcher: async url => url.pathname.endsWith('/wiql') ? json({ workItems: [{ id: 1 }] })
-      : json({ fields: { 'System.TeamProject': input.project,
-        'System.Description': '<p onclick="abc()">Plain <strong>text</strong></p><script>bad()</script><img src="https://example.com/">' } }),
+    fetcher: async url => {
+      if (url.pathname.endsWith('/wiql')) return json({ workItems: [{ id: 1 }] });
+      if (url.pathname.endsWith('/workitems/1')) {
+        assert.equal(url.searchParams.has('fields'), false);
+        return json({ id: 1, rev: 2, fields: {
+          'System.TeamProject': input.project, 'System.WorkItemType': 'User Story',
+          'System.AssignedTo': { displayName: 'Sam Rivera', uniqueName: 'sam@example.com' },
+          'System.Description': '<p onclick="abc()">Plain <strong>text</strong></p><script>bad()</script><img src="https://example.com/">',
+          'Custom.ReferenceCode': '<AB>',
+          'Custom.ReleaseNotes': '<p>Ready</p><p>Verified</p>',
+          'Custom.Enabled': false,
+          'Custom.Score': 0,
+        } });
+      }
+      if (url.pathname.endsWith('/workitemtypes/User%20Story/fields')) {
+        return json({ value: [
+          { referenceName: 'Custom.Owner', name: 'Release owner' },
+          { referenceName: 'Custom.ReferenceCode', name: 'Reference code' },
+        ] });
+      }
+      assert.match(url.pathname, /\/wit\/fields$/);
+      return json({ value: [{ referenceName: 'Custom.ReleaseNotes', name: 'Release notes', type: 'html' }] });
+    },
   });
-  assert.deepEqual(await client.details(1), { description: 'Plain text' });
+  const { fields } = await client.details(1);
+  const byName = Object.fromEntries(fields.map(field => [field.referenceName, [field.label, field.value]]));
+  assert.equal(byName['System.Id'][1], '1');
+  assert.equal(byName['System.Rev'][1], '2');
+  assert.equal(byName['System.AssignedTo'][1], 'Sam Rivera');
+  assert.equal(byName['System.Description'][1], 'Plain text');
+  assert.deepEqual(byName['Custom.Owner'], ['Release owner', null]);
+  assert.deepEqual(byName['Custom.ReferenceCode'], ['Reference code', '<AB>']);
+  assert.deepEqual(byName['Custom.ReleaseNotes'], ['Release notes', 'Ready\n\nVerified']);
+  assert.deepEqual(byName['Custom.Enabled'], ['Enabled', 'false']);
+  assert.deepEqual(byName['Custom.Score'], ['Score', '0']);
   await assert.rejects(client.details(2), { code: 'azure_not_found' });
+});
+
+test('details retain returned fields if field metadata is unavailable', async () => {
+  const client = createAzureClient(input, {
+    fetcher: async url => {
+      if (url.pathname.endsWith('/wiql')) return json({ workItems: [{ id: 1 }] });
+      if (url.pathname.endsWith('/workitems/1')) return json(workItem(1));
+      return json({}, 403);
+    },
+  });
+  const { fields } = await client.details(1);
+  assert.ok(fields.some(field => field.referenceName === 'System.Title' && field.value === 'Item 1'));
 });
 
 test('validates credentials input and preserves Azure authentication and throttling errors', async () => {

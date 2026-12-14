@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, e
 import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
-import { AzureWorkspace } from './azure-workspace';
+import { AzureWorkspace, type AzureDetailField } from './azure-workspace';
 import { BoardStore } from './board-store';
 import { CARD_HEIGHT, CARD_WIDTH, connector, displayId, parentOptions, positionBelow } from './board';
 import type { ItemFields, Point, WorkItem } from './board';
@@ -33,7 +33,7 @@ export class AppComponent {
   private readonly detailDialog = viewChild<ElementRef<HTMLDialogElement>>('azureDialog');
   private readonly detailId = signal('');
   readonly detailItem = computed(() => this.azure.active() ? this.items().find(item => item.id === this.detailId()) : undefined);
-  readonly detailDescription = signal('');
+  readonly detailFields = signal<AzureDetailField[]>([]);
   readonly detailState = signal<'loading' | 'ready' | 'error'>('loading');
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
@@ -224,7 +224,7 @@ export class AppComponent {
     if (item.azure && this.azure.active()) {
       this.focusBeforeEditor = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
       this.detailId.set(item.id);
-      this.detailDescription.set('');
+      this.detailFields.set([]);
       this.detailState.set('loading');
       void this.loadDetails(item);
       return;
@@ -241,9 +241,9 @@ export class AppComponent {
 
   private async loadDetails(item: WorkItem): Promise<void> {
     try {
-      const description = await this.azure.details(item.id);
+      const fields = await this.azure.details(item.id);
       if (this.detailItem() !== item) return;
-      this.detailDescription.set(description);
+      this.detailFields.set(fields);
       this.detailState.set('ready');
     } catch {
       if (this.detailItem() === item) this.detailState.set('error');
@@ -253,7 +253,7 @@ export class AppComponent {
   closeDetails(): void {
     this.detailDialog()?.nativeElement.close();
     this.detailId.set('');
-    this.detailDescription.set('');
+    this.detailFields.set([]);
     const trigger = this.focusBeforeEditor;
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   }

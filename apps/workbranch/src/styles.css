@@ -536,6 +536,14 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
 .azure-settings form { display: grid; gap: 14px; margin-top: 20px; }
 .azure-settings form label { display: grid; gap: 6px; }
 .azure-settings p { margin-block: 8px; }
-.azure-item-detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }
-.azure-item-detail dd { margin: 0; overflow-wrap: anywhere; }
-.azure-description { overflow-wrap: anywhere; white-space: pre-wrap; }
+.azure-detail-fields { margin: 0; }
+.azure-detail-fields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--acc-border);
+}
+.azure-detail-fields dt { font-weight: 650; overflow-wrap: anywhere; }
+.azure-detail-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.azure-detail-fields .azure-field-unset { color: var(--acc-muted); }

@@ -148,18 +148,19 @@
         </button>
       </header>
       <div class="editor-body azure-item-detail">
-        <dl>
-          <dt>Type</dt><dd>{{ item.type }}</dd>
-          <dt>State</dt><dd>{{ item.status }}</dd>
-          @if (item.priority) { <dt>Priority</dt><dd>{{ item.priority }}</dd> }
-          @if (item.azure?.parentUnavailable) { <dt>Parent</dt><dd>Outside this view or unavailable</dd> }
-        </dl>
         @if (detailState() === 'loading') {
-          <p role="status">Loading description…</p>
+          <p role="status">Loading work item fields…</p>
         } @else if (detailState() === 'error') {
-          <p role="alert">Description is unavailable.</p>
-        } @else if (detailDescription()) {
-          <div class="azure-description">{{ detailDescription() }}</div>
+          <p role="alert">Work item fields are unavailable.</p>
+        } @else {
+          <dl class="azure-detail-fields">
+            @for (field of detailFields(); track field.referenceName) {
+              <div>
+                <dt [title]="field.referenceName">{{ field.label }}</dt>
+                <dd [class.azure-field-unset]="field.value === null">{{ field.value ?? 'Not set' }}</dd>
+              </div>
+            }
+          </dl>
         }
       </div>
       <footer class="editor-footer">

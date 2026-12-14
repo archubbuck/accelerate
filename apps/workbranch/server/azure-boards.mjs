@@ -170,15 +170,61 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
     },
     async details(id) {
       if (!validId(id) || !(await ids(1, id)).includes(id)) throw new RequestError(404, 'azure_not_found');
-      const item = await read('workitems/' + id, { query: { fields: 'System.TeamProject,System.Description' } });
+      const item = await read('workitems/' + id);
       if (!inProject(item)) throw new RequestError(404, 'azure_not_found');
-      return { description: descriptionText(String(item.fields['System.Description'] ?? '')) };
+
+      const type = item.fields['System.WorkItemType'];
+      const [typeFields, projectFields] = await Promise.all([
+        typeof type === 'string' && type ? read('workitemtypes/' + encodeURIComponent(type) + '/fields').catch(() => null) : null,
+        read('fields').catch(() => null),
+      ]);
+      return { fields: detailFields(item, typeFields?.value, projectFields?.value) };
     },
   };
 }
 
 function validId(id) {
   return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647;
+}
+
+const PRIMARY_FIELDS = [
+  'System.Id', 'System.Title', 'System.WorkItemType', 'System.State', 'System.Reason', 'System.AssignedTo',
+  'Microsoft.VSTS.Common.Priority', 'System.Parent', 'System.AreaPath', 'System.IterationPath', 'System.Tags', 'System.Description',
+];
+const HTML_FIELDS = new Set([
+  'System.Description', 'System.History', 'Microsoft.VSTS.Common.AcceptanceCriteria', 'Microsoft.VSTS.TCM.ReproSteps',
+  'Microsoft.VSTS.TCM.SystemInfo',
+]);
+
+function detailFields(item, typeFields, projectFields) {
+  const definitions = new Map((Array.isArray(projectFields) ? projectFields : []).map(field => [field.referenceName, field]));
+  const fields = new Map((Array.isArray(typeFields) ? typeFields : []).map(field => [field.referenceName, field.name]));
+  const values = new Map(Object.entries(item.fields));
+  if (!values.has('System.Id') && validId(item.id)) values.set('System.Id', item.id);
+  if (!values.has('System.Rev') && validId(item.rev)) values.set('System.Rev', item.rev);
+  for (const referenceName of values.keys()) {
+    if (!fields.has(referenceName)) fields.set(referenceName, definitions.get(referenceName)?.name);
+  }
+  const rows = Array.from(fields, ([referenceName, name]) => {
+    const definition = definitions.get(referenceName);
+    const label = name || definition?.name || referenceName.split('.').at(-1).replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+    const html = definition?.type === 'html' || definition?.type === 'history' || HTML_FIELDS.has(referenceName);
+    return { referenceName, label, value: formatDetailValue(values.get(referenceName), html) };
+  });
+  const order = new Map(PRIMARY_FIELDS.map((name, index) => [name, index]));
+  return rows.sort((a, b) =>
+    (order.get(a.referenceName) ?? order.size) - (order.get(b.referenceName) ?? order.size) ||
+    a.label.localeCompare(b.label) || a.referenceName.localeCompare(b.referenceName));
+}
+
+function formatDetailValue(value, html) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value === 'string') return (html ? descriptionText(value) : value) || null;
+  if (typeof value === 'object') {
+    if (typeof value.displayName === 'string' && value.displayName) return value.displayName;
+    return JSON.stringify(value, null, 2);
+  }
+  return String(value);
 }
 
 const OMITTED_TAGS = new Set(['script', 'style', 'template', 'noscript', 'svg', 'math']);
