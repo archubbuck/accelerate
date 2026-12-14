@@ -9,6 +9,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/settings/integrations",
+      "destination": "/index.html"
+    },
+    {
       "source": "/settings/work-item-types",
       "destination": "/index.html"
     },

@@ -518,3 +518,25 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
   .filter-rule .acc-field-input { flex: 1 1 8rem; width: 0; }
   .filter-nested { padding: 6px; }
 }
+
+.azure-workspace-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid #364252;
+}
+.canvas-workspace:has(.azure-workspace-bar) { gap: 0; }
+.azure-workspace-bar label, .azure-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.azure-workspace-bar select { max-width: min(260px, 60vw); }
+.azure-settings { padding: 24px 30px; flex: 1; min-height: 0; overflow: auto; }
+.azure-settings section { max-width: 540px; }
+.azure-settings form { display: grid; gap: 14px; margin-top: 20px; }
+.azure-settings form label { display: grid; gap: 6px; }
+.azure-settings p { margin-block: 8px; }
+.azure-item-detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }
+.azure-item-detail dd { margin: 0; overflow-wrap: anywhere; }
+.azure-description { overflow-wrap: anywhere; }
+.azure-description img { max-width: 100%; }

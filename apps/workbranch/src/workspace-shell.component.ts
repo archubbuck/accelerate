@@ -2,6 +2,7 @@ import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, Elemen
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LucideDynamicIcon, LucideGitBranch, LucideTable2 } from '@lucide/angular';
 import { mountAnnotationToolbar } from '../../../packages/ui/src/annotation-toolbar';
+import { AzureWorkspace } from './azure-workspace';
 import { BoardStore } from './board-store';
 
 @Component({
@@ -24,6 +25,9 @@ import { BoardStore } from './board-store';
           <a routerLink="/administration" routerLinkActive="active" ariaCurrentWhenActive="page">
             Administration
           </a>
+          <a routerLink="/settings/integrations" routerLinkActive="active" ariaCurrentWhenActive="page">
+            Settings
+          </a>
         </nav>
         <div #annotationHost class="annotation-tools"></div>
       </header>
@@ -37,6 +41,7 @@ import { BoardStore } from './board-store';
 })
 export class WorkspaceShellComponent {
   private readonly annotationHost = viewChild.required<ElementRef<HTMLDivElement>>('annotationHost');
+  readonly azure = inject(AzureWorkspace);
   readonly storageAvailable = inject(BoardStore).storageAvailable;
   readonly branchIcon = LucideGitBranch;
   readonly tableIcon = LucideTable2;
@@ -44,6 +49,7 @@ export class WorkspaceShellComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
+      void this.azure.start();
       destroyRef.onDestroy(mountAnnotationToolbar(this.annotationHost().nativeElement));
     });
   }

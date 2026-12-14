@@ -1,13 +1,44 @@
 <main class="workspace" [class.canvas-workspace]="!showTable">
+  @if (azure.connection(); as connection) {
+    <section class="azure-workspace-bar" aria-label="Data source">
+      <label>
+        <span>Workspace</span>
+        <select class="acc-field-input" (change)="azure.select($any($event.target).value === 'azure')">
+          <option value="local" [selected]="!azure.active()">Local demo</option>
+          <option value="azure" [selected]="azure.active()">{{ connection.project }} · Azure Boards</option>
+        </select>
+      </label>
+      @if (azure.active()) {
+        <span>Read only</span>
+        <button class="plain-button" type="button" [disabled]="azure.busy()" (click)="azure.refresh()">Refresh</button>
+        @if (azure.busy()) {
+          <span role="status">Loading Azure Boards…</span>
+        } @else {
+          @if (azure.lastRefresh(); as lastRefresh) {
+          <span role="status">{{ azure.error() ? 'Stale · Last refreshed' : 'Last refreshed' }} {{ lastRefresh.toLocaleTimeString() }}</span>
+          }
+        }
+        @if (azure.limits(); as limits) {
+          @if (limits.limited) { <span>Showing up to {{ limits.limit }} recently changed items</span> }
+          @if (limits.omitted) { <span>Some items could not be loaded</span> }
+        }
+        @if (azure.error()) {
+          <span role="alert">{{ azure.error() }} <a routerLink="/settings/integrations">Open Settings</a></span>
+        }
+      }
+    </section>
+  }
   @if (showTable) {
     <div class="project-header work-items-heading">
       <div class="project-heading">
         <h1 #tableHeading tabindex="-1">Work Items</h1>
       </div>
+      @if (!azure.active()) {
       <button #addWorkItem class="acc-button add-icon-button" type="button" aria-label="Add work item"
         title="Add work item" (click)="addFromTable(addWorkItem)">+</button>
+      }
     </div>
-    <app-work-items-table [items]="items()" [types]="types()" (editItem)="edit($event)" />
+    <app-work-items-table [items]="items()" [types]="types()" [scope]="azure.scope()" [states]="azure.active() ? azure.states() : []" [loading]="azure.active() && azure.busy()" [unavailable]="azure.active() && !!azure.error()" (editItem)="edit($event)" />
   } @else {
     <section #viewport class="canvas" tabindex="0" aria-label="Work item canvas"
       aria-describedby="canvas-help" [class.placing]="placing()" [class.dragging]="dragging()"
@@ -17,7 +48,7 @@
       (pointerup)="endGesture($event)" (pointercancel)="clearGesture($event)"
       (lostpointercapture)="clearGesture($event)" (keydown)="canvasKey($event)">
 
-      <p id="canvas-help" class="canvas-help">Drag the canvas or use the arrow keys to pan. Pinch or use the mouse wheel to zoom. Select a node to edit it and change its parent.</p>
+      <p id="canvas-help" class="canvas-help">Drag the canvas or use the arrow keys to pan. Pinch or use the mouse wheel to zoom. {{ azure.active() ? 'Select a node to view its Azure Boards details.' : 'Select a node to edit it and change its parent.' }}</p>
 
       <div class="world" [style.transform]="'translate(' + view().x + 'px,' + view().y + 'px) scale(' + view().scale + ')'">
         <svg class="connections" aria-hidden="true">
@@ -43,30 +74,36 @@
               </span>
               <span class="node-title" [title]="node.title">{{ node.title }}</span>
               <span class="node-status" [attr.data-status]="node.status"><span></span>{{ node.status }}</span>
-              <span class="port output-port" aria-hidden="true"></span>
+              @if (!azure.active()) { <span class="port output-port" aria-hidden="true"></span> }
             </button>
+            @if (!azure.active()) {
             <button type="button" class="branch-button" data-canvas-control
               [attr.aria-label]="'Add child to ' + node.title" (focus)="revealFocusedNode($event, node)" (click)="addChild(node)">
               <svg [lucideIcon]="icons.Plus" [size]="14" />
             </button>
+            }
           </div>
         }
       </div>
 
-      @if (!items().length && !placing()) {
+      @if (!items().length && !placing() && !(azure.active() && (azure.busy() || azure.error()))) {
         <div class="empty-state" data-canvas-control>
           <svg [lucideIcon]="icons.GitBranch" [size]="30" />
-          <h2>Start your Workbranch board</h2>
-          <p>Add a node to begin mapping your work.</p>
+          @if (azure.active()) {
+            <h2>No Azure Boards work items</h2>
+          } @else {
+            <h2>Start your Workbranch board</h2>
+            <p>Add a node to begin mapping your work.</p>
+          }
         </div>
       }
 
-      @if (!placing()) {
+      @if (!azure.active() && !placing()) {
         <button class="acc-button add-icon-button canvas-add" type="button" aria-label="New node"
           title="New node" data-canvas-control (click)="togglePlacement()">+</button>
       }
 
-      @if (placing()) {
+      @if (!azure.active() && placing()) {
         <div class="placement-guide" role="status" data-canvas-control>
           <svg [lucideIcon]="icons.Crosshair" [size]="18" />
           <span>Click the canvas to place a node.</span>
@@ -95,6 +132,39 @@
 </main>
 
 @if (editor(); as session) {
+  @if (!azure.active()) {
   <app-item-editor [session]="session" [types]="types()" [parents]="parents()" [childCount]="childCount()"
     (dismissed)="closeEditor()" (saved)="save($event)" (deleted)="deleteItem()" />
+  }
+}
+
+@if (detailItem(); as item) {
+  <dialog #azureDialog class="editor" aria-labelledby="azure-item-title" (cancel)="$event.preventDefault(); closeDetails()">
+    <div class="editor-form">
+      <header class="editor-heading">
+        <div><span class="editor-id">{{ displayId(item) }}</span><h2 id="azure-item-title">{{ item.title }}</h2></div>
+        <button type="button" class="icon-button" aria-label="Close details" (click)="closeDetails()">
+          <svg [lucideIcon]="icons.X" [size]="20" />
+        </button>
+      </header>
+      <div class="editor-body azure-item-detail">
+        <dl>
+          <dt>Type</dt><dd>{{ item.type }}</dd>
+          <dt>State</dt><dd>{{ item.status }}</dd>
+          @if (item.priority) { <dt>Priority</dt><dd>{{ item.priority }}</dd> }
+          @if (item.azure?.parentUnavailable) { <dt>Parent</dt><dd>Outside this view or unavailable</dd> }
+        </dl>
+        @if (detailState() === 'loading') {
+          <p role="status">Loading description…</p>
+        } @else if (detailState() === 'error') {
+          <p role="alert">Description is unavailable.</p>
+        } @else if (detailDescription()) {
+          <div class="azure-description" [innerHTML]="detailDescription()"></div>
+        }
+      </div>
+      <footer class="editor-footer">
+        <a class="acc-button" [href]="item.azure?.url" target="_blank" rel="noopener noreferrer">Open in Azure Boards</a>
+      </footer>
+    </div>
+  </dialog>
 }

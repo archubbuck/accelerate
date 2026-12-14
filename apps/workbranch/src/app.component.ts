@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
+import { AzureWorkspace } from './azure-workspace';
 import { BoardStore } from './board-store';
 import { CARD_HEIGHT, CARD_WIDTH, connector, displayId, parentOptions, positionBelow } from './board';
 import type { ItemFields, Point, WorkItem } from './board';
@@ -22,12 +23,18 @@ interface Gesture {
 @Component({
   selector: 'app-workspace',
   host: { class: 'workspace-route' },
-  imports: [LucideDynamicIcon, ItemEditorComponent, WorkItemsTableComponent],
+  imports: [LucideDynamicIcon, ItemEditorComponent, WorkItemsTableComponent, RouterLink],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent {
   private readonly store = inject(BoardStore);
+  readonly azure = inject(AzureWorkspace);
+  private readonly detailDialog = viewChild<ElementRef<HTMLDialogElement>>('azureDialog');
+  private readonly detailId = signal('');
+  readonly detailItem = computed(() => this.azure.active() ? this.items().find(item => item.id === this.detailId()) : undefined);
+  readonly detailDescription = signal('');
+  readonly detailState = signal<'loading' | 'ready' | 'error'>('loading');
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');
@@ -41,8 +48,9 @@ export class AppComponent {
   readonly preview = signal<(Point & { id: string }) | null>(null);
   readonly placing = signal(false);
   readonly editor = signal<EditorSession | null>(null);
-  readonly items = computed(() => this.store.board().items);
-  readonly types = computed(() => this.store.board().types);
+  private readonly board = computed(() => this.azure.active() ? this.azure.board() : this.store.board());
+  readonly items = computed(() => this.board().items);
+  readonly types = computed(() => this.board().types);
   readonly typesById = computed(() => new Map(this.types().map(type => [type.id, type])));
   readonly nodes = computed(() => {
     const preview = this.preview();
@@ -72,6 +80,26 @@ export class AppComponent {
   readonly icons = { Crosshair, GitBranch, Maximize, Minus, Plus, X };
   readonly typeIcons = TYPE_ICONS;
   readonly displayId = displayId;
+
+  constructor() {
+    void this.azure.refresh();
+    effect(() => {
+      const dialog = this.detailDialog()?.nativeElement;
+      if (dialog && !dialog.open) dialog.showModal();
+    });
+    let fitted = '';
+    effect(() => {
+      const scope = this.azure.scope();
+      if (!scope) {
+        fitted = '';
+        return;
+      }
+      if (scope !== fitted && this.azure.lastRefresh() && this.size().width) {
+        fitted = scope;
+        this.fit();
+      }
+    });
+  }
 
   ngAfterViewInit(): void {
     const viewport = this.viewport()?.nativeElement;
@@ -106,7 +134,7 @@ export class AppComponent {
     });
   }
 
-  fit(minimum = 0.15): void {
+  fit(minimum = this.azure.active() ? 0.03 : 0.15): void {
     const { width, height } = this.size();
     if (!width) return;
     const bounds = this.bounds();
@@ -123,7 +151,7 @@ export class AppComponent {
 
   zoom(factor: number, at = this.viewCenter(), from = at): void {
     this.view.update(view => {
-      const scale = Math.min(2, Math.max(0.15, view.scale * factor));
+      const scale = Math.min(2, Math.max(this.azure.active() ? 0.03 : 0.15, view.scale * factor));
       return {
         x: at.x - (from.x - view.x) * scale / view.scale,
         y: at.y - (from.y - view.y) * scale / view.scale,
@@ -152,6 +180,7 @@ export class AppComponent {
   }
 
   togglePlacement(): void {
+    if (this.azure.active()) return;
     this.placing.update(placing => !placing);
     if (this.placing()) this.viewport()!.nativeElement.focus({ preventScroll: true });
   }
@@ -163,6 +192,7 @@ export class AppComponent {
   }
 
   private newItem(position: Point, parentId = ''): void {
+    if (this.azure.active()) return;
     const type = this.types().find(type => type.id === 'Task' && !type.archived)
       ?? this.types().find(type => !type.archived)!;
     this.openEditor({
@@ -191,11 +221,41 @@ export class AppComponent {
   }
 
   edit(item: WorkItem): void {
+    if (item.azure && this.azure.active()) {
+      this.focusBeforeEditor = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+      this.detailId.set(item.id);
+      this.detailDescription.set('');
+      this.detailState.set('loading');
+      void this.loadDetails(item);
+      return;
+    }
     if (this.placing()) {
       this.addChild(item);
       return;
     }
-    this.openEditor({ item, fields: item, position: item });
+    const fields: ItemFields = {
+      ...item, status: item.status as ItemFields['status'], priority: item.priority as ItemFields['priority'],
+    };
+    this.openEditor({ item, fields, position: item });
+  }
+
+  private async loadDetails(item: WorkItem): Promise<void> {
+    try {
+      const description = await this.azure.details(item.id);
+      if (this.detailItem() !== item) return;
+      this.detailDescription.set(description);
+      this.detailState.set('ready');
+    } catch {
+      if (this.detailItem() === item) this.detailState.set('error');
+    }
+  }
+
+  closeDetails(): void {
+    this.detailDialog()?.nativeElement.close();
+    this.detailId.set('');
+    this.detailDescription.set('');
+    const trigger = this.focusBeforeEditor;
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   }
 
   closeEditor(restoreFocus = true): void {
@@ -210,7 +270,7 @@ export class AppComponent {
 
   save(fields: ItemFields): void {
     const session = this.editor();
-    if (!session) return;
+    if (!session || this.azure.active()) return;
     const position = this.showTable && !session.item ? this.tableItemPosition(fields.parentId) : session.position;
     this.store.save(session.item, fields, position);
     this.closeEditor(this.showTable || Boolean(session.item));
@@ -238,7 +298,7 @@ export class AppComponent {
 
   deleteItem(): void {
     const item = this.editor()?.item;
-    if (item) this.store.remove(item);
+    if (item && !this.azure.active()) this.store.remove(item);
     this.closeEditor();
   }
 
@@ -315,7 +375,11 @@ export class AppComponent {
     const gesture = this.gesture;
     if (gesture?.pointerId === event.pointerId) {
       const preview = this.preview();
-      if (preview) this.store.move(preview.id, { x: preview.x, y: preview.y });
+      if (preview) {
+        const position = { x: preview.x, y: preview.y };
+        if (this.azure.active()) this.azure.move(preview.id, position);
+        else this.store.move(preview.id, position);
+      }
       if (!gesture.moved && !gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
     }
     this.clearGesture(event);

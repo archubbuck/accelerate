@@ -60,3 +60,18 @@ Run `npm test` for graph and persistence regression checks, `npm run typecheck` 
 Open **Administration** or visit `/administration` to explore the browser-local demo. **Roles** lists example roles and their status. **Permissions** shows the permission matrix. **Users** lists their role assignments. **Activity** shows audit records and logs in one table, newest first. The **Type** column distinguishes audit events from logs, including Workbranch activity recorded during the current browser session. Roles, Permissions, Users, and Work Item Types have **+** buttons that open slide-out panels. Manually added access records are stored for the current browser tab session and survive a reload. Work item types are stored with the board.
 
 Work Items still uses the current browser's local workspace. The public console runs in the browser without a sign-in or a database connection.
+
+## Connect Azure Boards in Preview
+
+Workbranch supports one personal Azure DevOps Services connection per signed-in user. In **Settings → Integrations**, sign in and enter the organization name, project name, and an organization-scoped PAT with **Work Items (Read)**. **Test and connect** validates project access before encrypting and saving the token. The canvas and table use the same read-only project view, capped at 250 recently changed work items. Use **Refresh** to pull changes made in Azure Boards and select **Local demo** to return to the browser-local board. Disconnect removes the saved credential. To revoke the token itself, use Azure DevOps.
+
+The same-origin integration API needs these environment variables. Set them for the intended Preview branch and use a separate database and encryption key for any later production rollout.
+
+| Variable | Purpose |
+| --- | --- |
+| `WORKBRANCH_CLERK_PUBLISHABLE_KEY` | Publishable key from the dedicated Workbranch Clerk instance. |
+| `WORKBRANCH_DATABASE_URL` | Server-side Neon Postgres connection string. Apply `server/azure-credentials.sql` to this database before enabling the integration. |
+| `WORKBRANCH_PAT_KEY` | Base64-encoded 32-byte AES key held in the server environment, separate from Postgres. |
+| `WORKBRANCH_ALLOWED_ORIGINS` | Comma-separated exact HTTPS origins for any custom aliases. Vercel Preview deployment and branch URLs are included automatically. For local API development specify the local origin explicitly. |
+
+The public demo runs without these settings. For an acceptance check, use a sandbox project and verify that a known item ID and state appear in both views, that a change made in Azure appears after refresh, and that a second account cannot use the first account’s connection. Use a PAT within the application’s password field.

@@ -1,5 +1,5 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   LucideArrowDown, LucideArrowDownUp, LucideArrowUp, LucideColumns3, LucideDynamicIcon,
@@ -30,7 +30,20 @@ export class WorkItemsTableComponent {
   private readonly document = inject(DOCUMENT);
   readonly items = input.required<WorkItem[]>();
   readonly types = input.required<WorkItemType[]>();
-  readonly view = signal(loadWorkItemsView({ getItem: key => this.document.defaultView?.localStorage.getItem(key) ?? null }));
+  readonly scope = input('');
+  readonly states = input<string[]>([]);
+  readonly loading = input(false);
+  readonly unavailable = input(false);
+  readonly view = signal(defaultView());
+
+  constructor() {
+    effect(() => {
+      const scope = this.scope();
+      this.view.set(loadWorkItemsView({
+        getItem: key => this.document.defaultView?.localStorage.getItem(scope ? key + '.' + scope : key) ?? null,
+      }));
+    });
+  }
   readonly panel = signal<ViewPanel | null>(null);
   readonly icons = {
     filter: LucideFilter, sort: LucideArrowDownUp, group: LucideLayers, color: LucidePalette,
@@ -38,7 +51,7 @@ export class WorkItemsTableComponent {
   };
   readonly colorFields = COLUMNS.filter(column => COLOR_FIELDS.some(field => field === column.id));
   readonly typesById = computed(() => new Map(this.types().map(type => [type.id, type])));
-  readonly fields = computed(() => viewFields(this.types(), this.items()));
+  readonly fields = computed(() => viewFields(this.types(), this.items(), this.states()));
   readonly fieldsById = computed(() => new Map(this.fields().map(field => [field.id, field])));
   readonly groupFields = computed(() => this.fields().filter(field => field.options || field.kind === 'date'));
   readonly result = computed(() => buildWorkItemsView(this.items(), this.fieldsById(), this.view()));
@@ -67,7 +80,7 @@ export class WorkItemsTableComponent {
   changeView(changes: Partial<WorkItemsView>): void {
     const view = { ...this.view(), ...changes };
     this.view.set(view);
-    saveWorkItemsView({ setItem: (key, value) => this.document.defaultView?.localStorage.setItem(key, value) }, view);
+    saveWorkItemsView({ setItem: (key, value) => this.document.defaultView?.localStorage.setItem(this.scope() ? key + '.' + this.scope() : key, value) }, view);
   }
 
   togglePanel(panel: ViewPanel): void {

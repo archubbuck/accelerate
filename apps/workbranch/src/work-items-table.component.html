@@ -105,7 +105,7 @@
   @if (result().count) {
     <div class="acc-table-container work-items-scroll" tabindex="0" role="region" aria-label="Project work items">
       <table class="acc-table work-items-table">
-        <caption class="acc-table-caption-hidden">Website launch work items</caption>
+        <caption class="acc-table-caption-hidden">Project work items</caption>
         <thead>
           <tr>
             <th scope="col">Work item</th>
@@ -155,7 +155,7 @@
                       <span>{{ parent.title }}</span>
                       <span class="node-id">{{ displayId(parent) }}</span>
                     } @else {
-                      <span class="work-item-no-parent">None</span>
+                      <span class="work-item-no-parent">{{ item.azure?.parentUnavailable ? 'Outside view or unavailable' : 'None' }}</span>
                     }
                   </td>
                 }
@@ -173,11 +173,15 @@
       <h2>No matching work items</h2>
       <button class="plain-button" type="button" (click)="changeView({ type: '', filter: defaultView().filter })">Clear filters</button>
     </div>
-  } @else {
+  } @else if (!loading() && !unavailable()) {
     <div class="work-items-empty">
+      @if (scope()) {
+        <h2>No Azure Boards work items</h2>
+      } @else {
       <h2>No work items yet</h2>
       <p>Add a node on the canvas to start tracking work.</p>
       <a routerLink="/">Open canvas</a>
+      }
     </div>
   }
 </div>
