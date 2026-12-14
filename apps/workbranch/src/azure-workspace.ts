@@ -59,6 +59,7 @@ export class AzureWorkspace {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly connectionError = signal('');
+  readonly signInError = signal('');
   readonly lastRefresh = signal<Date | null>(null);
   readonly active = computed(() => !!this.connection() && this.selected());
   readonly scope = computed(() => {
@@ -142,7 +143,14 @@ export class AzureWorkspace {
 
   async signIn(): Promise<void> {
     await this.start();
-    this.clerk?.openSignIn();
+    this.signInError.set('');
+    try {
+      if (!this.clerk) throw new Error('Clerk is unavailable');
+      const redirectUrl = new URL('/settings/integrations', window.location.origin).href;
+      await this.clerk.redirectToSignIn({ redirectUrl });
+    } catch {
+      this.signInError.set('Workbranch could not open sign-in. Try again.');
+    }
   }
 
   async signOut(): Promise<void> {

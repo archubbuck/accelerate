@@ -18,6 +18,7 @@ import { AzureWorkspace } from './azure-workspace';
         } @else if (!azure.signedIn()) {
           <p>Sign in to connect your Azure Boards project.</p>
           <button class="acc-button" type="button" (click)="azure.signIn()">Sign in</button>
+          @if (azure.signInError()) { <p role="alert">{{ azure.signInError() }}</p> }
         } @else {
           @let connection = azure.connection();
           @if (connection) {
