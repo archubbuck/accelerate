@@ -583,5 +583,12 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
   border-bottom: 1px solid var(--acc-border);
 }
 .azure-detail-fields dt { font-weight: 650; overflow-wrap: anywhere; }
-.azure-detail-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.azure-detail-fields dd { margin: 0; overflow-wrap: anywhere; }
+.azure-detail-value { white-space: pre-wrap; }
 .azure-detail-fields .azure-field-unset { color: var(--acc-muted); }
+
+.azure-detail-footer { flex-wrap: wrap; justify-content: flex-start; }
+.azure-detail-fields .acc-field-input { width: 100%; }
+.azure-latest-value { display: block; margin-top: 4px; color: var(--acc-muted); }
+.azure-edit-message { margin: 0; padding: 10px 23px; border-top: 1px solid var(--acc-border); overflow-wrap: anywhere; }
+.azure-settings form .azure-edit-setting { display: flex; align-items: center; }

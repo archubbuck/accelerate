@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, e
 import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
-import { AzureWorkspace, type AzureDetailField } from './azure-workspace';
+import { AzureApiError, AzureWorkspace, type AzureDetailField, type AzureItemDetails } from './azure-workspace';
 import { BoardStore } from './board-store';
 import { CARD_HEIGHT, CARD_WIDTH, connector, displayId, parentOptions, positionBelow } from './board';
 import type { ItemFields, Point, WorkItem } from './board';
@@ -75,6 +75,17 @@ export class AppComponent {
     return this.detailTabs().find(tab => tab.id === selected)?.id ?? this.detailTabs()[0]?.id;
   });
   readonly detailState = signal<'loading' | 'ready' | 'error'>('loading');
+  private readonly detailRevision = signal<number | null>(null);
+  private detailRequest = 0;
+  readonly detailEditing = signal(false);
+  readonly detailSaving = signal(false);
+  readonly detailError = signal('');
+  readonly detailReviewRequired = signal(false);
+  readonly detailReviewed = signal(false);
+  readonly detailDraft = signal<Record<string, string | null>>({});
+  readonly detailDirty = computed(() => Object.keys(this.detailDraft()).length > 0);
+  readonly detailCanEdit = computed(() => this.detailRevision() !== null &&
+    !!this.azure.connection()?.writeEnabled && this.detailFields().some(field => field.edit));
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');
@@ -265,6 +276,8 @@ export class AppComponent {
       this.focusBeforeEditor = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
       this.detailId.set(item.id);
       this.detailFields.set([]);
+      this.detailRevision.set(null);
+      this.cancelDetailEdit();
       this.selectedDetailTab.set('overview');
       this.detailState.set('loading');
       void this.loadDetails(item);
@@ -281,20 +294,100 @@ export class AppComponent {
   }
 
   private async loadDetails(item: WorkItem): Promise<void> {
+    const request = ++this.detailRequest;
     try {
-      const fields = await this.azure.details(item.id);
-      if (this.detailItem() !== item) return;
-      const parentValue = item.parentId ? '#' + item.parentId : item.azure?.parentUnavailable ? 'Outside this view or unavailable' : null;
-      const parentIndex = fields.findIndex(field => field.referenceName === 'System.Parent');
-      if (parentValue && parentIndex === -1) {
-        fields.push({ referenceName: 'System.Parent', label: 'Parent', value: parentValue });
-      } else if (parentValue && fields[parentIndex]?.value === null) {
-        fields[parentIndex] = { ...fields[parentIndex], value: parentValue };
-      }
-      this.detailFields.set(fields);
+      const details = await this.azure.details(item.id);
+      if (this.detailRequest !== request || this.detailItem()?.id !== item.id) return;
+      this.setDetails(item, details);
       this.detailState.set('ready');
     } catch {
-      if (this.detailItem() === item) this.detailState.set('error');
+      if (this.detailRequest === request && this.detailItem()?.id === item.id) this.detailState.set('error');
+    }
+  }
+
+  private setDetails(item: WorkItem, details: AzureItemDetails): void {
+    const fields = [...details.fields];
+    const parentValue = item.parentId ? '#' + item.parentId : item.azure?.parentUnavailable ? 'Outside this view or unavailable' : null;
+    const parentIndex = fields.findIndex(field => field.referenceName === 'System.Parent');
+    if (parentValue && parentIndex === -1) {
+      fields.push({ referenceName: 'System.Parent', label: 'Parent', value: parentValue });
+    } else if (parentValue && fields[parentIndex]?.value === null) {
+      fields[parentIndex] = { ...fields[parentIndex], value: parentValue };
+    }
+    this.detailRevision.set(details.revision);
+    this.detailFields.set(fields);
+  }
+
+  beginDetailEdit(): void {
+    if (this.detailCanEdit()) this.detailEditing.set(true);
+  }
+
+  cancelDetailEdit(): void {
+    this.detailEditing.set(false);
+    this.detailDraft.set({});
+    this.detailError.set('');
+    this.detailReviewRequired.set(false);
+    this.detailReviewed.set(false);
+  }
+
+  detailInputValue(field: AzureDetailField): string {
+    const changes = this.detailDraft();
+    return (Object.hasOwn(changes, field.referenceName) ? changes[field.referenceName] : field.edit?.value) ?? '';
+  }
+
+  changeDetailField(field: AzureDetailField, input: string): void {
+    const edit = field.edit;
+    if (!edit) return;
+    const value = input.trim() ? input : null;
+    this.detailDraft.update(current => {
+      const next = { ...current };
+      if (value === edit.value) delete next[field.referenceName];
+      else next[field.referenceName] = value;
+      return next;
+    });
+  }
+
+  async saveDetailEdits(): Promise<void> {
+    const item = this.detailItem();
+    const revision = this.detailRevision();
+    if (!item || revision === null || !this.detailEditing() || !this.detailDirty() || this.detailSaving() || this.detailReviewRequired()) return;
+    this.detailSaving.set(true);
+    this.detailError.set('');
+    try {
+      const changes = Object.entries(this.detailDraft()).map(([referenceName, value]) => ({ referenceName, value }));
+      const details = await this.azure.saveDetails(item.id, revision, changes);
+      if (this.detailItem()?.id !== item.id) return;
+      this.setDetails(this.detailItem() ?? item, details);
+      this.cancelDetailEdit();
+    } catch (error) {
+      if (this.detailItem()?.id !== item.id) return;
+      this.detailError.set(error instanceof AzureApiError ? error.message : 'Workbranch could not confirm the save. Review the latest fields before trying again.');
+      this.detailReviewRequired.set(!(error instanceof AzureApiError) ||
+        ['azure_revision_conflict', 'azure_save_uncertain'].includes(error.code));
+    } finally {
+      this.detailSaving.set(false);
+    }
+  }
+
+  async reviewLatestDetails(): Promise<void> {
+    const item = this.detailItem();
+    if (!item || this.detailSaving()) return;
+    this.detailSaving.set(true);
+    try {
+      const details = await this.azure.details(item.id);
+      if (this.detailItem()?.id !== item.id) return;
+      const draft = this.detailDraft();
+      const retained = details.fields.filter(field => field.edit && Object.hasOwn(draft, field.referenceName) &&
+        draft[field.referenceName] !== field.edit.value);
+      this.detailDraft.set(Object.fromEntries(retained.map(field => [field.referenceName, draft[field.referenceName]])));
+      this.setDetails(item, details);
+      this.detailError.set('');
+      this.detailReviewRequired.set(false);
+      this.detailReviewed.set(true);
+    } catch {
+      this.detailError.set('Workbranch could not load the latest fields. Try again.');
+    } finally {
+      this.detailSaving.set(false);
     }
   }
 
@@ -318,6 +411,9 @@ export class AppComponent {
   }
 
   closeDetails(): void {
+    if (this.detailSaving()) return;
+    this.detailRequest++;
+    this.cancelDetailEdit();
     this.detailDialog()?.nativeElement.close();
     this.detailId.set('');
     this.detailFields.set([]);

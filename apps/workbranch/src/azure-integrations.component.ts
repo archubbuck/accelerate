@@ -22,13 +22,13 @@ import { AzureWorkspace } from './azure-workspace';
         } @else {
           @let connection = azure.connection();
           @if (connection) {
-            <p role="status">Connected to <strong>{{ connection.organization }} / {{ connection.project }}</strong> · Read only</p>
+            <p role="status">Connected to <strong>{{ connection.organization }} / {{ connection.project }}</strong> · {{ connection.writeEnabled ? 'Field editing enabled' : 'Read only' }}</p>
             <div class="azure-actions">
               <a class="plain-button" routerLink="/" (click)="azure.select(true)">Open Azure canvas</a>
               <button class="plain-button" type="button" [disabled]="azure.saving()" (click)="azure.disconnect()">Disconnect</button>
             </div>
           }
-          <form (submit)="connect($event, organization, project, pat)">
+          <form (submit)="connect($event, organization, project, pat, writeEnabled.checked)">
             <label>Organization
               <input #organization class="acc-field-input" name="organization" required maxlength="50"
                 [value]="connection?.organization ?? ''" placeholder="Your organization name" autocomplete="off" />
@@ -41,7 +41,11 @@ import { AzureWorkspace } from './azure-workspace';
               <input #pat class="acc-field-input" name="pat" type="password" autocomplete="new-password"
                 spellcheck="false" required maxlength="128" aria-describedby="azure-pat-help" />
             </label>
-            <p id="azure-pat-help">Use a token for this organization with the Work Items (Read) scope.</p>
+            <label class="azure-edit-setting">
+              <input #writeEnabled type="checkbox" [checked]="connection?.writeEnabled ?? false" />
+              Enable field editing
+            </label>
+            <p id="azure-pat-help">Use a token for this organization with Work Items (Read &amp; write) for editing or Work Items (Read) for read-only access.</p>
             <div class="azure-actions">
               <button class="acc-button" type="submit" [disabled]="azure.saving()">
                 {{ azure.saving() ? 'Working…' : connection ? 'Test and replace connection' : 'Test and connect' }}
@@ -61,10 +65,10 @@ import { AzureWorkspace } from './azure-workspace';
 export class AzureIntegrationsComponent {
   readonly azure = inject(AzureWorkspace);
 
-  connect(event: Event, organization: HTMLInputElement, project: HTMLInputElement, pat: HTMLInputElement): void {
+  connect(event: Event, organization: HTMLInputElement, project: HTMLInputElement, pat: HTMLInputElement, writeEnabled: boolean): void {
     event.preventDefault();
     const token = pat.value;
     pat.value = '';
-    void this.azure.save(organization.value, project.value, token);
+    void this.azure.save(organization.value, project.value, token, writeEnabled);
   }
 }

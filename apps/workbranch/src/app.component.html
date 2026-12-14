@@ -9,7 +9,7 @@
         </select>
       </label>
       @if (azure.active()) {
-        <span>Read only</span>
+        <span>{{ connection.writeEnabled ? 'Field editing enabled' : 'Read only' }}</span>
         <button class="plain-button" type="button" [disabled]="azure.busy()" (click)="azure.refresh()">Refresh</button>
         @if (azure.busy()) {
           <span role="status">Loading Azure Boards…</span>
@@ -143,7 +143,7 @@
     <div class="editor-form">
       <header class="editor-heading">
         <div><span class="editor-id">{{ displayId(item) }}</span><h2 id="azure-item-title">{{ item.title }}</h2></div>
-        <button type="button" class="icon-button" aria-label="Close details" (click)="closeDetails()">
+        <button type="button" class="icon-button" aria-label="Close details" [disabled]="detailSaving()" (click)="closeDetails()">
           <svg [lucideIcon]="icons.X" [size]="20" />
         </button>
       </header>
@@ -168,8 +168,46 @@
               <dl class="azure-detail-fields">
                 @for (field of tab.fields; track field.referenceName) {
                   <div>
-                    <dt [title]="field.referenceName">{{ field.label }}</dt>
-                    <dd [class.azure-field-unset]="field.value === null">{{ field.value ?? 'Not set' }}</dd>
+                    <dt [id]="'azure-field-label-' + field.referenceName" [title]="field.referenceName">{{ field.label }}</dt>
+                    <dd [class.azure-field-unset]="field.value === null && !(detailEditing() && field.edit)">
+                      @if (detailEditing() && field.edit; as edit) {
+                        @let current = detailInputValue(field);
+                        @if (edit.kind === 'boolean' || edit.choices.length) {
+                          <select class="acc-field-input" [attr.aria-labelledby]="'azure-field-label-' + field.referenceName"
+                            [disabled]="detailSaving()" [required]="edit.required"
+                            (change)="changeDetailField(field, $any($event.target).value)">
+                            <option value="" [selected]="!current" [disabled]="edit.required">Not set</option>
+                            @if (edit.kind === 'boolean') {
+                              <option value="true" [selected]="current === 'true'">Yes</option>
+                              <option value="false" [selected]="current === 'false'">No</option>
+                            } @else {
+                              @if (current && !edit.choices.includes(current)) {
+                                <option [value]="current" selected>{{ current }}</option>
+                              }
+                              @for (option of edit.choices; track option) {
+                                <option [value]="option" [selected]="option === current">{{ option }}</option>
+                              }
+                            }
+                          </select>
+                        } @else if (edit.kind === 'multiline') {
+                          <textarea class="acc-field-input" rows="4"
+                            [attr.aria-labelledby]="'azure-field-label-' + field.referenceName" [disabled]="detailSaving()"
+                            [required]="edit.required" [value]="current" (input)="changeDetailField(field, $any($event.target).value)"></textarea>
+                        } @else {
+                          <input class="acc-field-input" [attr.aria-labelledby]="'azure-field-label-' + field.referenceName"
+                            [type]="edit.kind === 'integer' || edit.kind === 'number' ? 'number' : 'text'"
+                            [attr.step]="edit.kind === 'integer' ? '1' : edit.kind === 'number' ? 'any' : null"
+                            [attr.placeholder]="edit.kind === 'date' ? 'YYYY-MM-DD or ISO date/time' : edit.kind === 'identity' ? 'Name or email' : null"
+                            [disabled]="detailSaving()" [required]="edit.required" [value]="current"
+                            (input)="changeDetailField(field, $any($event.target).value)" />
+                        }
+                        @if (detailReviewed() && detailDraft()[field.referenceName] !== undefined) {
+                          <small class="azure-latest-value">Latest in Azure Boards: {{ field.value ?? 'Not set' }}</small>
+                        }
+                      } @else {
+                        <span class="azure-detail-value">{{ field.value ?? 'Not set' }}</span>
+                      }
+                    </dd>
                   </div>
                 }
               </dl>
@@ -179,8 +217,31 @@
           }
         }
       </div>
-      <footer class="editor-footer">
+      @if (detailError()) {
+        <p class="azure-edit-message" role="alert">{{ detailError() }}</p>
+      } @else if (detailReviewed() && detailDirty()) {
+        <p class="azure-edit-message" role="status">Latest values loaded. Review your edits before saving.</p>
+      } @else if (detailReviewed()) {
+        <p class="azure-edit-message" role="status">Latest values loaded. There are no pending edits.</p>
+      }
+      <footer class="editor-footer azure-detail-footer">
         <a class="acc-button" [href]="item.azure?.url" target="_blank" rel="noopener noreferrer">Open in Azure Boards</a>
+        @if (detailEditing()) {
+          @if (detailReviewRequired()) {
+            <button class="acc-button" type="button" [disabled]="detailSaving()" (click)="reviewLatestDetails()">
+              {{ detailSaving() ? 'Loading…' : 'Review latest fields' }}
+            </button>
+          } @else {
+            <button class="acc-button" type="button" [disabled]="!detailDirty() || detailSaving()" (click)="saveDetailEdits()">
+              {{ detailSaving() ? 'Saving…' : 'Save changes' }}
+            </button>
+          }
+          <button type="button" class="plain-button" [disabled]="detailSaving()" (click)="cancelDetailEdit()">Cancel edits</button>
+        } @else if (detailCanEdit()) {
+          <button class="acc-button" type="button" (click)="beginDetailEdit()">Edit fields</button>
+        } @else if (!azure.connection()?.writeEnabled) {
+          <a class="plain-button" routerLink="/settings/integrations" (click)="closeDetails()">Enable editing</a>
+        }
       </footer>
     </div>
   </dialog>

@@ -154,7 +154,86 @@ test('encrypted PATs are bound to their owner and connection', () => {
   assert.throws(() => openPat(key, ['user_2', ...context.slice(1)], encrypted));
 });
 
-test('HTTP endpoints require identity, isolate connections, and expose no Azure writes', async () => {
+function editingFixture(patchResponse) {
+  const patches = [];
+  const item = { ...workItem(1), rev: 3 };
+  const definitions = [
+    { referenceName: 'System.Title', name: 'Title', type: 'string', alwaysRequired: true },
+    { referenceName: 'System.State', name: 'State', type: 'string', allowedValues: ['Peer review', 'Done'] },
+    { referenceName: 'System.Description', name: 'Description', type: 'html' },
+    { referenceName: 'System.Parent', name: 'Parent', type: 'integer' },
+    { referenceName: 'Custom.Score', name: 'Score', type: 'integer' },
+    { referenceName: 'Custom.Flag', name: 'Flag', type: 'boolean' },
+    { referenceName: 'Custom.Generated', name: 'Generated', type: 'string', readOnly: true },
+  ];
+  const client = createAzureClient(input, {
+    fetcher: async (url, request) => {
+      if (request.method === 'PATCH') {
+        assert.equal(request.headers['content-type'], 'application/json-patch+json');
+        patches.push({ validateOnly: url.searchParams.get('validateOnly'), payload: JSON.parse(request.body) });
+        if (patchResponse) return patchResponse();
+        return json({ ...item, rev: 4, fields: { ...item.fields, 'System.Title': 'Updated title',
+          'System.State': 'Done', 'Custom.Score': 0 } });
+      }
+      if (url.pathname.endsWith('/wiql')) return json({ workItems: [{ id: 1 }] });
+      if (url.pathname.endsWith('/workitems/1')) return json(item);
+      return json({ value: definitions });
+    },
+  });
+  return { client, patches };
+}
+
+test('field edits validate the write scope without saving, then apply a typed revision-tested patch', async () => {
+  const { client, patches } = editingFixture();
+  await client.validate(true);
+  assert.deepEqual(patches.shift(), { validateOnly: 'true', payload: [
+    { op: 'test', path: '/rev', value: 3 }, { op: 'add', path: '/fields/System.Title', value: 'Item 1' },
+  ] });
+  const details = await client.details(1);
+  const fields = new Map(details.fields.map(field => [field.referenceName, field]));
+  assert.equal(details.revision, 3);
+  assert.equal(fields.get('Custom.Score').edit.kind, 'integer');
+  assert.equal(fields.get('System.Parent').edit, undefined);
+  assert.equal(fields.get('Custom.Generated').edit, undefined);
+  assert.deepEqual(fields.get('System.State').edit.choices, ['Peer review', 'Done']);
+
+  let connectionChecked = false;
+  const result = await client.update(1, { revision: 3, changes: [
+    { referenceName: 'System.Title', value: 'Updated title' },
+    { referenceName: 'System.State', value: 'Done' },
+    { referenceName: 'System.Description', value: '<sample>\nSecond line' },
+    { referenceName: 'Custom.Score', value: '0' },
+    { referenceName: 'Custom.Flag', value: 'false' },
+  ] }, async () => { connectionChecked = true; });
+  assert.ok(connectionChecked);
+  assert.deepEqual(patches, [{ validateOnly: null, payload: [
+    { op: 'test', path: '/rev', value: 3 },
+    { op: 'add', path: '/fields/System.Title', value: 'Updated title' },
+    { op: 'add', path: '/fields/System.State', value: 'Done' },
+    { op: 'add', path: '/fields/System.Description', value: '&lt;sample&gt;<br>Second line' },
+    { op: 'add', path: '/fields/Custom.Score', value: 0 },
+    { op: 'add', path: '/fields/Custom.Flag', value: false },
+  ] }]);
+  assert.equal(result.revision, 4);
+  assert.deepEqual(result.summary, { title: 'Updated title', state: 'Done', priority: '2' });
+});
+
+test('field edits reject stale revisions, injected or read-only fields, and ambiguous writes without retries', async () => {
+  const { client, patches } = editingFixture(() => json({}, 503));
+  const change = (referenceName, value) => [{ referenceName, value }];
+  await assert.rejects(client.update(1, { revision: 2, changes: change('System.Title', 'Stale') }),
+    { code: 'azure_revision_conflict' });
+  for (const name of ['System.Parent', 'Custom.Generated', 'System.Title/~1relations']) {
+    await assert.rejects(client.update(1, { revision: 3, changes: change(name, 'Blocked') }), { code: 'invalid_edit' });
+  }
+  await assert.rejects(client.update(1, { revision: 3, changes: change('System.State', 'Invalid') }), { code: 'invalid_edit' });
+  assert.equal(patches.length, 0);
+  await assert.rejects(client.update(1, { revision: 3, changes: change('System.Title', 'Uncertain') }),
+    { code: 'azure_save_uncertain' });
+  assert.equal(patches.length, 1);
+});
+
+test('HTTP endpoints isolate connections and gate Azure writes behind write-enabled access', async () => {
   const rows = new Map();
   let nextConnection = 0;
   const store = {
@@ -165,7 +244,7 @@ test('HTTP endpoints require identity, isolate connections, and expose no Azure 
       return row.secret;
     },
     async save(owner, data) {
-      const row = { connectionId: String(++nextConnection), organization: data.organization, project: data.project, secret: data.pat };
+      const row = { connectionId: String(++nextConnection), organization: data.organization, project: data.project, secret: data.pat, writeEnabled: data.writeEnabled };
       rows.set(owner, row);
       return row;
     },
@@ -176,24 +255,34 @@ test('HTTP endpoints require identity, isolate connections, and expose no Azure 
     store,
     createClient: ({ pat }) => ({
       validate: async () => assert.equal(pat, input.pat),
-      board: async () => ({ items: ['read-only snapshot'] }),
+      board: async () => ({ items: ['snapshot'] }),
+      update: async (id, changes, beforeWrite) => {
+        assert.equal(id, 1);
+        await beforeWrite();
+        return { revision: changes.revision + 1 };
+      },
     }),
   });
   async function request(method, action, owner, body, connection) {
     const response = { headers: {}, setHeader(name, value) { this.headers[name] = value; },
       status(value) { this.code = value; return this; }, json(value) { this.body = value; } };
-    await handler({ method, query: { action, connection }, body,
+    await handler({ method, query: { action, connection, id: '1' }, body,
       headers: { authorization: owner, 'content-type': 'application/json' } }, response);
     assert.match(response.headers['Cache-Control'], /no-store/);
     return response;
   }
   assert.equal((await request('GET', 'connection')).code, 401);
   const connected = await request('PUT', 'connection', 'user_1', input);
-  assert.deepEqual(connected.body, { connection: { id: '1', organization: input.organization, project: input.project } });
+  assert.deepEqual(connected.body, { connection: { id: '1', organization: input.organization, project: input.project, writeEnabled: false } });
   assert.deepEqual((await request('GET', 'connection', 'user_2')).body, { connection: null });
   assert.equal((await request('GET', 'board', 'user_2', null, '1')).code, 409);
   assert.equal((await request('PATCH', 'board', 'user_1', null, '1')).code, 405);
   assert.equal((await request('GET', 'board', 'user_1', null, '1')).code, 200);
+  assert.equal((await request('PATCH', 'item', 'user_1', { revision: 3 }, '1')).code, 403);
+  const writer = await request('PUT', 'connection', 'user_1', { ...input, writeEnabled: true });
+  assert.equal(writer.body.connection.writeEnabled, true);
+  assert.equal((await request('PATCH', 'item', 'user_2', { revision: 3 }, '2')).code, 409);
+  assert.deepEqual((await request('PATCH', 'item', 'user_1', { revision: 3 }, '2')).body, { revision: 4 });
   await request('DELETE', 'connection', 'user_1');
-  assert.equal((await request('GET', 'board', 'user_1', null, '1')).code, 409);
+  assert.equal((await request('GET', 'board', 'user_1', null, '2')).code, 409);
 });

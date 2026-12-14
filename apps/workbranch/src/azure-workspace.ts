@@ -3,7 +3,7 @@ import type { Clerk } from '@clerk/clerk-js';
 import { CARD_HEIGHT, CARD_WIDTH, type Board, type Point, type WorkItem } from './board';
 import { builtInTypes, type WorkItemType } from './work-item-types';
 
-interface Connection { id: string; organization: string; project: string }
+interface Connection { id: string; organization: string; project: string; writeEnabled: boolean }
 interface AzureItem {
   id: number;
   title: string;
@@ -26,13 +26,35 @@ export interface AzureDetailField {
   referenceName: string;
   label: string;
   value: string | null;
+  edit?: {
+    kind: 'text' | 'multiline' | 'integer' | 'number' | 'boolean' | 'date' | 'identity';
+    value: string | null;
+    required: boolean;
+    choices: string[];
+  };
+}
+
+export interface AzureItemDetails {
+  revision: number | null;
+  fields: AzureDetailField[];
+}
+
+export interface AzureFieldChange {
+  referenceName: string;
+  value: string | null;
 }
 
 const EMPTY: Board = { items: [], types: [], nextNumber: 1 };
 const ENDPOINT = '/api/azure-boards';
 const ERRORS: Record<string, string> = {
   invalid_connection: 'Check the organization name, project name, and personal access token.',
-  azure_access: 'Azure Boards denied access. Check the token’s expiration, Work Items (Read) scope, and project permissions.',
+  azure_access: 'Azure Boards denied access. Check the token’s expiration, Work Items scope, and project permissions.',
+  azure_write_access: 'Azure rejected the write. Check that the PAT has Work Items (Read & write) and permission to edit this item.',
+  azure_read_only: 'Enable field editing in Settings with a Work Items (Read & write) PAT.',
+  azure_revision_conflict: 'This work item changed in Azure Boards. Review the latest fields before saving again.',
+  azure_field_rules: 'Azure rejected the changes. Check required fields, allowed values, and state transition rules.',
+  invalid_edit: 'Check the values entered for the edited fields.',
+  azure_save_uncertain: 'Workbranch could not confirm the save. Review the latest fields before trying again.',
   azure_not_found: 'Azure Boards could not find this project or work item with your current access.',
   azure_throttled: 'Azure Boards is limiting requests. Try again shortly.',
   azure_unavailable: 'Azure Boards is temporarily unavailable. Try again shortly.',
@@ -42,7 +64,7 @@ const ERRORS: Record<string, string> = {
   integration_error: 'Workbranch could not complete the request. Try again.',
 };
 
-class AzureApiError extends Error {
+export class AzureApiError extends Error {
   constructor(readonly code: string) {
     super(ERRORS[code] ?? ERRORS['integration_error']);
   }
@@ -53,6 +75,7 @@ export class AzureWorkspace {
   private clerk?: Clerk;
   private starting?: Promise<void>;
   private generation = 0;
+  private boardWrite = 0;
   private identity = '';
   private readonly snapshot = signal<AzureBoard | null>(null);
   private readonly positions = signal<Record<string, Point>>({});
@@ -191,14 +214,14 @@ export class AzureWorkspace {
     }
   }
 
-  async save(organization: string, project: string, pat: string): Promise<boolean> {
+  async save(organization: string, project: string, pat: string, writeEnabled: boolean): Promise<boolean> {
     if (this.saving()) return false;
     const owner = this.identity;
     this.saving.set(true);
     this.connectionError.set('');
     try {
       const { connection } = await this.request<{ connection: Connection }>('connection', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ organization, project, pat }),
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ organization, project, pat, writeEnabled }),
       });
       if (owner !== this.identity) return false;
       this.selected.set(true);
@@ -237,16 +260,17 @@ export class AzureWorkspace {
     const connection = this.connection();
     if (!connection || !this.active() || this.busy()) return;
     const generation = this.generation;
+    const boardWrite = this.boardWrite;
     this.busy.set(true);
     this.error.set('');
     try {
       const board = await this.request<AzureBoard>('board&connection=' + connection.id);
-      if (generation === this.generation) {
+      if (generation === this.generation && boardWrite === this.boardWrite) {
         this.snapshot.set(board);
         this.lastRefresh.set(new Date());
       }
     } catch (error) {
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || boardWrite !== this.boardWrite) return;
       if (error instanceof AzureApiError && ['sign_in', 'azure_access', 'azure_not_found', 'connection_changed'].includes(error.code)) {
         this.snapshot.set(null);
         this.lastRefresh.set(null);
@@ -257,12 +281,28 @@ export class AzureWorkspace {
     }
   }
 
-  async details(id: string): Promise<AzureDetailField[]> {
+  async details(id: string): Promise<AzureItemDetails> {
     const connection = this.connection();
-    if (!connection || !this.active()) return [];
-    const generation = this.generation;
-    const detail = await this.request<{ fields: AzureDetailField[] }>('item&connection=' + connection.id + '&id=' + encodeURIComponent(id));
-    return generation === this.generation ? detail.fields : [];
+    if (!connection || !this.active()) throw new AzureApiError('connection_changed');
+    const result = await this.request<AzureItemDetails>('item&connection=' + connection.id + '&id=' + encodeURIComponent(id));
+    if (this.connection()?.id !== connection.id) throw new AzureApiError('connection_changed');
+    return result;
+  }
+
+  async saveDetails(id: string, revision: number, changes: AzureFieldChange[]): Promise<AzureItemDetails> {
+    const connection = this.connection();
+    if (!connection?.writeEnabled || !this.active()) throw new AzureApiError('azure_read_only');
+    const result = await this.request<AzureItemDetails & {
+      summary: Pick<AzureItem, 'title' | 'state' | 'priority'>;
+    }>('item&connection=' + connection.id + '&id=' + encodeURIComponent(id), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revision, changes }),
+    });
+    if (this.connection()?.id !== connection.id) throw new AzureApiError('connection_changed');
+    this.boardWrite++;
+    this.snapshot.update(board => board ? {
+      ...board, items: board.items.map(item => String(item.id) === id ? { ...item, ...result.summary } : item),
+    } : board);
+    return result;
   }
 
   move(id: string, point: Point): void {

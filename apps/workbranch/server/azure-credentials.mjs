@@ -3,25 +3,26 @@ import { neon } from '@neondatabase/serverless';
 
 export function credentialStore(databaseUrl, key) {
   const sql = neon(databaseUrl);
-  const columns = (row) => row && ({ ...row, connectionId: row.connection_id });
+  const columns = (row) => row && ({ ...row, connectionId: row.connection_id, writeEnabled: row.write_enabled });
 
   return {
     async get(owner) {
       const [row] = await sql`
-        SELECT connection_id, organization, project, secret FROM workbranch_azure_connections WHERE owner_id = ${owner}
+        SELECT connection_id, organization, project, secret, write_enabled FROM workbranch_azure_connections WHERE owner_id = ${owner}
       `;
       return columns(row);
     },
-    async save(owner, { organization, project, pat }) {
+    async save(owner, { organization, project, pat, writeEnabled = false }) {
       const connectionId = randomUUID();
       const secret = sealPat(key, [owner, connectionId, organization, project], pat);
       await sql`
-        INSERT INTO workbranch_azure_connections (owner_id, connection_id, organization, project, secret)
-        VALUES (${owner}, ${connectionId}, ${organization}, ${project}, ${secret})
+        INSERT INTO workbranch_azure_connections (owner_id, connection_id, organization, project, secret, write_enabled)
+        VALUES (${owner}, ${connectionId}, ${organization}, ${project}, ${secret}, ${writeEnabled})
         ON CONFLICT (owner_id) DO UPDATE SET connection_id = EXCLUDED.connection_id,
-          organization = EXCLUDED.organization, project = EXCLUDED.project, secret = EXCLUDED.secret
+          organization = EXCLUDED.organization, project = EXCLUDED.project, secret = EXCLUDED.secret,
+          write_enabled = EXCLUDED.write_enabled
       `;
-      return { connectionId, organization, project };
+      return { connectionId, organization, project, writeEnabled };
     },
     async remove(owner) {
       await sql`DELETE FROM workbranch_azure_connections WHERE owner_id = ${owner}`;

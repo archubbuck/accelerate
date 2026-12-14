@@ -21,7 +21,8 @@ export function connectionInput(body) {
       !/^[a-zA-Z0-9]{1,128}$/.test(pat)) {
     throw new RequestError(400, 'invalid_connection');
   }
-  return { organization, project, pat };
+  const writeEnabled = body?.writeEnabled === true;
+  return { organization, project, pat, writeEnabled };
 }
 
 export function createAzureClient({ organization, project, pat }, { fetcher = fetch, delay = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
@@ -37,7 +38,7 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
     return Math.max(0, (Date.parse(value) - Date.now()) / 1000) || 0;
   }
 
-  async function read(path, { payload, query = {}, organizationScope = false } = {}) {
+  async function read(path, { payload, query = {}, organizationScope = false, patch = false } = {}) {
     const url = new URL((organizationScope ? orgBase : projectBase) + '/_apis/wit/' + path);
     url.search = new URLSearchParams({ ...query, 'api-version': API_VERSION }).toString();
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -47,18 +48,18 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
       let response;
       try {
         response = await fetcher(url, {
-          method: payload ? 'POST' : 'GET',
+          method: patch ? 'PATCH' : payload ? 'POST' : 'GET',
           redirect: 'error',
-          headers: { authorization, accept: 'application/json', ...(payload ? { 'content-type': 'application/json' } : {}) },
+          headers: { authorization, accept: 'application/json', ...(payload ? { 'content-type': patch ? 'application/json-patch+json' : 'application/json' } : {}) },
           body: payload ? JSON.stringify(payload) : undefined,
           signal: deadline,
         });
       } catch {
-        if (!attempt && !deadline.aborted) continue;
-        throw new RequestError(502, 'azure_unavailable');
+        if (!patch && !attempt && !deadline.aborted) continue;
+        throw new RequestError(502, patch ? 'azure_save_uncertain' : 'azure_unavailable');
       }
       const retryAfter = response.headers.get('retry-after');
-      if (!attempt && [429, 502, 503, 504].includes(response.status)) {
+      if (!patch && !attempt && [429, 502, 503, 504].includes(response.status)) {
         const seconds = retryAfter === null ? 0.25 : retrySeconds(retryAfter);
         if (seconds <= 2) {
           await response.body?.cancel();
@@ -66,16 +67,28 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
           continue;
         }
       }
-      if (response.status === 401 || response.status === 403) throw new RequestError(403, 'azure_access');
+      if (response.status === 401 || response.status === 403) {
+        throw new RequestError(403, patch ? 'azure_write_access' : 'azure_access');
+      }
+      if (patch && [400, 409, 412, 422].includes(response.status)) {
+        const body = await response.json().catch(() => null);
+        if (response.status === 409 || response.status === 412 ||
+            /RevisionMismatch|VersionConflict|TF401028/i.test(String(body?.typeKey ?? '') + ' ' + String(body?.message ?? ''))) {
+          throw new RequestError(409, 'azure_revision_conflict');
+        }
+        throw new RequestError(422, 'azure_field_rules');
+      }
       if (response.status === 404) throw new RequestError(404, 'azure_not_found');
       if (response.status === 429) throw new RequestError(429, 'azure_throttled');
-      if (!response.ok) throw new RequestError(502, 'azure_unavailable');
-      if (!response.headers.get('content-type')?.includes('json')) throw new RequestError(403, 'azure_access');
+      if (!response.ok) throw new RequestError(502, patch ? 'azure_save_uncertain' : 'azure_unavailable');
+      if (!response.headers.get('content-type')?.includes('json')) {
+        throw new RequestError(patch ? 502 : 403, patch ? 'azure_save_uncertain' : 'azure_access');
+      }
       if (retryAfter) retryAt = Date.now() + retrySeconds(retryAfter) * 1000;
       try {
         return await response.json();
       } catch {
-        throw new RequestError(502, 'azure_unavailable');
+        throw new RequestError(502, patch ? 'azure_save_uncertain' : 'azure_unavailable');
       }
     }
   }
@@ -117,9 +130,40 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
     return null;
   }
 
+  async function scopedItem(id) {
+    if (!validId(id) || !(await ids(1, id)).includes(id)) throw new RequestError(404, 'azure_not_found');
+    const item = await read('workitems/' + id);
+    if (!inProject(item)) throw new RequestError(404, 'azure_not_found');
+    return item;
+  }
+
+  async function fieldMetadata(item) {
+    const type = item.fields['System.WorkItemType'];
+    return Promise.all([
+      typeof type === 'string' && type
+        ? read('workitemtypes/' + encodeURIComponent(type) + '/fields', {
+            query: { '$expand': 'AllowedValues' },
+          }).then(result => result.value).catch(() => null)
+        : null,
+      read('fields').then(result => result.value).catch(() => null),
+    ]);
+  }
+
   return {
-    async validate() {
-      await ids(1);
+    async validate(writeEnabled = false) {
+      const [id] = await ids(1);
+      if (!writeEnabled) return;
+      // Empty projects have no item on which to run a validation-only update.
+      if (!id) return;
+      const item = await read('workitems/' + id);
+      if (!inProject(item) || !validId(item.rev) || typeof item.fields['System.Title'] !== 'string') {
+        throw new RequestError(502, 'azure_unavailable');
+      }
+      await read('workitems/' + id, {
+        patch: true, query: { validateOnly: 'true' },
+        payload: [{ op: 'test', path: '/rev', value: item.rev },
+          { op: 'add', path: '/fields/System.Title', value: item.fields['System.Title'] }],
+      });
     },
     async board() {
       const resultIds = await ids(LIMIT + 1);
@@ -169,16 +213,45 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
       };
     },
     async details(id) {
-      if (!validId(id) || !(await ids(1, id)).includes(id)) throw new RequestError(404, 'azure_not_found');
-      const item = await read('workitems/' + id);
-      if (!inProject(item)) throw new RequestError(404, 'azure_not_found');
+      const item = await scopedItem(id);
+      return { revision: item.rev ?? null, fields: detailFields(item, ...await fieldMetadata(item)) };
+    },
+    async update(id, body, beforeWrite) {
+      if (!validId(body?.revision) || !Array.isArray(body.changes) ||
+          body.changes.length < 1 || body.changes.length > 100) throw new RequestError(400, 'invalid_edit');
+      const item = await scopedItem(id);
+      if (item.rev !== body.revision) throw new RequestError(409, 'azure_revision_conflict');
+      const [typeFields, projectFields] = await fieldMetadata(item);
+      const fields = new Map(detailFields(item, typeFields, projectFields).map(field => [field.referenceName, field]));
+      const patch = [{ op: 'test', path: '/rev', value: item.rev }];
+      const seen = new Set();
+      for (const change of body.changes) {
+        const field = fields.get(change?.referenceName);
+        if (!field?.edit || seen.has(field.referenceName)) throw new RequestError(400, 'invalid_edit');
+        seen.add(field.referenceName);
+        const value = patchValue(field.edit, change.value);
+        const path = '/fields/' + field.referenceName;
+        if (value === null) {
+          if (Object.hasOwn(item.fields, field.referenceName)) patch.push({ op: 'remove', path });
+        } else {
+          patch.push({ op: 'add', path, value });
+        }
+      }
 
-      const type = item.fields['System.WorkItemType'];
-      const [typeFields, projectFields] = await Promise.all([
-        typeof type === 'string' && type ? read('workitemtypes/' + encodeURIComponent(type) + '/fields').catch(() => null) : null,
-        read('fields').catch(() => null),
-      ]);
-      return { fields: detailFields(item, typeFields?.value, projectFields?.value) };
+      await beforeWrite?.();
+      const updated = patch.length === 1 ? item : await read('workitems/' + id, { patch: true, payload: patch });
+      if (!inProject(updated) || updated.id !== id || !validId(updated.rev)) {
+        throw new RequestError(502, 'azure_save_uncertain');
+      }
+      return {
+        revision: updated.rev,
+        fields: detailFields(updated, typeFields, projectFields),
+        summary: {
+          title: String(updated.fields['System.Title'] ?? ''),
+          state: String(updated.fields['System.State'] ?? ''),
+          priority: String(updated.fields['Microsoft.VSTS.Common.Priority'] ?? ''),
+        },
+      };
     },
   };
 }
@@ -198,23 +271,86 @@ const HTML_FIELDS = new Set([
 
 function detailFields(item, typeFields, projectFields) {
   const definitions = new Map((Array.isArray(projectFields) ? projectFields : []).map(field => [field.referenceName, field]));
-  const fields = new Map((Array.isArray(typeFields) ? typeFields : []).map(field => [field.referenceName, field.name]));
+  const fields = new Map((Array.isArray(typeFields) ? typeFields : []).map(field => [field.referenceName, field]));
   const values = new Map(Object.entries(item.fields));
   if (!values.has('System.Id') && validId(item.id)) values.set('System.Id', item.id);
   if (!values.has('System.Rev') && validId(item.rev)) values.set('System.Rev', item.rev);
   for (const referenceName of values.keys()) {
-    if (!fields.has(referenceName)) fields.set(referenceName, definitions.get(referenceName)?.name);
+    if (!fields.has(referenceName)) fields.set(referenceName, null);
   }
-  const rows = Array.from(fields, ([referenceName, name]) => {
+  const rows = Array.from(fields, ([referenceName, typeField]) => {
     const definition = definitions.get(referenceName);
-    const label = name || definition?.name || referenceName.split('.').at(-1).replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+    const label = typeField?.name || definition?.name || referenceName.split('.').at(-1).replace(/([a-z0-9])([A-Z])/g, '$1 $2');
     const html = definition?.type === 'html' || definition?.type === 'history' || HTML_FIELDS.has(referenceName);
-    return { referenceName, label, value: formatDetailValue(values.get(referenceName), html) };
+    const raw = values.get(referenceName);
+    const value = formatDetailValue(raw, html);
+    const edit = editableField(referenceName, typeField, definition, raw, value);
+    return { referenceName, label, value, ...(edit && { edit }) };
   });
   const order = new Map(PRIMARY_FIELDS.map((name, index) => [name, index]));
   return rows.sort((a, b) =>
     (order.get(a.referenceName) ?? order.size) - (order.get(b.referenceName) ?? order.size) ||
     a.label.localeCompare(b.label) || a.referenceName.localeCompare(b.referenceName));
+}
+
+const EDITABLE_STANDARD_FIELDS = new Set([
+  'System.Title', 'System.State', 'System.Reason', 'System.AssignedTo', 'System.Description', 'System.Tags',
+  'System.AreaPath', 'System.IterationPath', 'Microsoft.VSTS.Common.Priority', 'Microsoft.VSTS.Common.Severity',
+  'Microsoft.VSTS.Common.AcceptanceCriteria', 'Microsoft.VSTS.Common.ValueArea', 'Microsoft.VSTS.Common.BusinessValue',
+  'Microsoft.VSTS.Scheduling.Effort', 'Microsoft.VSTS.Scheduling.StoryPoints', 'Microsoft.VSTS.Scheduling.Size',
+  'Microsoft.VSTS.Scheduling.OriginalEstimate', 'Microsoft.VSTS.Scheduling.RemainingWork',
+  'Microsoft.VSTS.Scheduling.CompletedWork', 'Microsoft.VSTS.Scheduling.StartDate', 'Microsoft.VSTS.Scheduling.TargetDate',
+  'Microsoft.VSTS.Scheduling.FinishDate', 'Microsoft.VSTS.TCM.ReproSteps', 'Microsoft.VSTS.TCM.SystemInfo',
+]);
+const EDITABLE_TYPES = new Map([
+  ['string', 'text'], ['plaintext', 'multiline'], ['html', 'multiline'], ['integer', 'integer'], ['double', 'number'],
+  ['boolean', 'boolean'], ['datetime', 'date'], ['identity', 'identity'], ['treepath', 'text'],
+  ['pickliststring', 'text'], ['picklistinteger', 'integer'], ['picklistdouble', 'number'],
+]);
+
+function editableField(referenceName, typeField, definition, raw, value) {
+  if (!typeField || !definition || definition.readOnly || !/^[a-zA-Z0-9_.]+$/.test(referenceName) ||
+      (!EDITABLE_STANDARD_FIELDS.has(referenceName) && /^(?:System[.]|Microsoft[.]VSTS[.]|WEF_)/.test(referenceName))) return null;
+  const identity = definition.isIdentity || referenceName === 'System.AssignedTo';
+  const kind = identity ? 'identity' : EDITABLE_TYPES.get(String(definition.type).toLowerCase());
+  if (!kind) return null;
+  const choices = identity ? [] : (typeField.allowedValues ?? [])
+    .filter(value => typeof value === 'string' || typeof value === 'number').map(String);
+  return {
+    kind, value: identity && typeof raw?.uniqueName === 'string' ? raw.uniqueName : value,
+    required: typeField.alwaysRequired === true || referenceName === 'System.Title', choices: [...new Set(choices)],
+    html: definition.type === 'html',
+  };
+}
+
+function patchValue(edit, value) {
+  if (value === null) {
+    if (edit.required) throw new RequestError(400, 'invalid_edit');
+    return null;
+  }
+  if (typeof value !== 'string' || value.length > 100_000 || !value.trim() ||
+      (edit.choices.length && !edit.choices.includes(value))) throw new RequestError(400, 'invalid_edit');
+  switch (edit.kind) {
+    case 'integer':
+    case 'number': {
+      const number = Number(value);
+      if (!Number.isFinite(number) || (edit.kind === 'integer' && !Number.isInteger(number))) {
+        throw new RequestError(400, 'invalid_edit');
+      }
+      return number;
+    }
+    case 'boolean':
+      if (value !== 'true' && value !== 'false') throw new RequestError(400, 'invalid_edit');
+      return value === 'true';
+    case 'date':
+      if (!/^\d{4}-\d{2}-\d{2}(?:T.+)?$/.test(value) || !Number.isFinite(Date.parse(value))) {
+        throw new RequestError(400, 'invalid_edit');
+      }
+      return new Date(value).toISOString();
+    default:
+      return edit.html ? value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/\r\n|\r|\n/g, '<br>') : value;
+  }
 }
 
 function formatDetailValue(value, html) {
