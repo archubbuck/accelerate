@@ -21,8 +21,7 @@ export function connectionInput(body) {
       !/^[a-zA-Z0-9]{1,128}$/.test(pat)) {
     throw new RequestError(400, 'invalid_connection');
   }
-  const writeEnabled = body?.writeEnabled === true;
-  return { organization, project, pat, writeEnabled };
+  return { organization, project, pat };
 }
 
 export function createAzureClient({ organization, project, pat }, { fetcher = fetch, delay = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
@@ -150,20 +149,8 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
   }
 
   return {
-    async validate(writeEnabled = false) {
-      const [id] = await ids(1);
-      if (!writeEnabled) return;
-      // Empty projects have no item on which to run a validation-only update.
-      if (!id) return;
-      const item = await read('workitems/' + id);
-      if (!inProject(item) || !validId(item.rev) || typeof item.fields['System.Title'] !== 'string') {
-        throw new RequestError(502, 'azure_unavailable');
-      }
-      await read('workitems/' + id, {
-        patch: true, query: { validateOnly: 'true' },
-        payload: [{ op: 'test', path: '/rev', value: item.rev },
-          { op: 'add', path: '/fields/System.Title', value: item.fields['System.Title'] }],
-      });
+    async validate() {
+      await ids(1);
     },
     async board() {
       const resultIds = await ids(LIMIT + 1);

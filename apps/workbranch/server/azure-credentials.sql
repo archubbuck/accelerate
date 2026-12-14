@@ -5,6 +5,3 @@ CREATE TABLE IF NOT EXISTS workbranch_azure_connections (
   project text NOT NULL,
   secret text NOT NULL
 );
-
-ALTER TABLE workbranch_azure_connections
-  ADD COLUMN IF NOT EXISTS write_enabled boolean NOT NULL DEFAULT false;

@@ -3,7 +3,7 @@ import type { Clerk } from '@clerk/clerk-js';
 import { CARD_HEIGHT, CARD_WIDTH, type Board, type Point, type WorkItem } from './board';
 import { builtInTypes, type WorkItemType } from './work-item-types';
 
-interface Connection { id: string; organization: string; project: string; writeEnabled: boolean }
+interface Connection { id: string; organization: string; project: string }
 interface AzureItem {
   id: number;
   title: string;
@@ -49,8 +49,7 @@ const ENDPOINT = '/api/azure-boards';
 const ERRORS: Record<string, string> = {
   invalid_connection: 'Check the organization name, project name, and personal access token.',
   azure_access: 'Azure Boards denied access. Check the token’s expiration, Work Items scope, and project permissions.',
-  azure_write_access: 'Azure rejected the write. Check that the PAT has Work Items (Read & write) and permission to edit this item.',
-  azure_read_only: 'Enable field editing in Settings with a Work Items (Read & write) PAT.',
+  azure_write_access: 'Azure Boards denied the save. Check your edit permissions and the PAT’s Work Items (Read & write) scope in Settings.',
   azure_revision_conflict: 'This work item changed in Azure Boards. Review the latest fields before saving again.',
   azure_field_rules: 'Azure rejected the changes. Check required fields, allowed values, and state transition rules.',
   invalid_edit: 'Check the values entered for the edited fields.',
@@ -214,14 +213,14 @@ export class AzureWorkspace {
     }
   }
 
-  async save(organization: string, project: string, pat: string, writeEnabled: boolean): Promise<boolean> {
+  async save(organization: string, project: string, pat: string): Promise<boolean> {
     if (this.saving()) return false;
     const owner = this.identity;
     this.saving.set(true);
     this.connectionError.set('');
     try {
       const { connection } = await this.request<{ connection: Connection }>('connection', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ organization, project, pat, writeEnabled }),
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ organization, project, pat }),
       });
       if (owner !== this.identity) return false;
       this.selected.set(true);
@@ -291,7 +290,7 @@ export class AzureWorkspace {
 
   async saveDetails(id: string, revision: number, changes: AzureFieldChange[]): Promise<AzureItemDetails> {
     const connection = this.connection();
-    if (!connection?.writeEnabled || !this.active()) throw new AzureApiError('azure_read_only');
+    if (!connection || !this.active()) throw new AzureApiError('connection_changed');
     const result = await this.request<AzureItemDetails & {
       summary: Pick<AzureItem, 'title' | 'state' | 'priority'>;
     }>('item&connection=' + connection.id + '&id=' + encodeURIComponent(id), {

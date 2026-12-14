@@ -9,7 +9,6 @@
         </select>
       </label>
       @if (azure.active()) {
-        <span>{{ connection.writeEnabled ? 'Field editing enabled' : 'Read only' }}</span>
         <button class="plain-button" type="button" [disabled]="azure.busy()" (click)="azure.refresh()">Refresh</button>
         @if (azure.busy()) {
           <span role="status">Loading Azure Boards…</span>
@@ -239,8 +238,6 @@
           <button type="button" class="plain-button" [disabled]="detailSaving()" (click)="cancelDetailEdit()">Cancel edits</button>
         } @else if (detailCanEdit()) {
           <button class="acc-button" type="button" (click)="beginDetailEdit()">Edit fields</button>
-        } @else if (!azure.connection()?.writeEnabled) {
-          <a class="plain-button" routerLink="/settings/integrations" (click)="closeDetails()">Enable editing</a>
         }
       </footer>
     </div>

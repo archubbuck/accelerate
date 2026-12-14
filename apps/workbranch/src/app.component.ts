@@ -85,7 +85,7 @@ export class AppComponent {
   readonly detailDraft = signal<Record<string, string | null>>({});
   readonly detailDirty = computed(() => Object.keys(this.detailDraft()).length > 0);
   readonly detailCanEdit = computed(() => this.detailRevision() !== null &&
-    !!this.azure.connection()?.writeEnabled && this.detailFields().some(field => field.edit));
+    this.azure.active() && this.detailFields().some(field => field.edit));
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');

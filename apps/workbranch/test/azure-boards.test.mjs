@@ -183,12 +183,10 @@ function editingFixture(patchResponse) {
   return { client, patches };
 }
 
-test('field edits validate the write scope without saving, then apply a typed revision-tested patch', async () => {
+test('one saved credential reads fields and applies a typed revision-tested patch', async () => {
   const { client, patches } = editingFixture();
-  await client.validate(true);
-  assert.deepEqual(patches.shift(), { validateOnly: 'true', payload: [
-    { op: 'test', path: '/rev', value: 3 }, { op: 'add', path: '/fields/System.Title', value: 'Item 1' },
-  ] });
+  await client.validate();
+  assert.deepEqual(patches, []);
   const details = await client.details(1);
   const fields = new Map(details.fields.map(field => [field.referenceName, field]));
   assert.equal(details.revision, 3);
@@ -233,7 +231,18 @@ test('field edits reject stale revisions, injected or read-only fields, and ambi
   assert.equal(patches.length, 1);
 });
 
-test('HTTP endpoints isolate connections and gate Azure writes behind write-enabled access', async () => {
+test('Azure may deny a save while the same credential still reads the work item', async () => {
+  const { client, patches } = editingFixture(() => json({}, 403));
+  await client.validate();
+  assert.equal((await client.details(1)).revision, 3);
+  await assert.rejects(client.update(1, { revision: 3, changes: [
+    { referenceName: 'System.Title', value: 'Denied title' },
+  ] }), { code: 'azure_write_access' });
+  assert.equal(patches.length, 1);
+  assert.equal((await client.details(1)).revision, 3);
+});
+
+test('HTTP endpoints isolate users while sharing the same saved PAT for reads and saves', async () => {
   const rows = new Map();
   let nextConnection = 0;
   const store = {
@@ -244,7 +253,7 @@ test('HTTP endpoints isolate connections and gate Azure writes behind write-enab
       return row.secret;
     },
     async save(owner, data) {
-      const row = { connectionId: String(++nextConnection), organization: data.organization, project: data.project, secret: data.pat, writeEnabled: data.writeEnabled };
+      const row = { connectionId: String(++nextConnection), organization: data.organization, project: data.project, secret: data.pat };
       rows.set(owner, row);
       return row;
     },
@@ -273,16 +282,14 @@ test('HTTP endpoints isolate connections and gate Azure writes behind write-enab
   }
   assert.equal((await request('GET', 'connection')).code, 401);
   const connected = await request('PUT', 'connection', 'user_1', input);
-  assert.deepEqual(connected.body, { connection: { id: '1', organization: input.organization, project: input.project, writeEnabled: false } });
+  assert.deepEqual(connected.body, { connection: { id: '1', organization: input.organization, project: input.project } });
   assert.deepEqual((await request('GET', 'connection', 'user_2')).body, { connection: null });
   assert.equal((await request('GET', 'board', 'user_2', null, '1')).code, 409);
   assert.equal((await request('PATCH', 'board', 'user_1', null, '1')).code, 405);
   assert.equal((await request('GET', 'board', 'user_1', null, '1')).code, 200);
-  assert.equal((await request('PATCH', 'item', 'user_1', { revision: 3 }, '1')).code, 403);
-  const writer = await request('PUT', 'connection', 'user_1', { ...input, writeEnabled: true });
-  assert.equal(writer.body.connection.writeEnabled, true);
-  assert.equal((await request('PATCH', 'item', 'user_2', { revision: 3 }, '2')).code, 409);
-  assert.deepEqual((await request('PATCH', 'item', 'user_1', { revision: 3 }, '2')).body, { revision: 4 });
+  assert.equal((await request('PATCH', 'item', 'user_2', { revision: 3 }, '1')).code, 409);
+  assert.deepEqual((await request('PATCH', 'item', 'user_1', { revision: 3 }, '1')).body, { revision: 4 });
+  assert.deepEqual((await request('GET', 'connection', 'user_1')).body, connected.body);
   await request('DELETE', 'connection', 'user_1');
-  assert.equal((await request('GET', 'board', 'user_1', null, '2')).code, 409);
+  assert.equal((await request('GET', 'board', 'user_1', null, '1')).code, 409);
 });
