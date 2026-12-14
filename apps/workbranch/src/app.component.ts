@@ -20,6 +20,34 @@ interface Gesture {
   moved: boolean;
 }
 
+const DETAIL_TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'planning', label: 'Planning' },
+  { id: 'history', label: 'History' },
+  { id: 'custom', label: 'Custom fields' },
+  { id: 'other', label: 'Other fields' },
+] as const;
+type DetailTab = typeof DETAIL_TABS[number]['id'];
+
+const OVERVIEW_FIELDS = new Set([
+  'System.Id', 'System.Title', 'System.WorkItemType', 'System.State', 'System.Reason', 'System.AssignedTo',
+  'System.Description', 'System.Tags', 'System.Parent', 'System.TeamProject',
+  'Microsoft.VSTS.Common.AcceptanceCriteria', 'Microsoft.VSTS.TCM.ReproSteps', 'Microsoft.VSTS.TCM.SystemInfo',
+]);
+const PLANNING_FIELDS = new Set([
+  'System.AreaPath', 'System.IterationPath', 'System.BoardColumn', 'System.BoardColumnDone', 'System.BoardLane',
+  'Microsoft.VSTS.Common.Priority', 'Microsoft.VSTS.Common.Severity', 'Microsoft.VSTS.Common.StackRank',
+  'Microsoft.VSTS.Common.BacklogPriority', 'Microsoft.VSTS.Common.ValueArea', 'Microsoft.VSTS.Common.BusinessValue',
+]);
+
+function detailTabFor(referenceName: string): DetailTab {
+  if (OVERVIEW_FIELDS.has(referenceName)) return 'overview';
+  if (PLANNING_FIELDS.has(referenceName) || referenceName.startsWith('Microsoft.VSTS.Scheduling.')) return 'planning';
+  if (/^(?:System|Microsoft[.]VSTS[.]Common)[.](?:(?:Created|Changed|Activated|Resolved|Closed|Authorized)(?:By|As|Date)|StateChangeDate|RevisedDate|History|Rev|CommentCount)$/.test(referenceName)) return 'history';
+  if (!/^(?:System[.]|Microsoft[.]VSTS[.]|WEF_)/.test(referenceName)) return 'custom';
+  return 'other';
+}
+
 @Component({
   selector: 'app-workspace',
   host: { class: 'workspace-route' },
@@ -33,7 +61,19 @@ export class AppComponent {
   private readonly detailDialog = viewChild<ElementRef<HTMLDialogElement>>('azureDialog');
   private readonly detailId = signal('');
   readonly detailItem = computed(() => this.azure.active() ? this.items().find(item => item.id === this.detailId()) : undefined);
-  readonly detailFields = signal<AzureDetailField[]>([]);
+  private readonly detailFields = signal<AzureDetailField[]>([]);
+  private readonly selectedDetailTab = signal<DetailTab>('overview');
+  readonly detailTabs = computed(() => {
+    const groups = DETAIL_TABS.map(tab => ({ ...tab, fields: [] as AzureDetailField[] }));
+    for (const field of this.detailFields()) {
+      groups.find(tab => tab.id === detailTabFor(field.referenceName))!.fields.push(field);
+    }
+    return groups.filter(tab => tab.fields.length > 0);
+  });
+  readonly activeDetailTab = computed(() => {
+    const selected = this.selectedDetailTab();
+    return this.detailTabs().find(tab => tab.id === selected)?.id ?? this.detailTabs()[0]?.id;
+  });
   readonly detailState = signal<'loading' | 'ready' | 'error'>('loading');
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
@@ -225,6 +265,7 @@ export class AppComponent {
       this.focusBeforeEditor = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
       this.detailId.set(item.id);
       this.detailFields.set([]);
+      this.selectedDetailTab.set('overview');
       this.detailState.set('loading');
       void this.loadDetails(item);
       return;
@@ -243,11 +284,37 @@ export class AppComponent {
     try {
       const fields = await this.azure.details(item.id);
       if (this.detailItem() !== item) return;
+      const parentValue = item.parentId ? '#' + item.parentId : item.azure?.parentUnavailable ? 'Outside this view or unavailable' : null;
+      const parentIndex = fields.findIndex(field => field.referenceName === 'System.Parent');
+      if (parentValue && parentIndex === -1) {
+        fields.push({ referenceName: 'System.Parent', label: 'Parent', value: parentValue });
+      } else if (parentValue && fields[parentIndex]?.value === null) {
+        fields[parentIndex] = { ...fields[parentIndex], value: parentValue };
+      }
       this.detailFields.set(fields);
       this.detailState.set('ready');
     } catch {
       if (this.detailItem() === item) this.detailState.set('error');
     }
+  }
+
+  selectDetailTab(tab: DetailTab): void {
+    this.selectedDetailTab.set(tab);
+  }
+
+  moveDetailTab(event: KeyboardEvent, index: number, tabList: HTMLElement): void {
+    const tabs = this.detailTabs();
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+      case 'ArrowRight': next = (index + 1) % tabs.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    this.selectDetailTab(tabs[next].id);
+    tabList.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
   }
 
   closeDetails(): void {

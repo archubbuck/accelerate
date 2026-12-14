@@ -139,7 +139,7 @@
 }
 
 @if (detailItem(); as item) {
-  <dialog #azureDialog class="editor" aria-labelledby="azure-item-title" (cancel)="$event.preventDefault(); closeDetails()">
+  <dialog #azureDialog class="editor azure-detail-panel" aria-labelledby="azure-item-title" (cancel)="$event.preventDefault(); closeDetails()">
     <div class="editor-form">
       <header class="editor-heading">
         <div><span class="editor-id">{{ displayId(item) }}</span><h2 id="azure-item-title">{{ item.title }}</h2></div>
@@ -147,20 +147,36 @@
           <svg [lucideIcon]="icons.X" [size]="20" />
         </button>
       </header>
+      @if (detailState() === 'ready' && detailTabs().length) {
+        <div #detailTabList class="azure-detail-tabs" role="tablist" aria-label="Work item fields">
+          @for (tab of detailTabs(); track tab.id; let index = $index) {
+            <button type="button" role="tab" [id]="'azure-tab-' + tab.id" [attr.aria-controls]="'azure-fields-' + tab.id"
+              [attr.aria-selected]="activeDetailTab() === tab.id" [attr.tabindex]="activeDetailTab() === tab.id ? 0 : -1"
+              (click)="selectDetailTab(tab.id)" (keydown)="moveDetailTab($event, index, detailTabList)">{{ tab.label }}</button>
+          }
+        </div>
+      }
       <div class="editor-body azure-item-detail">
         @if (detailState() === 'loading') {
           <p role="status">Loading work item fields…</p>
         } @else if (detailState() === 'error') {
           <p role="alert">Work item fields are unavailable.</p>
         } @else {
-          <dl class="azure-detail-fields">
-            @for (field of detailFields(); track field.referenceName) {
-              <div>
-                <dt [title]="field.referenceName">{{ field.label }}</dt>
-                <dd [class.azure-field-unset]="field.value === null">{{ field.value ?? 'Not set' }}</dd>
-              </div>
-            }
-          </dl>
+          @for (tab of detailTabs(); track tab.id) {
+            <div role="tabpanel" [id]="'azure-fields-' + tab.id" [attr.aria-labelledby]="'azure-tab-' + tab.id"
+              [hidden]="activeDetailTab() !== tab.id" tabindex="0">
+              <dl class="azure-detail-fields">
+                @for (field of tab.fields; track field.referenceName) {
+                  <div>
+                    <dt [title]="field.referenceName">{{ field.label }}</dt>
+                    <dd [class.azure-field-unset]="field.value === null">{{ field.value ?? 'Not set' }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          } @empty {
+            <p>No work item fields are available.</p>
+          }
         }
       </div>
       <footer class="editor-footer">
