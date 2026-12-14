@@ -104,10 +104,13 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
     if (!relation?.url) return null;
     try {
       const target = new URL(relation.url);
-      const segments = target.pathname.split('/');
-      const id = Number(segments[5]);
-      if (target.origin === HOST && decodeURIComponent(segments[1]).toLowerCase() === organization &&
-          segments.length === 6 && segments.slice(2, 5).join('/').toLowerCase() === '_apis/wit/workitems' && validId(id)) return id;
+      const match = target.pathname.match(/^(.*)\/_apis\/wit\/workitems\/([1-9][0-9]*)\/?$/i);
+      if (!match || target.username || target.password) return null;
+      const scope = match[1].split('/').slice(1).map(decodeURIComponent);
+      const id = Number(match[2]);
+      if (!validId(id)) return null;
+      if (target.origin === HOST && scope[0]?.toLowerCase() === organization && scope.length <= 2) return id;
+      if (target.origin === 'https://' + organization + '.visualstudio.com' && scope.length <= 2) return id;
     } catch {
       return null;
     }
@@ -134,13 +137,17 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
         for (const item of batch.value) {
           if (!requested.has(item.id) || !inProject(item)) continue;
           const fields = item.fields;
+          const relation = (item.relations ?? []).find(link => link.rel === 'System.LinkTypes.Hierarchy-Reverse');
+          const parent = fields['System.Parent'];
+          const parentId = validId(parent) ? parent : relationId(relation);
           items.push({
             id: item.id,
             title: String(fields['System.Title'] ?? ''),
             type: String(fields['System.WorkItemType'] ?? ''),
             state: String(fields['System.State'] ?? ''),
             priority: String(fields['Microsoft.VSTS.Common.Priority'] ?? ''),
-            parent: (item.relations ?? []).find(link => link.rel === 'System.LinkTypes.Hierarchy-Reverse') ?? null,
+            parentId,
+            hasParent: parentId !== null || !!relation,
             url: projectBase + '/_workitems/edit/' + item.id,
           });
         }
@@ -154,10 +161,10 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
           name: String(type.name ?? ''),
           states: (type.states ?? []).map(state => String(state.name ?? '')).filter(Boolean),
         })).filter(type => type.name),
-        items: items.map(({ parent, ...item }) => {
-          const target = relationId(parent);
-          return { ...item, parentUnavailable: !!parent && !accessible.has(target),
-            parentId: accessible.has(target) ? target : null };
+        items: items.map(({ parentId, hasParent, ...item }) => {
+          const parentVisible = parentId !== item.id && accessible.has(parentId);
+          return { ...item, parentUnavailable: hasParent && !parentVisible,
+            parentId: parentVisible ? parentId : null };
         }),
       };
     },

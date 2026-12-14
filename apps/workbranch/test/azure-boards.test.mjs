@@ -54,6 +54,31 @@ test('scopes the WIQL query, batches reads and returns only accessible project i
   assert.equal(board.items[0].url, 'https://dev.azure.com/sample-org/Delivery%20Team/_workitems/edit/1');
 });
 
+test('resolves Azure parent fields and scoped relation URLs without linking foreign or hidden items', async () => {
+  const items = [
+    workItem(1),
+    workItem(2, input.project, [parent('https://dev.azure.com/sample-org/Delivery%20Team/_apis/wit/workItems/1')]),
+    workItem(3, input.project, [parent('https://sample-org.visualstudio.com/_apis/wit/workItems/2')]),
+    workItem(4),
+    workItem(5, input.project, [parent('https://other-org.visualstudio.com/_apis/wit/workItems/1')]),
+    workItem(6),
+    workItem(7, input.project, [{ rel: 'System.LinkTypes.Related', url: 'https://dev.azure.com/sample-org/_apis/wit/workItems/1' }]),
+  ];
+  items[3].fields['System.Parent'] = 3;
+  items[5].fields['System.Parent'] = 99;
+  const client = createAzureClient(input, {
+    fetcher: async url => {
+      if (url.pathname.endsWith('/wiql')) return json({ workItems: items.map(({ id }) => ({ id })) });
+      if (url.pathname.endsWith('/workitemtypes')) return json({ value: [] });
+      return json({ value: items });
+    },
+  });
+  const board = await client.board();
+  assert.deepEqual(board.items.map(({ parentId, parentUnavailable }) => [parentId, parentUnavailable]), [
+    [null, false], [1, false], [2, false], [3, false], [null, true], [null, true], [null, false],
+  ]);
+});
+
 test('scoped details reject unavailable IDs and strip active markup and remote resources', async () => {
   const client = createAzureClient(input, {
     fetcher: async url => url.pathname.endsWith('/wiql') ? json({ workItems: [{ id: 1 }] })
