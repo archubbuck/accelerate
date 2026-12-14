@@ -60,7 +60,7 @@ test('scoped details reject unavailable IDs and strip active markup and remote r
       : json({ fields: { 'System.TeamProject': input.project,
         'System.Description': '<p onclick="abc()">Plain <strong>text</strong></p><script>bad()</script><img src="https://example.com/">' } }),
   });
-  assert.deepEqual(await client.details(1), { description: '<p>Plain <strong>text</strong></p>' });
+  assert.deepEqual(await client.details(1), { description: 'Plain text' });
   await assert.rejects(client.details(2), { code: 'azure_not_found' });
 });
 

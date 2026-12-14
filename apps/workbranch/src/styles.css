@@ -538,5 +538,4 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
 .azure-settings p { margin-block: 8px; }
 .azure-item-detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }
 .azure-item-detail dd { margin: 0; overflow-wrap: anywhere; }
-.azure-description { overflow-wrap: anywhere; }
-.azure-description img { max-width: 100%; }
+.azure-description { overflow-wrap: anywhere; white-space: pre-wrap; }

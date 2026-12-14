@@ -63,7 +63,7 @@ Work Items still uses the current browser's local workspace. The public console 
 
 ## Connect Azure Boards in Preview
 
-Workbranch supports one personal Azure DevOps Services connection per signed-in user. In **Settings → Integrations**, sign in and enter the organization name, project name, and an organization-scoped PAT with **Work Items (Read)**. **Test and connect** validates project access before encrypting and saving the token. The canvas and table use the same read-only project view, capped at 250 recently changed work items. Use **Refresh** to pull changes made in Azure Boards and select **Local demo** to return to the browser-local board. Disconnect removes the saved credential. To revoke the token itself, use Azure DevOps.
+Workbranch supports one personal Azure DevOps Services connection per signed-in user. In **Settings → Integrations**, sign in and enter the organization name, project name, and an organization-scoped PAT with **Work Items (Read)**. **Test and connect** validates project access before encrypting and saving the token. The canvas and table use the same read-only project view, capped at 250 recently changed work items. Work item descriptions are displayed as plain text. Use **Refresh** to pull changes made in Azure Boards and select **Local demo** to return to the browser-local board. Disconnect removes the saved credential. To revoke the token itself, use Azure DevOps.
 
 The same-origin integration API needs these environment variables. Set them for the intended Preview branch and use a separate database and encryption key for any later production rollout.
 

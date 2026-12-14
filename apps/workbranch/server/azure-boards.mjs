@@ -1,4 +1,4 @@
-import sanitizeHtml from 'sanitize-html';
+import { parseFragment } from 'parse5';
 
 const API_VERSION = '7.1';
 const LIMIT = 250;
@@ -165,14 +165,41 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
       if (!validId(id) || !(await ids(1, id)).includes(id)) throw new RequestError(404, 'azure_not_found');
       const item = await read('workitems/' + id, { query: { fields: 'System.TeamProject,System.Description' } });
       if (!inProject(item)) throw new RequestError(404, 'azure_not_found');
-      return { description: sanitizeHtml(String(item.fields['System.Description'] ?? ''), {
-        allowedTags: ['p', 'br', 'div', 'strong', 'b', 'em', 'i', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code', 'h2', 'h3', 'h4'],
-        allowedAttributes: {},
-      }) };
+      return { description: descriptionText(String(item.fields['System.Description'] ?? '')) };
     },
   };
 }
 
 function validId(id) {
   return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647;
+}
+
+const OMITTED_TAGS = new Set(['script', 'style', 'template', 'noscript', 'svg', 'math']);
+const BLOCK_TAGS = new Set(['address', 'blockquote', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'li', 'ol', 'p', 'pre', 'section', 'table', 'tr', 'ul']);
+
+function descriptionText(html) {
+  const chunks = [];
+  const stack = [parseFragment(html)];
+  while (stack.length) {
+    const node = stack.pop();
+    if (node === null) {
+      chunks.push('\n');
+      continue;
+    }
+    if (node.nodeName === '#text') {
+      chunks.push(node.value.replace(/\s+/gu, ' '));
+      continue;
+    }
+    if (OMITTED_TAGS.has(node.tagName)) continue;
+    if (node.tagName === 'br') chunks.push('\n');
+    if (BLOCK_TAGS.has(node.tagName)) {
+      chunks.push('\n');
+      stack.push(null);
+    }
+    if (node.childNodes) {
+      for (let index = node.childNodes.length - 1; index >= 0; index--) stack.push(node.childNodes[index]);
+    }
+  }
+  return chunks.join('').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }

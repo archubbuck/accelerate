@@ -159,7 +159,7 @@
         } @else if (detailState() === 'error') {
           <p role="alert">Description is unavailable.</p>
         } @else if (detailDescription()) {
-          <div class="azure-description" [innerHTML]="detailDescription()"></div>
+          <div class="azure-description">{{ detailDescription() }}</div>
         }
       </div>
       <footer class="editor-footer">
