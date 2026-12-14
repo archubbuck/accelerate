@@ -15,7 +15,10 @@ export interface ItemFields {
 
 export interface Point { x: number; y: number }
 
-export interface WorkItem extends ItemFields, Point {
+export interface WorkItem extends Omit<ItemFields, 'status' | 'priority'>, Point {
+  status: string;
+  priority: string;
+  azure?: { url: string; parentUnavailable: boolean };
   id: string;
   number: number;
 }
@@ -30,7 +33,7 @@ export const CARD_WIDTH = 218;
 export const CARD_HEIGHT = 102;
 
 export function displayId(item: WorkItem): string {
-  return `WB-${String(item.number).padStart(2, '0')}`;
+  return item.azure ? `#${item.number}` : `WB-${String(item.number).padStart(2, '0')}`;
 }
 
 export function parentOptions(items: WorkItem[], itemId: string): WorkItem[] {
