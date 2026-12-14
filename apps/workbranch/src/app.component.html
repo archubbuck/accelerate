@@ -1,4 +1,13 @@
 <main class="workspace" [class.canvas-workspace]="!showTable">
+  @if (azure.resolvingSource()) {
+    <div class="workspace-source-status" role="status">Loading workspace…</div>
+  } @else if (!azure.connection() && azure.connectionError()) {
+    <div class="workspace-source-status">
+      <p role="alert">{{ azure.connectionError() }}</p>
+      <button class="plain-button" type="button" (click)="azure.loadConnection()">Retry</button>
+      <a routerLink="/settings/integrations">Open Settings</a>
+    </div>
+  } @else {
   @if (azure.connection(); as connection) {
     <section class="azure-workspace-bar" aria-label="Data source">
       <label>
@@ -127,6 +136,7 @@
         </button>
       </div>
     </section>
+  }
   }
 </main>
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { LucideCrosshair as Crosshair, LucideExternalLink as ExternalLink, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideSave as Save, LucideX as X } from '@lucide/angular';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
@@ -86,7 +86,6 @@ export class AppComponent {
   readonly detailDirty = computed(() => Object.keys(this.detailDraft()).length > 0);
   readonly detailCanEdit = computed(() => this.detailRevision() !== null &&
     this.azure.active() && this.detailFields().some(field => field.edit));
-  private readonly destroyRef = inject(DestroyRef);
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');
   readonly showTable = inject(ActivatedRoute).snapshot.data['showTable'] === true;
@@ -138,6 +137,10 @@ export class AppComponent {
       const dialog = this.detailDialog()?.nativeElement;
       if (dialog && !dialog.open) dialog.showModal();
     });
+    effect(onCleanup => {
+      const viewport = this.viewport()?.nativeElement;
+      if (viewport) onCleanup(this.observeViewport(viewport));
+    });
     let fitted = '';
     effect(() => {
       const scope = this.azure.scope();
@@ -152,9 +155,7 @@ export class AppComponent {
     });
   }
 
-  ngAfterViewInit(): void {
-    const viewport = this.viewport()?.nativeElement;
-    if (!viewport) return;
+  private observeViewport(viewport: HTMLElement): () => void {
     const observer = new ResizeObserver(([entry]) => {
       const previous = this.size();
       const { width, height } = entry.contentRect;
@@ -179,10 +180,11 @@ export class AppComponent {
       this.zoom(Math.exp(-deltaY * pixelsPerUnit * 0.002), this.viewportPoint(event));
     };
     viewport.addEventListener('wheel', wheel, { passive: false });
-    this.destroyRef.onDestroy(() => {
+    return () => {
       observer.disconnect();
       viewport.removeEventListener('wheel', wheel);
-    });
+      this.size.set({ width: 0, height: 0 });
+    };
   }
 
   fit(minimum = this.azure.active() ? 0.03 : 0.15): void {

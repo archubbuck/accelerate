@@ -98,6 +98,8 @@ export class AzureWorkspace {
   readonly signInError = signal('');
   readonly lastRefresh = signal<Date | null>(null);
   readonly active = computed(() => !!this.connection() && this.selected());
+  readonly resolvingSource = computed(() => this.configured() === null ||
+    (!this.connection() && this.connectionLoading()));
   readonly scope = computed(() => {
     const connection = this.connection();
     return this.active() && connection ? JSON.stringify([this.identity, connection.organization, connection.project]) : '';

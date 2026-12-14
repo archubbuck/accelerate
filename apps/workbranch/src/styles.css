@@ -125,6 +125,8 @@ svg.lucide { display: inline-flex; flex: none; }
   user-select: none;
 }
 .workspace.canvas-workspace { padding: 0; }
+.workspace-source-status { margin: auto; padding: 20px; text-align: center; color: var(--acc-muted); }
+.workspace-source-status a { margin-inline-start: 12px; }
 .canvas-add { position: absolute; inset: 14px var(--canvas-control-inset) auto auto; }
 .canvas-help {
   position: absolute;
