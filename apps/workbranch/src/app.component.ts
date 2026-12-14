@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { LucideCrosshair as Crosshair, LucideExternalLink as ExternalLink, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
+import { LucideCrosshair as Crosshair, LucideExternalLink as ExternalLink, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideSave as Save, LucideX as X } from '@lucide/angular';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
 import { AzureApiError, AzureWorkspace, type AzureDetailField, type AzureItemDetails } from './azure-workspace';
@@ -129,7 +129,7 @@ export class AppComponent {
       height: Math.max(...items.map(item => item.y)) + CARD_HEIGHT - y,
     };
   });
-  readonly icons = { Crosshair, ExternalLink, GitBranch, Maximize, Minus, Plus, X };
+  readonly icons = { Crosshair, ExternalLink, GitBranch, Maximize, Minus, Plus, Save, X };
   readonly typeIcons = TYPE_ICONS;
   readonly displayId = displayId;
 

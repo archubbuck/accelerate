@@ -147,6 +147,16 @@
             aria-label="Open in Azure Boards" title="Open in Azure Boards">
             <svg [lucideIcon]="icons.ExternalLink" [size]="20" aria-hidden="true" />
           </a>
+          @if (detailEditing()) {
+            <button type="button" class="icon-button azure-detail-save"
+              [attr.aria-label]="detailSaving() ? 'Saving' : 'Save'" [attr.title]="detailSaving() ? 'Saving…' : 'Save'"
+              [attr.aria-busy]="detailSaving() || null"
+              [disabled]="!detailDirty() || detailSaving() || detailReviewRequired()" (click)="saveDetailEdits()">
+              <svg [lucideIcon]="icons.Save" [size]="20" aria-hidden="true" />
+            </button>
+          } @else if (detailCanEdit()) {
+            <button class="acc-button" type="button" (click)="beginDetailEdit()">Edit fields</button>
+          }
           <button type="button" class="icon-button" aria-label="Close details" [disabled]="detailSaving()" (click)="closeDetails()">
             <svg [lucideIcon]="icons.X" [size]="20" />
           </button>
@@ -227,29 +237,18 @@
         }
       </div>
       @if (detailError()) {
-        <p class="azure-edit-message" role="alert">{{ detailError() }}</p>
+        <div class="azure-edit-message azure-edit-error">
+          <span role="alert">{{ detailError() }}</span>
+          @if (detailReviewRequired()) {
+            <button class="acc-button" type="button" [disabled]="detailSaving()" (click)="reviewLatestDetails()">
+              {{ detailSaving() ? 'Loading…' : 'Review latest fields' }}
+            </button>
+          }
+        </div>
       } @else if (detailReviewed() && detailDirty()) {
         <p class="azure-edit-message" role="status">Latest values loaded. Review your edits before saving.</p>
       } @else if (detailReviewed()) {
         <p class="azure-edit-message" role="status">Latest values loaded. There are no pending edits.</p>
-      }
-      @if (detailEditing() || detailCanEdit()) {
-        <footer class="editor-footer azure-detail-footer">
-          @if (detailEditing()) {
-            @if (detailReviewRequired()) {
-              <button class="acc-button" type="button" [disabled]="detailSaving()" (click)="reviewLatestDetails()">
-                {{ detailSaving() ? 'Loading…' : 'Review latest fields' }}
-              </button>
-            } @else {
-              <button class="acc-button" type="button" [disabled]="!detailDirty() || detailSaving()" (click)="saveDetailEdits()">
-                {{ detailSaving() ? 'Saving…' : 'Save' }}
-              </button>
-            }
-            <button type="button" class="plain-button" [disabled]="detailSaving()" (click)="cancelDetailEdit()">Cancel</button>
-          } @else if (detailCanEdit()) {
-            <button class="acc-button" type="button" (click)="beginDetailEdit()">Edit fields</button>
-          }
-        </footer>
       }
     </div>
   </dialog>
