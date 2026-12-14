@@ -78,7 +78,6 @@ export class AppComponent {
   readonly detailState = signal<'loading' | 'ready' | 'error'>('loading');
   private readonly detailRevision = signal<number | null>(null);
   private detailRequest = 0;
-  readonly detailEditing = signal(false);
   readonly detailSaving = signal(false);
   readonly detailError = signal('');
   readonly detailReviewRequired = signal(false);
@@ -278,7 +277,7 @@ export class AppComponent {
       this.detailId.set(item.id);
       this.detailFields.set([]);
       this.detailRevision.set(null);
-      this.cancelDetailEdit();
+      this.resetDetailDraft();
       this.selectedDetailTab.set('overview');
       this.detailState.set('loading');
       void this.loadDetails(item);
@@ -319,12 +318,7 @@ export class AppComponent {
     this.detailFields.set(fields);
   }
 
-  beginDetailEdit(): void {
-    if (this.detailCanEdit()) this.detailEditing.set(true);
-  }
-
-  cancelDetailEdit(): void {
-    this.detailEditing.set(false);
+  private resetDetailDraft(): void {
     this.detailDraft.set({});
     this.detailError.set('');
     this.detailReviewRequired.set(false);
@@ -336,15 +330,9 @@ export class AppComponent {
     return (Object.hasOwn(changes, field.referenceName) ? changes[field.referenceName] : field.edit?.value) ?? '';
   }
 
-  changeDetailTags(field: AzureDetailField, value: string): void {
-    if (!field.edit || !this.detailCanEdit() || this.detailSaving()) return;
-    this.beginDetailEdit();
-    this.changeDetailField(field, value);
-  }
-
   changeDetailField(field: AzureDetailField, input: string): void {
     const edit = field.edit;
-    if (!edit) return;
+    if (!edit || !this.detailCanEdit() || this.detailSaving()) return;
     const value = input.trim() ? input : null;
     const unchanged = field.referenceName === 'System.Tags'
       ? splitAzureTags(value).join('; ') === splitAzureTags(edit.value).join('; ')
@@ -360,7 +348,7 @@ export class AppComponent {
   async saveDetailEdits(): Promise<void> {
     const item = this.detailItem();
     const revision = this.detailRevision();
-    if (!item || revision === null || !this.detailEditing() || !this.detailDirty() || this.detailSaving() || this.detailReviewRequired()) return;
+    if (!item || revision === null || !this.detailCanEdit() || !this.detailDirty() || this.detailSaving() || this.detailReviewRequired()) return;
     this.detailSaving.set(true);
     this.detailError.set('');
     try {
@@ -368,7 +356,7 @@ export class AppComponent {
       const details = await this.azure.saveDetails(item.id, revision, changes);
       if (this.detailItem()?.id !== item.id) return;
       this.setDetails(this.detailItem() ?? item, details);
-      this.cancelDetailEdit();
+      this.resetDetailDraft();
     } catch (error) {
       if (this.detailItem()?.id !== item.id) return;
       this.detailError.set(error instanceof AzureApiError ? error.message : 'Workbranch could not confirm the save. Review the latest fields before trying again.');
@@ -423,7 +411,7 @@ export class AppComponent {
   closeDetails(): void {
     if (this.detailSaving()) return;
     this.detailRequest++;
-    this.cancelDetailEdit();
+    this.resetDetailDraft();
     this.detailDialog()?.nativeElement.close();
     this.detailId.set('');
     this.detailFields.set([]);

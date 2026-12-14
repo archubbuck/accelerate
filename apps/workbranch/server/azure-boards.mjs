@@ -201,6 +201,12 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
         }),
       };
     },
+    async tags() {
+      const response = await read('tags');
+      const definitions = Array.isArray(response) ? response : response?.value;
+      if (!Array.isArray(definitions)) throw new RequestError(502, 'azure_unavailable');
+      return { tags: [...new Set(definitions.map(tag => tag?.name).filter(name => typeof name === 'string' && name.trim()))] };
+    },
     async assignees(search) {
       const query = typeof search === 'string' ? search.trim() : '';
       if (query.length < 2 || query.length > 128 || /[\u0000-\u001f]/.test(query)) {

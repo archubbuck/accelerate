@@ -540,6 +540,10 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
 .azure-detail-panel .editor-heading h2 { overflow-wrap: anywhere; }
 .azure-detail-panel .editor-heading > div { min-width: 0; }
 .azure-detail-panel .editor-heading .icon-button { flex: none; }
+.azure-detail-panel .editor-heading .icon-button:focus-visible {
+  outline: 2px solid var(--acc-muted);
+  outline-offset: 2px;
+}
 .azure-detail-panel .editor-heading > .azure-detail-header-actions { display: flex; gap: 8px; flex: none; }
 .azure-detail-tabs {
   display: flex;
@@ -653,6 +657,6 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
 .azure-tag-add:hover, .azure-tag-action:hover { color: var(--acc-text); background: #29384d; }
 .azure-tag-add:disabled, .azure-tag-action:disabled { opacity: .45; cursor: default; }
 .azure-tag-empty, .azure-tag-error { color: var(--acc-muted); }
-.azure-tag-editor { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
-.azure-tag-editor > input { min-width: 0; }
+.azure-tag-editor { margin-top: 7px; }
+.azure-tag-options { position: static; margin-top: 4px; }
 .azure-tag-error { display: block; margin-top: 4px; }

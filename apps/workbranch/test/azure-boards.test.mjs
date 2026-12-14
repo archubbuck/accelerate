@@ -15,6 +15,18 @@ const workItem = (id, project = input.project, relations = []) => ({
 });
 const parent = url => ({ rel: 'System.LinkTypes.Hierarchy-Reverse', url });
 
+test('loads tag names from the connected Azure project', async () => {
+  const client = createAzureClient(input, {
+    fetcher: async (url, request) => {
+      assert.equal(url.href, 'https://dev.azure.com/sample-org/Delivery%20Team/_apis/wit/tags?api-version=7.1');
+      assert.equal(request.method, 'GET');
+      assert.equal(request.headers.authorization, 'Basic ' + Buffer.from(':' + input.pat).toString('base64'));
+      return json({ count: 4, value: [{ name: 'Release' }, { name: 'Docs' }, { name: 'Release' }, {}] });
+    },
+  });
+  assert.deepEqual(await client.tags(), { tags: ['Release', 'Docs'] });
+});
+
 test('scopes the WIQL query, batches reads and returns only accessible project items', async () => {
   const batches = [];
   const client = createAzureClient(input, {
@@ -307,6 +319,7 @@ test('HTTP endpoints isolate users while sharing the same saved PAT for reads an
       validate: async () => assert.equal(pat, input.pat),
       board: async () => ({ items: ['snapshot'] }),
       assignees: async query => ({ assignees: [{ name: query, account: 'sam@example.com' }] }),
+      tags: async () => ({ tags: ['Release'] }),
       update: async (id, changes, beforeWrite) => {
         assert.equal(id, 1);
         await beforeWrite();
@@ -328,6 +341,8 @@ test('HTTP endpoints isolate users while sharing the same saved PAT for reads an
   assert.deepEqual((await request('GET', 'connection', 'user_2')).body, { connection: null });
   assert.equal((await request('GET', 'board', 'user_2', null, '1')).code, 409);
   assert.equal((await request('GET', 'assignees', 'user_2', null, '1')).code, 409);
+  assert.equal((await request('GET', 'tags', 'user_2', null, '1')).code, 409);
+  assert.deepEqual((await request('GET', 'tags', 'user_1', null, '1')).body, { tags: ['Release'] });
   assert.deepEqual((await request('GET', 'assignees', 'user_1', null, '1')).body,
     { assignees: [{ name: 'Sam', account: 'sam@example.com' }] });
   assert.equal((await request('PATCH', 'board', 'user_1', null, '1')).code, 405);

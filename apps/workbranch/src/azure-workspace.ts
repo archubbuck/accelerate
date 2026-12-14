@@ -296,6 +296,14 @@ export class AzureWorkspace {
     return result;
   }
 
+  async listTags(signal: AbortSignal): Promise<string[]> {
+    const connection = this.connection();
+    if (!connection || !this.active()) throw new AzureApiError('connection_changed');
+    const result = await this.request<{ tags: string[] }>('tags&connection=' + connection.id, { signal });
+    if (this.connection()?.id !== connection.id) throw new AzureApiError('connection_changed');
+    return result.tags;
+  }
+
   async searchAssignees(query: string, signal: AbortSignal): Promise<AzureAssignee[]> {
     const connection = this.connection();
     if (!connection || !this.active()) throw new AzureApiError('connection_changed');
