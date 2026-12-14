@@ -37,8 +37,10 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
     return Math.max(0, (Date.parse(value) - Date.now()) / 1000) || 0;
   }
 
-  async function read(path, { payload, query = {}, organizationScope = false, patch = false } = {}) {
-    const url = new URL((organizationScope ? orgBase : projectBase) + '/_apis/wit/' + path);
+  async function read(path, { payload, query = {}, organizationScope = false, patch = false, identities = false } = {}) {
+    const url = identities
+      ? new URL('https://vssps.dev.azure.com/' + encodeURIComponent(organization) + '/_apis/identities')
+      : new URL((organizationScope ? orgBase : projectBase) + '/_apis/wit/' + path);
     url.search = new URLSearchParams({ ...query, 'api-version': API_VERSION }).toString();
     for (let attempt = 0; attempt < 2; attempt++) {
       const wait = retryAt - Date.now();
@@ -199,6 +201,33 @@ export function createAzureClient({ organization, project, pat }, { fetcher = fe
         }),
       };
     },
+    async assignees(search) {
+      const query = typeof search === 'string' ? search.trim() : '';
+      if (query.length < 2 || query.length > 128 || /[\u0000-\u001f]/.test(query)) {
+        throw new RequestError(400, 'invalid_assignee_search');
+      }
+      let response;
+      try {
+        response = await read('identities', {
+          identities: true,
+          query: { searchFilter: 'General', filterValue: query, queryMembership: 'None' },
+        });
+      } catch (error) {
+        if (error instanceof RequestError && error.code === 'azure_access') {
+          throw new RequestError(403, 'azure_identity_access');
+        }
+        throw error;
+      }
+      if (!Array.isArray(response.value)) throw new RequestError(502, 'azure_unavailable');
+      const identities = response.value.flatMap(identity => {
+        const properties = identity?.properties;
+        const kind = properties?.SchemaClassName?.$value;
+        if (!identity || identity.isActive === false || identity.isContainer || (kind && kind !== 'User')) return [];
+        return [{ displayName: identity.customDisplayName || identity.providerDisplayName,
+          uniqueName: properties?.Account?.$value || properties?.Mail?.$value }];
+      });
+      return { assignees: assigneeOptions(identities).slice(0, 12) };
+    },
     async details(id) {
       const item = await scopedItem(id);
       return { revision: item.rev ?? null, fields: detailFields(item, ...await fieldMetadata(item)) };
@@ -307,7 +336,19 @@ function editableField(referenceName, typeField, definition, raw, value) {
     kind, value: identity && typeof raw?.uniqueName === 'string' ? raw.uniqueName : value,
     required: typeField.alwaysRequired === true || referenceName === 'System.Title', choices: [...new Set(choices)],
     html: definition.type === 'html',
+    ...(referenceName === 'System.AssignedTo' && { assignees: assigneeOptions(typeField.allowedValues) }),
   };
+}
+
+function assigneeOptions(identities) {
+  const options = new Map();
+  for (const identity of Array.isArray(identities) ? identities : []) {
+    const account = typeof identity?.uniqueName === 'string' ? identity.uniqueName.trim() : '';
+    if (!account || account.length > 256) continue;
+    const name = typeof identity.displayName === 'string' ? identity.displayName.trim() : '';
+    options.set(account.toLowerCase(), { account, name: name || account });
+  }
+  return Array.from(options.values());
 }
 
 function patchValue(edit, value) {

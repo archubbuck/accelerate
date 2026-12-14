@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
+import { LucideCrosshair as Crosshair, LucideExternalLink as ExternalLink, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
 import { AzureApiError, AzureWorkspace, type AzureDetailField, type AzureItemDetails } from './azure-workspace';
+import { AzureAssigneeComponent } from './azure-assignee.component';
 import { BoardStore } from './board-store';
 import { CARD_HEIGHT, CARD_WIDTH, connector, displayId, parentOptions, positionBelow } from './board';
 import type { ItemFields, Point, WorkItem } from './board';
@@ -51,7 +52,7 @@ function detailTabFor(referenceName: string): DetailTab {
 @Component({
   selector: 'app-workspace',
   host: { class: 'workspace-route' },
-  imports: [LucideDynamicIcon, ItemEditorComponent, WorkItemsTableComponent, RouterLink],
+  imports: [LucideDynamicIcon, AzureAssigneeComponent, ItemEditorComponent, WorkItemsTableComponent, RouterLink],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -128,7 +129,7 @@ export class AppComponent {
       height: Math.max(...items.map(item => item.y)) + CARD_HEIGHT - y,
     };
   });
-  readonly icons = { Crosshair, GitBranch, Maximize, Minus, Plus, X };
+  readonly icons = { Crosshair, ExternalLink, GitBranch, Maximize, Minus, Plus, X };
   readonly typeIcons = TYPE_ICONS;
   readonly displayId = displayId;
 

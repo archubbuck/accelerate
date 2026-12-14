@@ -540,6 +540,7 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
 .azure-detail-panel .editor-heading h2 { overflow-wrap: anywhere; }
 .azure-detail-panel .editor-heading > div { min-width: 0; }
 .azure-detail-panel .editor-heading .icon-button { flex: none; }
+.azure-detail-panel .editor-heading > .azure-detail-header-actions { display: flex; gap: 8px; flex: none; }
 .azure-detail-tabs {
   display: flex;
   flex: none;
@@ -587,7 +588,29 @@ app-work-items-table { display: flex; min-height: 0; min-width: 0; }
 .azure-detail-value { white-space: pre-wrap; }
 .azure-detail-fields .azure-field-unset { color: var(--acc-muted); }
 
-.azure-detail-footer { flex-wrap: wrap; justify-content: flex-start; }
+.azure-detail-footer { flex-wrap: wrap; }
 .azure-detail-fields .acc-field-input { width: 100%; }
 .azure-latest-value { display: block; margin-top: 4px; color: var(--acc-muted); }
 .azure-edit-message { margin: 0; padding: 10px 23px; border-top: 1px solid var(--acc-border); overflow-wrap: anywhere; }
+
+.azure-assignee { position: relative; }
+.azure-assignee-options {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 4px) 0 auto;
+  max-height: 200px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--acc-control-border);
+  border-radius: 8px;
+  background: #172130;
+  box-shadow: 0 8px 24px #080e1888;
+}
+.azure-assignee-options > li { padding: 7px 9px; border-radius: 4px; cursor: pointer; }
+.azure-assignee-options > li:hover,
+.azure-assignee-options > li[aria-selected="true"] { background: #29384d; }
+.azure-assignee-options small,
+.azure-assignee-status { display: block; color: var(--acc-muted); }
+.azure-assignee-status { margin-top: 5px; }

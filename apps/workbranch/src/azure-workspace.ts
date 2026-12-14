@@ -22,6 +22,11 @@ interface AzureBoard {
   omitted: boolean;
 }
 
+export interface AzureAssignee {
+  name: string;
+  account: string;
+}
+
 export interface AzureDetailField {
   referenceName: string;
   label: string;
@@ -31,6 +36,7 @@ export interface AzureDetailField {
     value: string | null;
     required: boolean;
     choices: string[];
+    assignees?: AzureAssignee[];
   };
 }
 
@@ -49,6 +55,8 @@ const ENDPOINT = '/api/azure-boards';
 const ERRORS: Record<string, string> = {
   invalid_connection: 'Check the organization name, project name, and personal access token.',
   azure_access: 'Azure Boards denied access. Check the token’s expiration, Work Items scope, and project permissions.',
+  azure_identity_access: 'Azure Boards could not search identities with this PAT. Add Identity (Read) to the same PAT, or enter an exact account or email.',
+  invalid_assignee_search: 'Enter between 2 and 128 characters to search for a person.',
   azure_write_access: 'Azure Boards denied the save. Check your edit permissions and the PAT’s Work Items (Read & write) scope in Settings.',
   azure_revision_conflict: 'This work item changed in Azure Boards. Review the latest fields before saving again.',
   azure_field_rules: 'Azure rejected the changes. Check required fields, allowed values, and state transition rules.',
@@ -286,6 +294,16 @@ export class AzureWorkspace {
     const result = await this.request<AzureItemDetails>('item&connection=' + connection.id + '&id=' + encodeURIComponent(id));
     if (this.connection()?.id !== connection.id) throw new AzureApiError('connection_changed');
     return result;
+  }
+
+  async searchAssignees(query: string, signal: AbortSignal): Promise<AzureAssignee[]> {
+    const connection = this.connection();
+    if (!connection || !this.active()) throw new AzureApiError('connection_changed');
+    const result = await this.request<{ assignees: AzureAssignee[] }>(
+      'assignees&connection=' + connection.id + '&q=' + encodeURIComponent(query), { signal },
+    );
+    if (this.connection()?.id !== connection.id) throw new AzureApiError('connection_changed');
+    return result.assignees;
   }
 
   async saveDetails(id: string, revision: number, changes: AzureFieldChange[]): Promise<AzureItemDetails> {

@@ -30,7 +30,7 @@ export function createAzureHandler({ publishableKey, authenticate, store, create
           return res.status(200).json({ connection: null });
         }
       }
-      if ((method === 'GET' && (action === 'board' || action === 'item')) ||
+      if ((method === 'GET' && (action === 'board' || action === 'item' || action === 'assignees')) ||
           (method === 'PATCH' && action === 'item')) {
         const row = await store.get(user);
         if (!row || req.query.connection !== row.connectionId) throw new RequestError(409, 'connection_changed');
@@ -44,7 +44,8 @@ export function createAzureHandler({ publishableKey, authenticate, store, create
           await assertConnection();
           return res.status(200).json(result);
         }
-        const result = action === 'board' ? await client.board() : await client.details(Number(req.query.id));
+        const result = action === 'board' ? await client.board()
+          : action === 'assignees' ? await client.assignees(req.query.q) : await client.details(Number(req.query.id));
         await assertConnection();
         return res.status(200).json(result);
       }

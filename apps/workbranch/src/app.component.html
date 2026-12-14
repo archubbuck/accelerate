@@ -142,9 +142,15 @@
     <div class="editor-form">
       <header class="editor-heading">
         <div><span class="editor-id">{{ displayId(item) }}</span><h2 id="azure-item-title">{{ item.title }}</h2></div>
-        <button type="button" class="icon-button" aria-label="Close details" [disabled]="detailSaving()" (click)="closeDetails()">
-          <svg [lucideIcon]="icons.X" [size]="20" />
-        </button>
+        <div class="azure-detail-header-actions">
+          <a class="icon-button" [href]="item.azure?.url" target="_blank" rel="noopener noreferrer"
+            aria-label="Open in Azure Boards" title="Open in Azure Boards">
+            <svg [lucideIcon]="icons.ExternalLink" [size]="20" aria-hidden="true" />
+          </a>
+          <button type="button" class="icon-button" aria-label="Close details" [disabled]="detailSaving()" (click)="closeDetails()">
+            <svg [lucideIcon]="icons.X" [size]="20" />
+          </button>
+        </div>
       </header>
       @if (detailState() === 'ready' && detailTabs().length) {
         <div #detailTabList class="azure-detail-tabs" role="tablist" aria-label="Work item fields">
@@ -171,7 +177,11 @@
                     <dd [class.azure-field-unset]="field.value === null && !(detailEditing() && field.edit)">
                       @if (detailEditing() && field.edit; as edit) {
                         @let current = detailInputValue(field);
-                        @if (edit.kind === 'boolean' || edit.choices.length) {
+                        @if (field.referenceName === 'System.AssignedTo') {
+                          <app-azure-assignee [labelId]="'azure-field-label-' + field.referenceName" [value]="current"
+                            [options]="edit.assignees ?? []" [disabled]="detailSaving()" [required]="edit.required"
+                            (valueChange)="changeDetailField(field, $event)" />
+                        } @else if (edit.kind === 'boolean' || edit.choices.length) {
                           <select class="acc-field-input" [attr.aria-labelledby]="'azure-field-label-' + field.referenceName"
                             [disabled]="detailSaving()" [required]="edit.required"
                             (change)="changeDetailField(field, $any($event.target).value)">
@@ -223,23 +233,24 @@
       } @else if (detailReviewed()) {
         <p class="azure-edit-message" role="status">Latest values loaded. There are no pending edits.</p>
       }
-      <footer class="editor-footer azure-detail-footer">
-        <a class="acc-button" [href]="item.azure?.url" target="_blank" rel="noopener noreferrer">Open in Azure Boards</a>
-        @if (detailEditing()) {
-          @if (detailReviewRequired()) {
-            <button class="acc-button" type="button" [disabled]="detailSaving()" (click)="reviewLatestDetails()">
-              {{ detailSaving() ? 'Loading…' : 'Review latest fields' }}
-            </button>
-          } @else {
-            <button class="acc-button" type="button" [disabled]="!detailDirty() || detailSaving()" (click)="saveDetailEdits()">
-              {{ detailSaving() ? 'Saving…' : 'Save changes' }}
-            </button>
+      @if (detailEditing() || detailCanEdit()) {
+        <footer class="editor-footer azure-detail-footer">
+          @if (detailEditing()) {
+            @if (detailReviewRequired()) {
+              <button class="acc-button" type="button" [disabled]="detailSaving()" (click)="reviewLatestDetails()">
+                {{ detailSaving() ? 'Loading…' : 'Review latest fields' }}
+              </button>
+            } @else {
+              <button class="acc-button" type="button" [disabled]="!detailDirty() || detailSaving()" (click)="saveDetailEdits()">
+                {{ detailSaving() ? 'Saving…' : 'Save' }}
+              </button>
+            }
+            <button type="button" class="plain-button" [disabled]="detailSaving()" (click)="cancelDetailEdit()">Cancel</button>
+          } @else if (detailCanEdit()) {
+            <button class="acc-button" type="button" (click)="beginDetailEdit()">Edit fields</button>
           }
-          <button type="button" class="plain-button" [disabled]="detailSaving()" (click)="cancelDetailEdit()">Cancel edits</button>
-        } @else if (detailCanEdit()) {
-          <button class="acc-button" type="button" (click)="beginDetailEdit()">Edit fields</button>
-        }
-      </footer>
+        </footer>
+      }
     </div>
   </dialog>
 }

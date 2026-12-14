@@ -99,10 +99,17 @@ test('scoped details include standard, custom and unset fields as safe display t
         return json({ value: [
           { referenceName: 'Custom.Owner', name: 'Release owner' },
           { referenceName: 'Custom.ReferenceCode', name: 'Reference code' },
+          { referenceName: 'System.AssignedTo', name: 'Assigned To', allowedValues: [
+            { displayName: 'Sam Rivera', uniqueName: 'sam@example.com', descriptor: 'not exposed' },
+            { displayName: 'Taylor Wu', uniqueName: 'taylor@example.com' },
+          ] },
         ] });
       }
       assert.match(url.pathname, /\/wit\/fields$/);
-      return json({ value: [{ referenceName: 'Custom.ReleaseNotes', name: 'Release notes', type: 'html' }] });
+      return json({ value: [
+        { referenceName: 'Custom.ReleaseNotes', name: 'Release notes', type: 'html' },
+        { referenceName: 'System.AssignedTo', type: 'identity' },
+      ] });
     },
   });
   const { fields } = await client.details(1);
@@ -110,6 +117,10 @@ test('scoped details include standard, custom and unset fields as safe display t
   assert.equal(byName['System.Id'][1], '1');
   assert.equal(byName['System.Rev'][1], '2');
   assert.equal(byName['System.AssignedTo'][1], 'Sam Rivera');
+  assert.deepEqual(fields.find(field => field.referenceName === 'System.AssignedTo').edit.assignees, [
+    { name: 'Sam Rivera', account: 'sam@example.com' },
+    { name: 'Taylor Wu', account: 'taylor@example.com' },
+  ]);
   assert.equal(byName['System.Description'][1], 'Plain text');
   assert.deepEqual(byName['Custom.Owner'], ['Release owner', null]);
   assert.deepEqual(byName['Custom.ReferenceCode'], ['Reference code', '<AB>']);
@@ -117,6 +128,36 @@ test('scoped details include standard, custom and unset fields as safe display t
   assert.deepEqual(byName['Custom.Enabled'], ['Enabled', 'false']);
   assert.deepEqual(byName['Custom.Score'], ['Score', '0']);
   await assert.rejects(client.details(2), { code: 'azure_not_found' });
+});
+
+test('assignee search scopes the Azure identity lookup and returns active user accounts only', async () => {
+  const client = createAzureClient(input, {
+    fetcher: async (url, request) => {
+      assert.equal(url.origin, 'https://vssps.dev.azure.com');
+      assert.equal(url.pathname, '/sample-org/_apis/identities');
+      assert.equal(url.searchParams.get('searchFilter'), 'General');
+      assert.equal(url.searchParams.get('filterValue'), 'ri & friends');
+      assert.equal(request.method, 'GET');
+      assert.equal(request.redirect, 'error');
+      assert.equal(request.headers.authorization, 'Basic ' + Buffer.from(':' + input.pat).toString('base64'));
+      const identity = (providerDisplayName, account, extra = {}) => ({
+        providerDisplayName, properties: { Account: { $value: account } }, ...extra,
+      });
+      return json({ value: [
+        identity('Sam Rivera', 'sam@example.com', { id: 'private-id' }),
+        identity('Inactive user', 'inactive@example.com', { isActive: false }),
+        identity('Project team', 'team@example.com', { isContainer: true }),
+        identity('Taylor Wu', 'taylor@example.com'),
+      ] });
+    },
+  });
+  await assert.rejects(client.assignees(' '), { code: 'invalid_assignee_search' });
+  assert.deepEqual(await client.assignees(' ri & friends '), { assignees: [
+    { name: 'Sam Rivera', account: 'sam@example.com' },
+    { name: 'Taylor Wu', account: 'taylor@example.com' },
+  ] });
+  const forbidden = createAzureClient(input, { fetcher: async () => json({}, 403) });
+  await assert.rejects(forbidden.assignees('sam'), { code: 'azure_identity_access' });
 });
 
 test('details retain returned fields if field metadata is unavailable', async () => {
@@ -265,6 +306,7 @@ test('HTTP endpoints isolate users while sharing the same saved PAT for reads an
     createClient: ({ pat }) => ({
       validate: async () => assert.equal(pat, input.pat),
       board: async () => ({ items: ['snapshot'] }),
+      assignees: async query => ({ assignees: [{ name: query, account: 'sam@example.com' }] }),
       update: async (id, changes, beforeWrite) => {
         assert.equal(id, 1);
         await beforeWrite();
@@ -275,7 +317,7 @@ test('HTTP endpoints isolate users while sharing the same saved PAT for reads an
   async function request(method, action, owner, body, connection) {
     const response = { headers: {}, setHeader(name, value) { this.headers[name] = value; },
       status(value) { this.code = value; return this; }, json(value) { this.body = value; } };
-    await handler({ method, query: { action, connection, id: '1' }, body,
+    await handler({ method, query: { action, connection, id: '1', q: 'Sam' }, body,
       headers: { authorization: owner, 'content-type': 'application/json' } }, response);
     assert.match(response.headers['Cache-Control'], /no-store/);
     return response;
@@ -285,6 +327,9 @@ test('HTTP endpoints isolate users while sharing the same saved PAT for reads an
   assert.deepEqual(connected.body, { connection: { id: '1', organization: input.organization, project: input.project } });
   assert.deepEqual((await request('GET', 'connection', 'user_2')).body, { connection: null });
   assert.equal((await request('GET', 'board', 'user_2', null, '1')).code, 409);
+  assert.equal((await request('GET', 'assignees', 'user_2', null, '1')).code, 409);
+  assert.deepEqual((await request('GET', 'assignees', 'user_1', null, '1')).body,
+    { assignees: [{ name: 'Sam', account: 'sam@example.com' }] });
   assert.equal((await request('PATCH', 'board', 'user_1', null, '1')).code, 405);
   assert.equal((await request('GET', 'board', 'user_1', null, '1')).code, 200);
   assert.equal((await request('PATCH', 'item', 'user_2', { revision: 3 }, '1')).code, 409);
