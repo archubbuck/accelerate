@@ -7,6 +7,7 @@ import { QuestionTimer } from '../shared/question-timer.mjs';
 import { FeedbackQueue } from './feedback-queue';
 import { FeedbackDialog, type FeedbackEntry } from './feedback-dialog';
 import { FeedbackPage } from './feedback-page';
+import { Landing } from './landing';
 import { monthlyOptions, ProgressChart, trendOptions, type ProgressAttempt, type ProgressMonth } from './progress-chart';
 import { loadSimulatorCatalog, simulatorEndpoint, simulatorRequest } from './simulator-api';
 import type { ProductionCatalog } from './production-auth';
@@ -77,27 +78,6 @@ interface BillingStatus {
   cancelAtPeriodEnd: boolean;
 }
 type LearnerView = 'home' | 'history' | 'progress' | 'readiness' | 'support' | 'feedback' | 'billing';
-
-@Component({
-  standalone: true,
-  imports: [RouterLink],
-  template: `
-    <main class="content landing">
-      <div class="landing-copy">
-        <h1>Practice for your cybersecurity certification</h1>
-        <p class="lede">Study at your own pace or take a timed ISC2 Certified in Cybersecurity practice exam.</p>
-      </div>
-      <section class="portal-picker" aria-labelledby="portal-heading">
-        <h2 id="portal-heading">Choose your organization</h2>
-        <div class="grid">
-          <a class="panel tenant" routerLink="/t/trial-lab"><strong>Fieldstone Training</strong><span>Trial only</span></a>
-          <a class="panel tenant" routerLink="/t/basic-lab"><strong>Northline Security</strong><span>Basic + Trial</span></a>
-        </div>
-      </section>
-    </main>
-  `
-})
-class Landing {}
 
 @Component({
   standalone: true,

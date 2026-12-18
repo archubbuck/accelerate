@@ -1,0 +1,61 @@
+<header class="landing-header">
+  <div class="landing-container header-content">
+    <a class="landing-brand" routerLink="/">
+      <span class="brand-mark" aria-hidden="true">CP</span>
+      <span>Certification Practice</span>
+    </a>
+    <div class="account-actions">
+      <button class="text-action" type="button" (click)="openAccount(accountDialog, 'sign-in')">Sign In</button>
+      <button type="button" (click)="openAccount(accountDialog, 'create-account')">Create Account</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="landing-hero" aria-labelledby="landing-heading">
+    <div class="landing-container hero-content">
+      <h1 id="landing-heading">Practice for your <span>cybersecurity certification</span></h1>
+      <p>Prepare with timed practice exams, study at your own pace, and see where you’re improving.</p>
+      <div class="hero-actions">
+        <button type="button" (click)="openAccount(accountDialog, 'create-account')">Create Account</button>
+        <button class="secondary" type="button" (click)="openAccount(accountDialog, 'sign-in')">Sign In</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-features" aria-labelledby="features-heading">
+    <div class="landing-container">
+      <h2 id="features-heading">Build confidence before exam day</h2>
+      <div class="feature-grid">
+        @for (feature of features; track feature.title) {
+          <article class="feature-card">
+            <h3>{{ feature.title }}</h3>
+            <p>{{ feature.description }}</p>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="landing-footer">
+  <div class="landing-container">Certification Practice</div>
+</footer>
+
+<dialog #accountDialog aria-labelledby="account-heading">
+  <div class="dialog-heading">
+    <h2 id="account-heading">{{ accountAction() === 'sign-in' ? 'Choose your organization' : 'Create Account' }}</h2>
+    <form method="dialog">
+      <button #closeAccount class="text-action close-account" type="submit" aria-label="Close" autofocus>×</button>
+    </form>
+  </div>
+  @if (accountAction() === 'sign-in') {
+    <div class="organization-links">
+      <a class="panel tenant" routerLink="/t/trial-lab"><strong>Fieldstone Training</strong><span>Trial only</span></a>
+      <a class="panel tenant" routerLink="/t/basic-lab"><strong>Northline Security</strong><span>Basic + Trial</span></a>
+    </div>
+  } @else {
+    <p>Contact your organization’s administrator to set up your learner account. If they sent you an invitation, open the link from their message.</p>
+    <button type="button" (click)="accountAction.set('sign-in'); closeAccount.focus()">Sign In</button>
+  }
+</dialog>
