@@ -6,6 +6,7 @@
   background: #171432;
   border-bottom: 1px solid #4d3c75;
 }
+.masthead[hidden] { display: none; }
 .brand, .masthead-account, .masthead-nav, .masthead-shortcuts {
   display: flex;
   align-items: center;
