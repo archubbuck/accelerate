@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { test } from 'node:test';
 import { verifyToken } from '@clerk/backend';
-import { productionIdentityConfig, verifiedPrimaryEmail, verifiedProductionSubject } from '../server/production-identity.mjs';
+import { productionIdentityConfig, productionOrganizations, verifiedPrimaryEmail, verifiedProductionSubject } from '../server/production-identity.mjs';
+import account from '../api/account.js';
 import { deliverSupportMail, queueSupportMail } from '../server/support-mail.mjs';
 
 const issuer = 'https://clerk.example.com';
@@ -46,6 +47,51 @@ test('only valid first-party Clerk sessions resolve an identity', async () => {
   }
   assert.equal(await verifiedProductionSubject({ cookie: 'exam_trial_lab=synthetic' }, config, verify), null);
   assert.equal(await verifiedProductionSubject({ authorization: 'Bearer invalid' }, config, verify), null);
+});
+
+test('the account endpoint reveals no organizations before session verification', async t => {
+  const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  const request = async (headers = {}, method = 'GET') => {
+    const headersSent = {};
+    const res = {
+      code: 200,
+      setHeader(name, value) { headersSent[name] = value; },
+      status(code) { this.code = code; return this; },
+      json(body) { return { code: this.code, body }; }
+    };
+    const result = await account({ method, headers: { host: new URL(origin).host, ...headers } }, res);
+    assert.equal(headersSent['Cache-Control'], 'private, no-store');
+    return result;
+  };
+
+  assert.deepEqual(await request(), { code: 200, body: { publishableKey: env.CLERK_PUBLISHABLE_KEY } });
+  assert.equal((await request({ authorization: 'Bearer invalid' })).code, 401);
+  assert.equal((await request({ host: 'other.example.com' })).code, 403);
+  assert.equal((await request({}, 'POST')).code, 405);
+});
+
+test('organization discovery returns only the current subject’s grants and assigns a workspace', async () => {
+  const memberships = {
+    user_multi: { 'trial-lab': { learner: 'learner', staff: 'staff', admin: true }, 'basic-lab': { staff: 'staff', admin: true } },
+    user_single: { 'basic-lab': { staff: 'staff', admin: false } }
+  };
+  const findMembership = async (slug, subject) => memberships[subject]?.[slug] ?? {};
+  assert.deepEqual(await productionOrganizations('user_multi', findMembership), [
+    { slug: 'trial-lab', name: 'Fieldstone Training', workspace: 'learner' },
+    { slug: 'basic-lab', name: 'Northline Security', workspace: 'admin' }
+  ]);
+  assert.deepEqual(await productionOrganizations('user_single', findMembership), [
+    { slug: 'basic-lab', name: 'Northline Security', workspace: 'support' }
+  ]);
+  assert.deepEqual(await productionOrganizations('user_none', findMembership), []);
 });
 
 test('only the current verified primary email is eligible', () => {

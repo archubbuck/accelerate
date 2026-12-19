@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import account from '../api/account.js';
 import simulator from '../api/simulator.js';
 import stripeWebhook from '../api/stripe-webhook.js';
 import health from '../api/health.js';
@@ -8,6 +9,7 @@ createServer(async (req, res) => {
   res.status = status => { res.statusCode = status; return res; };
   res.json = data => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)); };
   const url = new URL(req.url, 'http://127.0.0.1:4301');
+  if (url.pathname === '/api/v1/account') return account(req, res);
   if (url.pathname === '/api/health') return health(req, res);
   if (url.pathname === '/api/stripe-webhook') return stripeWebhook(req, res);
   const route = url.pathname.match(/^\/api\/v1\/tenants\/([^/]+)\/([^/]+)$/);

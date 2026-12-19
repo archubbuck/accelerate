@@ -1,7 +1,7 @@
-import { Component, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-
-type AccountAction = 'sign-in' | 'create-account';
+import { Component, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { loadProductionAuth } from './production-auth';
+import { loadAccountConfiguration } from './account-api';
 
 @Component({
   standalone: true,
@@ -10,7 +10,9 @@ type AccountAction = 'sign-in' | 'create-account';
   styleUrl: './landing.css'
 })
 export class Landing {
-  readonly accountAction = signal<AccountAction>('sign-in');
+  private readonly router = inject(Router);
+  readonly busy = signal(false);
+  readonly error = signal('');
 
   readonly features = [
     { title: 'Practice exams', description: 'Get used to exam conditions with timed practice tests.' },
@@ -19,8 +21,25 @@ export class Landing {
     { title: 'Answer explanations', description: 'Review the reasoning behind correct answers after an exam.' }
   ];
 
-  openAccount(dialog: HTMLDialogElement, action: AccountAction) {
-    this.accountAction.set(action);
-    dialog.showModal();
+  async signIn(dialog?: HTMLDialogElement) {
+    if (this.busy()) return;
+    dialog?.close();
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const config = await loadAccountConfiguration();
+      if ('publishableKey' in config) {
+        const clerk = await loadProductionAuth(config.publishableKey);
+        if (!clerk.session) {
+          clerk.openSignIn({ forceRedirectUrl: '/organizations' });
+          return;
+        }
+      }
+      await this.router.navigateByUrl('/organizations');
+    } catch {
+      this.error.set('Could not contact the sign-in service. Try again.');
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

@@ -388,6 +388,7 @@ class Root {}
 
 bootstrapApplication(Root, { providers: [provideRouter([
   { path: '', component: Landing, title: 'Certification Practice' },
+  { path: 'organizations', loadComponent: () => import('./organizations').then(module => module.Organizations), title: 'Organizations | Certification Practice' },
   { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
   { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
   { path: 't/:tenant/billing', component: Simulator, data: { view: 'billing' }, title: 'Billing | Certification Practice' },
