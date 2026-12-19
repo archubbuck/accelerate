@@ -153,7 +153,7 @@ export async function startTenantBilling(client, settings, stripe, tenant, actio
   const success_url = returnUrl.href;
   returnUrl.searchParams.set('checkout', 'canceled');
   const session = await stripe.checkout.sessions.create({
-    mode: 'subscription', customer, payment_method_types: ['card'], line_items: [{ price: tenantPrice(), quantity }],
+    mode: 'subscription', customer, allowed_payment_method_types: ['card'], line_items: [{ price: tenantPrice(), quantity }],
     ...(live && { adaptive_pricing: { enabled: false } }),
     success_url, cancel_url: returnUrl.href
   });
