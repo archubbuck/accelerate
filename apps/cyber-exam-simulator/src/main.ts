@@ -98,6 +98,7 @@ class Simulator {
   private readonly progressHeading = viewChild<ElementRef<HTMLElement>>('progressHeading');
   private readonly reviewSummaries = viewChildren<ElementRef<HTMLElement>>('reviewSummary');
   private readonly missedReviewButtons = viewChildren<ElementRef<HTMLButtonElement>>('missedReviewButton');
+  private readonly recentReviewButtons = viewChildren<ElementRef<HTMLButtonElement>>('recentReviewButton');
   readonly tenant = this.route.snapshot.paramMap.get('tenant') ?? '';
   readonly view: LearnerView = this.route.snapshot.data['view'] ?? 'home';
   readonly catalog = signal<Catalog | null>(null);
@@ -372,10 +373,12 @@ class Simulator {
       this.emailReceipt.set(null);
       this.confirmation.set(null);
       await this.refresh();
-      if (this.view === 'progress' && reviewQuestionId !== null) {
-        const index = this.stats()?.missed.findIndex(item => item.id === reviewQuestionId && item.attempt === current?.id) ?? -1;
+      if ((this.view === 'home' || this.view === 'progress') && current?.mode === 'exam' && current.score !== null) {
+        const data = this.stats();
+        const missedIndex = data?.missed.findIndex(item => item.id === reviewQuestionId && item.attempt === current.id) ?? -1;
+        const recentIndex = data?.attempts.findIndex(item => item.id === current.id) ?? -1;
         afterNextRender(() => {
-          const target = this.missedReviewButtons()[index] ?? this.progressHeading();
+          const target = this.missedReviewButtons()[missedIndex] ?? this.recentReviewButtons()[recentIndex] ?? this.progressHeading();
           target?.nativeElement.focus();
         }, { injector: this.injector });
       }
