@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolveCname } from 'node:dns/promises';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -920,6 +920,47 @@ async function verifyUserManagement(browser, clerk, frontend) {
   });
 }
 
+async function verifyTenantLicenses(browser, clerk, frontend, mode) {
+  const account = accounts.find(entry => entry.tenant === 'basic-lab');
+  assert.ok(account, 'Northline fixture is missing');
+  const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+  assert.equal(data.length, 1, 'Expected exactly one Northline Clerk fixture');
+  assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+  const userId = data[0].id;
+  if (mode === 'identify_fixture') {
+    console.log('Northline fixture SHA-256: ' + createHash('sha256').update(userId).digest('hex'));
+    return;
+  }
+
+  const entry = { role: 'tenant admin', route: 'admin/licenses', action: 'tenant-licenses' };
+  const route = origin + '/t/' + account.tenant + '/' + entry.route;
+  const sizes = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId }, entry,
+    async (_context, _authorization, page) => {
+      const endpoint = origin + '/api/v1/tenants/' + account.tenant + '/tenant-licenses';
+      for (const { name, width, height } of sizes) {
+        await page.setViewportSize({ width, height });
+        const response = page.waitForResponse(candidate => candidate.url() === endpoint &&
+          candidate.request().method() === 'GET');
+        await page.goto(route);
+        const plan = await response;
+        assert.equal(plan.status(), 200, name + ': Tenant licenses API');
+        assert.equal((await plan.json()).canPurchase, false, name + ': checkout is available');
+        await page.getByRole('heading', { name: 'Tenant licenses', exact: true }).waitFor();
+        await page.getByText(/^(Tenant licensing is unavailable|New purchases are unavailable)\.$/).waitFor();
+        assert.equal(await page.getByRole('button', { name: /Continue to Stripe|Update seat quantity/ }).count(), 0);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          name + ': page overflows the viewport');
+        console.log(name + ': authenticated Tenant licenses page loaded and checkout was unavailable.');
+      }
+    });
+  assert.ok(verified, 'Tenant licenses verification failed');
+}
+
 async function main() {
   const clerk = createClerkClient({ secretKey });
   const frontend = await checkConfiguration(clerk);
@@ -930,14 +971,17 @@ async function main() {
     const samples = process.env.EXAM_RUN_FREE_SAMPLES === 'true';
     const resume = process.env.EXAM_RUN_RESUME_EXAM === 'true';
     const scoredProgress = process.env.EXAM_RUN_SCORED_PROGRESS === 'true';
+    const tenantLicenses = process.env.EXAM_RUN_TENANT_LICENSES;
+    const runTenantLicenses = ['identify_fixture', 'verify'].includes(tenantLicenses);
     const userManagement = process.env.EXAM_RUN_USER_MANAGEMENT === 'true';
     const readinessReports = process.env.EXAM_RUN_READINESS_REPORTS === 'true';
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userManagement, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userManagement, runTenantLicenses, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
+    if (runTenantLicenses) return await verifyTenantLicenses(browser, clerk, frontend, tenantLicenses);
     if (userManagement) return await verifyUserManagement(browser, clerk, frontend);
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
       return await verifySupportMail(browser, clerk, frontend, live);
