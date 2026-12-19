@@ -1,6 +1,7 @@
 import { RequestError } from './attempts.mjs';
 import { paidAccessPredicate } from './billing.mjs';
 import { trackPolicy } from './catalog.mjs';
+import { tenantPrice } from './tenant-licenses.mjs';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}[0-9a-f]{12}$/i;
 const pageSize = 25;
@@ -26,10 +27,16 @@ export async function certificationRoster(client, tenant, policy, query, { produ
   const productionJoin = production
     ? 'JOIN simulator_production_access p ON (p.tenant, p.learner_id) = (m.tenant, m.learner) AND p.revoked_at IS NULL'
     : '';
+  const sponsor = Boolean(tenantPrice()) && (!production || process.env.EXAM_PRODUCTION_SUBSCRIBER_BANKS_ENABLED === '1');
+  const seatJoin = sponsor ? `
+    LEFT JOIN simulator_tenant_seat s ON (s.tenant, s.learner) = (m.tenant, m.learner) AND s.live_mode = $8
+    LEFT JOIN simulator_tenant_subscription tb ON (tb.tenant, tb.live_mode) = (s.tenant, s.live_mode) AND s.slot <= tb.quantity
+  ` : '';
+  const paidThrough = sponsor ? 'greatest(b.paid_through, tb.paid_through)' : 'b.paid_through';
   const { rows: [result] } = await client.query(`
     WITH enrollment AS MATERIALIZED (
-      SELECT m.learner AS id, ${name} AS name, ${email} AS email, b.paid_through AS "paidThrough",
-        COALESCE(${paidAccessPredicate}, false) AS entitled,
+      SELECT m.learner AS id, ${name} AS name, ${email} AS email, ${paidThrough} AS "paidThrough",
+        COALESCE(${sponsor ? paidThrough + ' > clock_timestamp()' : 'b.' + paidAccessPredicate}, false) AS entitled,
         (COALESCE(a.state, 'active') = 'active'
           AND (a.access_through IS NULL OR a.access_through >= (now() AT TIME ZONE 'UTC')::date)) AS enabled,
         COALESCE(a.restrictions -> $12 ? 'exam', false) AS "examBlocked",
@@ -41,6 +48,7 @@ export async function certificationRoster(client, tenant, policy, query, { produ
       LEFT JOIN simulator_learner_access a ON (a.tenant, a.learner) = (m.tenant, m.learner)
       LEFT JOIN simulator_billing b ON $7::boolean AND (b.tenant, b.learner) = (m.tenant, m.learner)
         AND b.live_mode = $8
+      ${seatJoin}
       WHERE m.tenant = $1
         AND ($2::text IS NULL OR strpos(lower(concat_ws(' ', ${name}, ${email}, m.learner::text)), $2) > 0)
     ), roster AS (

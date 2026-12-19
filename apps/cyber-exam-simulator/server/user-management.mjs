@@ -2,6 +2,7 @@ import { RequestError } from './attempts.mjs';
 import { paidAccessPredicate } from './billing.mjs';
 import { trackPolicy, tracks } from './catalog.mjs';
 import { accessPolicy, defaultAccess, hasLearnerAccess, readLearnerAccess } from './learner-access.mjs';
+import { licensedThrough } from './tenant-licenses.mjs';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const states = ['active', 'suspended', 'removed'];
@@ -43,11 +44,16 @@ function entry({ subject, revoked, state, invitationId, ...row }, identity) {
   };
 }
 
-async function identityRecords(clerk, rows) {
+export async function identityRecords(clerk, rows) {
   const userId = [...new Set(rows.flatMap(row => row.subject ? [row.subject] : []))];
   if (!clerk || !userId.length) return new Map();
-  const { data } = await clerk.users.getUserList({ userId, limit: userId.length });
-  return new Map(data.map(user => [user.id, user]));
+  const result = new Map();
+  for (let index = 0; index < userId.length; index += 75) {
+    const batch = userId.slice(index, index + 75);
+    const { data } = await clerk.users.getUserList({ userId: batch, limit: batch.length });
+    for (const user of data) result.set(user.id, user);
+  }
+  return result;
 }
 
 export async function directory(client, { before, search = '', status = 'all' }, clerk) {
@@ -113,17 +119,20 @@ export async function userDetails(client, id, organization, clerk) {
     SELECT paid_through AS "paidThrough", ${paidAccessPredicate} AS entitled FROM simulator_billing
     WHERE learner = $1 AND live_mode = $2
   `, [id, Boolean(clerk)]) : { rows: [] };
+  const sponsorship = row.enrolled && (!clerk || process.env.EXAM_PRODUCTION_SUBSCRIBER_BANKS_ENABLED === '1')
+    ? await licensedThrough(client, Boolean(clerk), id) : null;
+  const entitled = billing?.entitled || sponsorship;
   const policy = accessPolicy(organization, access);
   const certifications = row.enrolled ? Object.entries(tracks).map(([track, { name }]) => {
     const base = trackPolicy(policy, track);
     const paid = trackPolicy(policy, track, 'subscription', Boolean(clerk));
     const allowed = user.status === 'active';
     return {
-      id: track, name, exam: allowed && (base.exam || Boolean(billing?.entitled && paid?.exam)),
-      study: allowed && (base.study || Boolean(billing?.entitled && paid?.study))
+      id: track, name, exam: allowed && (base.exam || Boolean(entitled && paid?.exam)),
+      study: allowed && (base.study || Boolean(entitled && paid?.study))
     };
   }) : [];
-  return { user, access, certifications, paidThrough: billing?.paidThrough ?? null, audit: await userAudit(client, id, row.invitationId) };
+  return { user, access, certifications, paidThrough: billing?.paidThrough ?? null, tenantPaidThrough: sponsorship, audit: await userAudit(client, id, row.invitationId) };
 }
 
 export async function userAudit(client, id, invitation = null) {

@@ -32,6 +32,7 @@ interface UserDetail {
   access: { state: string; membership: string; accessThrough: string | null; restrictions: Record<string, string[]>; revision: number; name: string | null };
   certifications: { id: string; name: string; exam: boolean; study: boolean }[];
   paidThrough: string | null;
+  tenantPaidThrough: string | null;
   audit: AuditEvent[];
 }
 
@@ -80,7 +81,8 @@ export class AdminUsers {
   readonly membershipLabels = { default: 'Tenant default', trial: 'Trial', basic: 'Basic + Trial' };
   readonly auditLabels: Record<string, string> = {
     'access-updated': 'Access updated', 'invitation-created': 'Invitation created', 'invitation-cancelled': 'Invitation cancelled',
-    'invitation-reissued': 'Invitation reissued', 'invitation-accepted': 'Invitation accepted'
+    'invitation-reissued': 'Invitation reissued', 'invitation-accepted': 'Invitation accepted',
+    'license-assigned': 'Tenant license assigned', 'license-released': 'Tenant license released'
   };
   readonly changeLabels: Record<string, string> = {
     name: 'Display name', state: 'Status', membership: 'Membership', accessThrough: 'Access through', restrictions: 'Certification restrictions'

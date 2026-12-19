@@ -1,6 +1,6 @@
 import { createClerkClient } from '@clerk/backend';
 import { randomUUID } from 'node:crypto';
-import { billingAvailable, billingStatus, hasPaidExamAccess, startBilling } from '../server/billing.mjs';
+import { billingAvailable, billingStatus, hasPaidExamAccess, startBilling, tenantLicenseRequest } from '../server/billing.mjs';
 import { certificationRoster } from '../server/certification-roster.mjs';
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { createFeedback, learnerFeedbackItem, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
@@ -137,6 +137,19 @@ export default async function handler(req, res) {
             throw new RequestError(400, 'Choose an available user action.');
         }
       }, { directoryAdmin: staff.id, rosterAdmin: staff.id }));
+    }
+    if (action === 'tenant-licenses') {
+      const staff = staffContext(identityStaff, 'admin.users.manage', 403);
+      const body = req.method === 'POST' ? req.body ?? {} : undefined;
+      if (req.method !== 'GET' && req.method !== 'POST') throw new RequestError(405, 'Method unavailable.');
+      if (body && !['checkout', 'resize', 'portal', 'assign', 'release'].includes(body.operation)) {
+        throw new RequestError(400, 'Choose a license action.');
+      }
+      const clerk = !body && production ? createClerkClient({ secretKey: production.secretKey }) : undefined;
+      const result = await scoped(tenant, '', client => tenantLicenseRequest(client, tenant, staff.id, body, clerk),
+        { directoryAdmin: staff.id, tenantBilling: staff.id });
+      if (result.error) throw new RequestError(result.status, result.error);
+      return res.json(result);
     }
     if (req.method === 'POST' && action === 'accept-invitation') {
       const digest = inviteDigest(req.body?.token);

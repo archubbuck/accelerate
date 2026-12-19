@@ -293,7 +293,11 @@
           @if (billing(); as current) {
             <section class="panel session-setup" aria-labelledby="subscription-heading">
               <h2 id="subscription-heading">Exam subscription</h2>
-              @if (current.hasPaidAccess) {
+              @if (current.tenantPaidThrough) {
+                <p role="status">Your tenant provides access to subscriber exams and study sessions.</p>
+                <p>Current tenant license period ends {{ current.tenantPaidThrough | date:'mediumDate' }}.</p>
+                <a class="secondary-link" [routerLink]="['/t', tenant, 'practice']">Browse exams</a>
+              } @else if (current.hasPaidAccess) {
                 <p role="status">Paid exams are unlocked.</p>
                 @if (current.paidThrough) {
                   <p>{{ current.cancelAtPeriodEnd ? 'Access ends' : 'Current paid period ends' }}
@@ -310,7 +314,7 @@
               @if (current.status === 'past_due' || current.status === 'unpaid') {
                 <p>There is a payment issue. Update your payment method in Manage billing.</p>
               }
-              @if (!current.canCheckout) { <p>New subscriptions are paused.</p> }
+              @if (!current.canCheckout && !current.tenantPaidThrough) { <p>New subscriptions are paused.</p> }
               @if (current.available) {
                 <div class="controls">
                   @if (current.canCheckout && !current.subscribed && checkoutResult !== 'success') {

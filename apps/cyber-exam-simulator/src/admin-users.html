@@ -4,6 +4,7 @@
   @switch (phase()) {
     @case ('ready') {
       <p class="muted">Find users, invite learners, and manage access to this tenant.</p>
+      @if (canManage()) { <p><a [routerLink]="['/t', tenant(), 'admin', 'licenses']">Manage tenant licenses</a></p> }
       @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
       @if (canInvite()) {
         <section class="panel invite-panel" aria-labelledby="invite-heading">
@@ -114,6 +115,7 @@
           <div><dt>Signup</dt><dd>{{ (details.user.joinedAt | date:'medium') || 'Unavailable' }}</dd></div>
           <div><dt>Last sign-in</dt><dd>{{ (details.user.lastSignInAt | date:'medium') || 'Unavailable' }}</dd></div>
           @if (details.paidThrough) { <div><dt>Subscription paid through</dt><dd>{{ details.paidThrough | date:'mediumDate' }}</dd></div> }
+          @if (details.tenantPaidThrough) { <div><dt>Tenant license paid through</dt><dd>{{ details.tenantPaidThrough | date:'mediumDate' }}</dd></div> }
         </dl>
         @if (canManage() && details.user.manageable) {
           <form (submit)="saveAccess($event, details)">
