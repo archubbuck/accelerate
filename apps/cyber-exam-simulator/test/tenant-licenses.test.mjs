@@ -65,6 +65,7 @@ test('tenant checkout creates a distinct customer and sends the requested licens
   assert.equal(result.url, 'https://checkout.stripe.com/fixture');
   assert.deepEqual(createCustomer.mock.calls[0].arguments[0].metadata, { simulator_tenant: 'basic-lab', simulator_kind: 'tenant_licenses' });
   const [session] = createCheckout.mock.calls[0].arguments;
+  assert.deepEqual(session.allowed_payment_method_types, ['card']);
   assert.deepEqual(session.line_items, [{ price, quantity: 8 }]);
   assert.equal(session.success_url, settings.origin + '/t/basic-lab/admin/licenses?checkout=success');
 });
