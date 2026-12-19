@@ -74,6 +74,7 @@ type EmailReceipt =
   | { status: 'accepted' };
 interface History { id: string; track: string; status: Attempt['status']; score: number | null; count: number; startedAt: string }
 interface BillingStatus {
+  tenantPaidThrough: string | null;
   canCheckout: boolean;
   available: boolean;
   hasPaidAccess: boolean;
@@ -435,6 +436,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
   { path: 't/:tenant/admin/certification-access', loadComponent: () => import('./certification-roster').then(module => module.CertificationRoster), title: 'Certification access roster | Certification Practice' },
   { path: 't/:tenant/admin/users', loadComponent: () => import('./admin-users').then(module => module.AdminUsers), title: 'User management | Certification Practice' },
+  { path: 't/:tenant/admin/licenses', loadComponent: () => import('./tenant-licenses').then(module => module.TenantLicenses), title: 'Tenant licenses | Certification Practice' },
   { path: 't/:tenant/accept-invitation', loadComponent: () => import('./accept-invitation').then(module => module.AcceptInvitation), title: 'Accept invitation | Certification Practice' },
   { path: 't/:tenant/admin', loadComponent: () => import('./admin-workspace').then(module => module.AdminWorkspace), title: 'Admin workspace | Certification Practice' },
   { path: 't/:tenant/support-queue/:ticketId', component: SupportQueue, title: 'Staff Ticket | Certification Practice' },

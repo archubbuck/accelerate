@@ -17,6 +17,7 @@
     { "source": "/t/:tenant/readiness", "destination": "/index.html" },
     { "source": "/t/:tenant/admin/certification-access", "destination": "/index.html" },
     { "source": "/t/:tenant/admin/users", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin/licenses", "destination": "/index.html" },
     { "source": "/t/:tenant/accept-invitation", "destination": "/index.html" },
     { "source": "/t/:tenant/admin", "destination": "/index.html" },
     { "source": "/t/:tenant/support", "destination": "/index.html" },

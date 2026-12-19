@@ -1,0 +1,18 @@
+.license-panel { margin-block: 1rem; }
+.license-heading, .license-controls, .license-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+.license-heading { justify-content: space-between; margin-bottom: 1rem; }
+.license-heading h2, .license-controls p { margin-block: 0; }
+.license-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .7rem; }
+.license-counts div { padding: .7rem; background: var(--acc-selected); border-radius: .55rem; }
+.license-counts dt { color: var(--acc-muted); }
+.license-counts dd { margin: 0; font-size: 1.4rem; font-weight: 700; }
+.license-controls { align-items: end; }
+.license-controls input, button { min-height: 2.75rem; }
+.charge-confirmation { display: flex; align-items: center; gap: .4rem; flex-basis: 100%; }
+.charge-confirmation input { width: 1.25rem; min-height: 1.25rem; accent-color: var(--acc-primary); }
+.learner-search { flex: 1 1 13rem; min-width: 0; }
+.learner-search input { width: 100%; }
+.license-list { list-style: none; padding: 0; margin-bottom: .5rem; }
+.license-list li { justify-content: space-between; padding-block: .6rem; border-top: 1px solid var(--acc-border); overflow-wrap: anywhere; }
+.license-list li > div { flex: 1 1 12rem; min-width: 0; }
+.license-list li span { display: block; }

@@ -3,6 +3,8 @@ import { tenants } from './catalog.mjs';
 import { subscriptionBank, subscriptionTracks } from './exam-content.mjs';
 import { productionIdentityConfig } from './production-identity.mjs';
 import { scoped } from './database.mjs';
+import { changeSeat, licensedThrough, tenantCheckoutEnabled, tenantLicenses, tenantPrice } from './tenant-licenses.mjs';
+import { startTenantBilling, syncTenantStripeEvent, tenantOffer, tenantPortalConfiguration } from './tenant-billing.mjs';
 
 export const stripeBillingEventTypes = Object.freeze([
   'checkout.session.completed', 'invoice.paid', 'invoice.payment_failed',
@@ -79,7 +81,9 @@ export async function hasPaidAccess(client) {
 }
 
 export async function hasPaidExamAccess(client) {
-  if (!liveMode() || productionBanksEnabled()) return hasPaidAccess(client);
+  if (!liveMode() || productionBanksEnabled()) {
+    return await hasPaidAccess(client) || Boolean(await licensedThrough(client, liveMode()));
+  }
 
   // Production banks can be exercised only by the one expiring synthetic billing grant.
   let canary;
@@ -109,12 +113,14 @@ export async function hasPaidExamAccess(client) {
 
 export async function billingStatus(client, tenant, learner) {
   const record = await billingRow(client);
+  const tenantPaidThrough = !liveMode() || productionBanksEnabled() ? await licensedThrough(client, liveMode()) : null;
   return {
     available: billingAvailable(),
-    canCheckout: Boolean(checkoutEnabled() || internalCheckout(tenant, learner)) && billingAvailable(),
+    tenantPaidThrough,
+    canCheckout: !tenantPaidThrough && Boolean(checkoutEnabled() || internalCheckout(tenant, learner)) && billingAvailable(),
     canManage: Boolean(record),
     subscribed: Boolean(record?.stripe_subscription && !ended.has(record.subscription_status)),
-    hasPaidAccess: Boolean(record?.paid_through && record.paid_through.getTime() > Date.now()),
+    hasPaidAccess: Boolean(tenantPaidThrough || (record?.paid_through && record.paid_through.getTime() > Date.now())),
     paidThrough: record?.paid_through ?? null,
     status: record?.subscription_status ?? null,
     cancelAtPeriodEnd: record?.cancel_at_period_end ?? false
@@ -132,6 +138,9 @@ export async function startBilling(client, tenant, learner, action) {
   const returnUrl = billingReturn(settings, tenant);
   await lockLearner(client, tenant, learner);
   let record = await billingRow(client);
+  if (action === 'billing-checkout' && (!liveMode() || productionBanksEnabled()) && await licensedThrough(client, liveMode())) {
+    return { status: 409, error: 'Your tenant already provides certification access.' };
+  }
 
   if (action === 'billing-portal') {
     if (!record) return { status: 404, error: 'Start checkout before opening the billing portal.' };
@@ -186,6 +195,23 @@ export async function startBilling(client, tenant, learner, action) {
   return { url: session.url };
 }
 
+export async function tenantLicenseRequest(client, tenant, actor, body, clerk) {
+  if (!tenantPrice()) return body ? { error: 'Tenant licensing is unavailable.', status: 503 } : { configured: false };
+  const settings = config();
+  const live = liveMode();
+  const operation = body?.operation;
+  if (operation === 'assign' || operation === 'release') return changeSeat(client, tenant, actor, live, body);
+  const billing = settings && tenantPortalConfiguration();
+  const canPurchase = Boolean(billing && tenantCheckoutEnabled(live) && (!live || productionBanksEnabled()));
+  if (!body) {
+    const state = await tenantLicenses(client, live, clerk);
+    return { ...state, configured: true, canPurchase, billingAvailable: Boolean(billing),
+      offer: canPurchase ? await tenantOffer(stripeFor(settings), live) : null };
+  }
+  if (!billing || (operation !== 'portal' && !canPurchase)) return { error: 'Tenant checkout is unavailable.', status: 503 };
+  return startTenantBilling(client, settings, stripeFor(settings), tenant, operation, body);
+}
+
 export function verifyStripeEvent(rawBody, signature) {
   const settings = config();
   if (!settings) return null;
@@ -208,9 +234,12 @@ export async function syncStripeEvent(event) {
   const stripe = stripeFor(settings);
   const customer = await stripe.customers.retrieve(customerId);
   const tenant = customer.metadata?.simulator_tenant;
+  if (typeof tenant !== 'string' || !Object.hasOwn(tenants, tenant)) return;
+  if (customer.metadata?.simulator_kind === 'tenant_licenses') {
+    return syncTenantStripeEvent(settings, stripe, tenant, customerId, id);
+  }
   const learner = customer.metadata?.simulator_learner;
-  if (typeof tenant !== 'string' || !Object.hasOwn(tenants, tenant)
-    || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(learner ?? '')) return;
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(learner ?? '')) return;
 
   await scoped(tenant, learner, async client => {
     await lockLearner(client, tenant, learner);
