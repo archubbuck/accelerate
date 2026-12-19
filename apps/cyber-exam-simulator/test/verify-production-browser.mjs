@@ -949,7 +949,9 @@ async function verifyTenantLicenses(browser, clerk, frontend, mode) {
         await page.goto(route);
         const plan = await response;
         assert.equal(plan.status(), 200, name + ': Tenant licenses API');
-        assert.equal((await plan.json()).canPurchase, false, name + ': checkout is available');
+        const { configured, canPurchase } = await plan.json();
+        assert.ok((configured === false && canPurchase === undefined) || canPurchase === false,
+          name + ': expected an unavailable tenant checkout');
         await page.getByRole('heading', { name: 'Tenant licenses', exact: true }).waitFor();
         await page.getByText(/^(Tenant licensing is unavailable|New purchases are unavailable)\.$/).waitFor();
         assert.equal(await page.getByRole('button', { name: /Continue to Stripe|Update seat quantity/ }).count(), 0);
