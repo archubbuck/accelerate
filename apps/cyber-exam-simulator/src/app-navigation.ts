@@ -50,6 +50,7 @@ export class AppNavigation {
   readonly learnerLinks = [
     { path: 'exam-history', label: 'Exam History' },
     { path: 'progress', label: 'Progress' },
+    { path: 'practice', label: 'Practice exams' },
     { path: 'readiness', label: 'Readiness reports' },
     { path: 'support', label: 'Support' },
     { path: 'feedback', label: 'Feedback' }

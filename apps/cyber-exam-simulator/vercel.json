@@ -11,6 +11,7 @@
     { "source": "/api/v1/account", "destination": "/api/account" },
     { "source": "/t/:tenant", "destination": "/index.html" },
     { "source": "/t/:tenant/exam-history", "destination": "/index.html" },
+    { "source": "/t/:tenant/practice", "destination": "/index.html" },
     { "source": "/t/:tenant/progress", "destination": "/index.html" },
     { "source": "/t/:tenant/readiness", "destination": "/index.html" },
     { "source": "/t/:tenant/admin/certification-access", "destination": "/index.html" },

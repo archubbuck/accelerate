@@ -182,16 +182,59 @@ button.secondary, button.answer { color: var(--acc-text); }
 .result-stats dt { color: var(--acc-muted); font-size: .9rem; }
 .result-stats dd { margin: .25rem 0 0; font-weight: 650; }
 
-.practice-panel {
-  margin-top: 2.25rem;
-  border-color: #6b527f;
-  background: linear-gradient(125deg, #322353, var(--acc-surface));
+.progress-dashboard, .progress-charts {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
 }
-.practice-panel h2 { font-size: 1.45rem; }
-.practice-panel .lede { margin-bottom: 1.25rem; }
-.home-catalog { margin-top: 2.25rem; }
+.progress-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: .85rem 1.5rem;
+}
+.progress-header p { margin: 0; }
+.progress-filter { flex: 0 1 16rem; min-width: 0; }
+.progress-filter select { width: 100%; }
+.progress-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+.progress-stats dd { font-size: 1.35rem; }
+.progress-dashboard .panel { min-width: 0; }
+.progress-dashboard .panel > h2 { margin-bottom: .45rem; }
+.progress-empty { margin: 0; padding-block: .8rem; }
+.progress-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.progress-table-scroll { overflow-x: auto; }
+.progress-table-hint { display: none; font-size: .875rem; }
+.progress-table-scroll .domain-performance { min-width: 32rem; }
+.recommendation-list { margin: .5rem 0 0; padding-inline-start: 1.2rem; }
+.recommendation-list li { padding-block: .28rem; }
+.progress-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.progress-practice-link, .progress-resume button { min-height: 2.75rem; }
+.progress-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem 1rem;
+  padding: .65rem 1rem;
+  border: 1px solid var(--acc-border);
+  border-radius: .65rem;
+  background: var(--acc-surface);
+}
+
+@media (max-width: 42rem) {
+  .progress-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .progress-details { grid-template-columns: minmax(0, 1fr); }
+  .progress-table-hint { display: block; }
+}
 .catalog-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .65rem 1rem; }
-.catalog-heading h2 { margin: 0; font-size: 1.45rem; scroll-margin-block: 1.25rem; }
+.catalog-heading h1 { margin: 0; scroll-margin-block: 1.25rem; }
 
 .session-setup { max-width: 40rem; margin-top: 1.25rem; }
 .session-setup input { margin-bottom: .5rem; }
@@ -206,14 +249,13 @@ button.secondary, button.answer { color: var(--acc-text); }
 .track-actions button { min-height: 2.75rem; padding-inline: .75rem; }
 .sample-label { font-size: .9rem; }
 select { font: inherit; color: var(--acc-text); background: var(--acc-surface); border: 1px solid var(--acc-control-border); border-radius: .5rem; padding: .45rem .6rem; }
-.reporting { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
 .domain-performance { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .domain-performance th, .domain-performance td { padding: .55rem .4rem; text-align: start; vertical-align: top; }
 .domain-performance th:first-child { padding-inline-start: 0; }
 .domain-performance td:last-child, .domain-performance th:last-child { padding-inline-end: 0; }
 .domain-performance thead { color: var(--acc-muted); }
 .domain-performance tbody tr, .timing-questions li { border-top: 1px solid var(--acc-border); }
-.domain-performance small, .timing-questions small { display: block; color: var(--acc-muted); }
+.timing-questions small { display: block; color: var(--acc-muted); }
 .domain-performance td:nth-child(2) { white-space: nowrap; }
 .domain-strength { display: inline-block; padding: .1rem .45rem; border: 1px solid currentColor; border-radius: 99px; }
 .domain-strength[data-strength="Strong"] { color: #94e0b4; }
@@ -226,11 +268,11 @@ select { font: inherit; color: var(--acc-text); background: var(--acc-surface); 
 .timing-questions { margin: 0; padding: 0; list-style: none; }
 .timing-questions li { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: .75rem; padding: .55rem 0; }
 .timing-questions li > :last-child { text-align: end; }
-.progress-charts { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 .progress-charts h2 { margin-bottom: .4rem; }
 .progress-charts p { margin-bottom: .75rem; }
 .progress-charts .progress-chart-scale { margin: 0 0 .25rem; text-align: end; font-size: .85rem; }
 .progress-charts app-progress-chart { display: block; --acc-chart-2: #a1d6ff; }
+.acc-theme .progress-charts .acc-chart-plot svg { max-inline-size: 42rem; margin-inline: auto; }
 .progress-charts .acc-chart-plot svg text { font-size: 1.05rem; fill: var(--acc-muted); }
 .progress-charts .acc-chart-legend { list-style: none; padding-inline-start: 0; margin-block: .6rem .75rem; }
 .progress-charts .acc-chart-legend li { display: inline-flex; align-items: center; gap: .45rem; }
@@ -240,9 +282,6 @@ select { font: inherit; color: var(--acc-text); background: var(--acc-surface); 
 .acc-theme .progress-trend .acc-chart-series-2 circle { fill: none; stroke: var(--acc-chart-2); stroke-width: 2; r: 6; }
 .progress-charts .acc-chart-plot summary { padding-block: .3rem; }
 .progress-charts .acc-table caption { text-align: left; color: var(--acc-muted); padding: .35rem 0; }
-@media (max-width: 52rem) {
-  .progress-charts { grid-template-columns: minmax(0, 1fr); }
-}
 .history-row > strong { flex-shrink: 0; }
 
 .exam-history-list { margin: 1.25rem 0 0; list-style: none; }
@@ -266,7 +305,7 @@ select { font: inherit; color: var(--acc-text); background: var(--acc-surface); 
 .attempt-status[data-status="active"] { border-color: var(--acc-primary); color: var(--acc-primary); }
 .attempt-status[data-status="submitted"] { color: var(--acc-text); }
 
-.report-download {
+.report-download, .progress-practice-link {
   display: inline-flex;
   align-items: center;
   padding: .65rem 1rem;
@@ -277,7 +316,7 @@ select { font: inherit; color: var(--acc-text); background: var(--acc-surface); 
   font-weight: 650;
   text-decoration: none;
 }
-.report-download:hover { background: var(--acc-primary-hover); }
+.report-download:hover, .progress-practice-link:hover { background: var(--acc-primary-hover); }
 .secondary-link {
   display: inline-flex;
   align-items: center;
