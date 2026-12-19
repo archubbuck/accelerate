@@ -27,7 +27,8 @@ interface Track {
   subscription?: { exam: boolean; study: boolean; examCount: number; examMinutes: number; studyLimit: number; sample: boolean; locked: boolean };
 }
 interface Catalog extends ProductionCatalog { adminWorkspace: boolean; name: string; color: string; grants: string[]; policy: Policy; signedIn: boolean; tracks: Track[]; billingAvailable: boolean }
-interface Domain { domain: string; total: number; correct: number; accuracy: number }
+interface ProgressData { all: ProgressSummary; byTrack: Record<string, ProgressSummary> }
+interface Domain { domain: string; total: number; correct: number; accuracy: number; unanswered?: number }
 interface ProgressSummary {
   completed: number; passed: number; average: number; best: number; latest: number;
   questions: number; answered: number; correct: number; accuracy: number; flags: number; averageSeconds: number;
@@ -77,7 +78,14 @@ interface BillingStatus {
   status: string | null;
   cancelAtPeriodEnd: boolean;
 }
-type LearnerView = 'home' | 'history' | 'progress' | 'readiness' | 'support' | 'feedback' | 'billing';
+const emptyProgress: ProgressSummary = {
+  completed: 0, passed: 0, average: 0, best: 0, latest: 0,
+  questions: 0, answered: 0, correct: 0, accuracy: 0, flags: 0, averageSeconds: 0,
+  attempts: [], months: [], domains: [], missed: [],
+  timing: { questionsTimed: 0, totalMilliseconds: 0, averageMilliseconds: 0, slowest: [] }
+};
+
+type LearnerView = 'home' | 'practice' | 'history' | 'progress' | 'readiness' | 'support' | 'feedback' | 'billing';
 
 @Component({
   standalone: true,
@@ -119,11 +127,12 @@ class Simulator {
   readonly studyCount = signal(2);
   readonly now = signal(Date.now());
   readonly setup = signal<{ track: Track; mode: Attempt['mode']; tier: ExamTier } | null>(null);
-  readonly progressData = signal<{ all: ProgressSummary; byTrack: Record<string, ProgressSummary> } | null>(null);
+  readonly progressData = signal<ProgressData | null>(null);
   readonly filter = signal('');
   readonly stats = computed(() => {
     const data = this.progressData();
-    return this.filter() ? data?.byTrack[this.filter()] : data?.all;
+    if (!data) return null;
+    return this.filter() ? (data.byTrack[this.filter()] ?? emptyProgress) : data.all;
   });
   readonly trendChart = computed(() => trendOptions(this.stats()?.attempts ?? []));
   readonly monthlyChart = computed(() => monthlyOptions(this.stats()?.months ?? []));
@@ -165,6 +174,9 @@ class Simulator {
       await this.refresh();
       const catalog = this.catalog();
       if (catalog) this.studyCount.set(Math.min(2, catalog.policy.studyLimit));
+      if (this.view === 'practice') {
+        afterNextRender(() => this.certificationsHeading()?.nativeElement.focus(), { injector: this.injector });
+      }
     });
   }
 
@@ -268,11 +280,15 @@ class Simulator {
     this.catalog.set(catalog);
     if (!catalog.signedIn) return;
 
-    if (this.view === 'home' || this.view === 'history') {
-      this.history.set(await this.request<History[]>('history'));
-    }
     if (this.view === 'home' || this.view === 'progress') {
-      this.progressData.set(await this.request('progress'));
+      const results = await Promise.allSettled([
+        this.request<ProgressData>('progress').then(data => this.progressData.set(data)),
+        this.request<History[]>('history').then(history => this.history.set(history))
+      ]);
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure) throw failure.reason;
+    } else if (this.view === 'practice' || this.view === 'history') {
+      this.history.set(await this.request<History[]>('history'));
     }
     if (this.view === 'billing') await this.loadBilling();
     if (this.view === 'readiness') {
@@ -365,7 +381,7 @@ class Simulator {
       const reviewQuestionId = this.reviewQuestionId();
       if (current?.mode === 'exam') {
         if (current.status === 'active') await this.saveAttemptAction(current, 'save');
-        if (this.view === 'home') this.clearSetup();
+        if (this.view === 'practice') this.clearSetup();
       }
       this.questionTimer.reset();
       this.attempt.set(null);
@@ -393,6 +409,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: '', component: Landing, title: 'Certification Practice' },
   { path: 'organizations', loadComponent: () => import('./organizations').then(module => module.Organizations), title: 'Organizations | Certification Practice' },
   { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
+  { path: 't/:tenant/practice', component: Simulator, data: { view: 'practice' }, title: 'Practice Exams | Certification Practice' },
   { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
   { path: 't/:tenant/billing', component: Simulator, data: { view: 'billing' }, title: 'Billing | Certification Practice' },
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },

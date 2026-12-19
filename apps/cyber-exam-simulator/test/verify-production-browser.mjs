@@ -278,6 +278,7 @@ async function verifyExamResume(context, authorization, page, tenant) {
   try {
     await page.setViewportSize({ width: 1180, height: 734 });
     await page.goto(dashboard, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: 'Browse practice exams', exact: true }).click();
     await page.getByRole('button', { name: 'Start exam for ISC2 Certified in Cybersecurity', exact: true }).click();
     const [startResponse] = await Promise.all([
       page.waitForResponse(response => response.url() === api + '/start' && response.request().method() === 'POST'),
@@ -291,7 +292,8 @@ async function verifyExamResume(context, authorization, page, tenant) {
     assert.equal(started.mode, 'exam');
     cleanupAuthorization = await startResponse.request().headerValue('authorization') ?? cleanupAuthorization;
     await page.getByRole('button', { name: 'Save and leave', exact: true }).click();
-    await page.getByRole('button', { name: 'Resume exam', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Resume exam for ISC2 Certified in Cybersecurity', exact: true }).waitFor();
+    await page.goto(dashboard, { waitUntil: 'domcontentloaded' });
 
     for (const { name, width, height } of viewports) {
       stage = `resuming on ${name}`;
