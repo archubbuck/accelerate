@@ -263,6 +263,46 @@ function sampleRequester(context, authorization, tenant) {
   };
 }
 
+async function verifyDashboardNavigation(page, tenant) {
+  const tenantPath = `/t/${tenant}`;
+  const dashboardPath = `${tenantPath}/dashboard`;
+  const dashboard = origin + dashboardPath;
+  const heading = page.getByRole('heading', { name: 'Dashboard', exact: true });
+  const menu = page.locator('#masthead-menu');
+  const dashboardLink = menu.getByRole('link', { name: 'Dashboard', exact: true });
+  for (const { name, width, height } of [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ]) {
+    let stage = 'opening the Dashboard menu';
+    try {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${origin}${tenantPath}/exam-history`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await dashboardLink.waitFor();
+      assert.equal(await dashboardLink.getAttribute('href'), dashboardPath);
+      assert.equal(await menu.getByRole('link', { name: 'Progress', exact: true }).count(), 0);
+
+      stage = 'following the Dashboard menu link';
+      await dashboardLink.click();
+      await page.waitForURL(dashboard);
+      await heading.waitFor();
+
+      stage = 'opening old Progress bookmarks';
+      for (const suffix of ['', '?source=bookmark#summary']) {
+        await page.goto(`${origin}${tenantPath}/progress${suffix}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForURL(dashboard + suffix);
+        await heading.waitFor();
+      }
+      console.log(`${tenant}, ${name} ${width}×${height}: Dashboard menu and /dashboard passed. Legacy Progress redirected and kept the bookmark query and fragment.`);
+    } catch (error) {
+      console.error(`${tenant}, ${name}: Dashboard verification failed while ${stage} (${networkCode(error)}).`);
+      throw error;
+    }
+  }
+}
+
 async function verifyExamResume(context, authorization, page, tenant) {
   const request = sampleRequester(context, authorization, tenant);
   const dashboard = `${origin}/t/${tenant}/dashboard`;
@@ -815,7 +855,9 @@ async function main() {
             await waitForRolloutGrant(context, auth, account.tenant);
             await verifySubscriberBanks(context, auth, account.tenant);
           }
-        } : undefined;
+        } : entry.role === 'learner'
+          ? (_context, _authorization, page) => verifyDashboardNavigation(page, account.tenant)
+          : undefined;
         if (!await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry, exercise)) passed = false;
       }
     }
