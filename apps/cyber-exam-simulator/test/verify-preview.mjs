@@ -26,7 +26,10 @@ function learner(tenant) {
     if (session) cookie = session.split(';')[0];
     if (pdf) {
       assert.match(response.headers.get('content-type') ?? '', /^application\/pdf/);
-      assert.equal(response.headers.get('content-disposition'), `attachment; filename="exam-report-${id}.pdf"`);
+      const disposition = action === 'readiness-pdf'
+        ? `${query?.format === 'download' ? 'attachment' : 'inline'}; filename="readiness-${query?.variant ?? 'certification'}-${id}.pdf"`
+        : `attachment; filename="exam-report-${id}.pdf"`;
+      assert.equal(response.headers.get('content-disposition'), disposition);
       assert.match(response.headers.get('cache-control') ?? '', /no-store/);
       return Buffer.from(await response.arrayBuffer());
     }
@@ -147,6 +150,16 @@ async function verify(tenant, count, minutes, grants) {
   assert.equal(dashboard.all.completed, initialReadiness.required + 1);
   console.log(`${tenant}: ${count} questions, ${minutes} minutes, study/reveal, resume, scored review, catalog, progress, readiness, PDF and email capture verified`);
   const [report] = (await request('readiness')).reports;
+  if (report) {
+    assert.equal(report.snapshot.questions, 15);
+    assert.equal(report.snapshot.trend, 'Stable');
+    assert.equal(report.snapshot.global.all.attemptCount, 4);
+    assert.equal(report.snapshot.global.recent.questions, count + 15);
+    const inline = await request('readiness-pdf', { id: report.id, pdf: true });
+    const download = await request('readiness-pdf', { id: report.id, query: { variant: 'recent', format: 'download' }, pdf: true });
+    assert.equal((await PDFDocument.load(inline)).getTitle(), 'CompTIA Cloud+ readiness report');
+    assert.equal((await PDFDocument.load(download)).getTitle(), 'All certifications readiness report');
+  }
   return { request, id: exam.id, question: exam.review[0].id, reportId: report?.id };
 }
 
@@ -172,6 +185,10 @@ const [trial, basic] = await Promise.all([
 ]);
 await trial.request('attempt', { id: basic.id, status: 404 });
 await basic.request('attempt', { id: trial.id, status: 404 });
+await trial.request('readiness-pdf', { id: basic.reportId, status: 404 });
+const anotherBasicReadinessLearner = learner('basic-lab');
+await anotherBasicReadinessLearner('session', { body: {} });
+await anotherBasicReadinessLearner('readiness-pdf', { id: basic.reportId, query: { variant: 'recent' }, status: 404 });
 await trial.request('report-pdf', { id: basic.id, status: 404 });
 await basic.request('report-email', { body: { id: trial.id }, status: 404 });
 await basic.request('report-email-attachment', { id: trial.id, status: 404 });

@@ -41,11 +41,16 @@ interface ProgressSummary {
     slowest: { id: string; track: string; domain: string; prompt: string; count: number; averageMilliseconds: number }[];
   };
 }
+interface ReadinessSummary {
+  average: number; readiness: string; threshold: number; domains: Domain[]; attemptCount: number;
+  questions: number; period: string; trend: string;
+}
 interface Readiness {
   eligible: boolean; required: number; counts: { track: string; count: number }[];
-  reports: { id: string; track: string; createdAt: string; snapshot: {
-    average: number; readiness: string; threshold: number; domains: Domain[]; attemptCount: number;
-  }}[];
+  reports: {
+    id: string; track: string; createdAt: string;
+    snapshot: ReadinessSummary & { global?: { all: ReadinessSummary; recent: ReadinessSummary } };
+  }[];
 }
 interface Question {
   id: string; domain: string; prompt: string; options: string[]; selected: number | null;
@@ -137,6 +142,17 @@ class Simulator {
   readonly trendChart = computed(() => trendOptions(this.stats()?.attempts ?? []));
   readonly monthlyChart = computed(() => monthlyOptions(this.stats()?.months ?? []));
   readonly readinessData = signal<Readiness | null>(null);
+  readonly openReadiness = signal('');
+  readonly readinessCards = computed(() => this.readinessData()?.reports.flatMap(report => {
+    const { snapshot } = report;
+    return [
+      { report, variant: 'certification', summary: snapshot },
+      ...(snapshot.global ? [
+        { report, variant: 'all', summary: snapshot.global.all },
+        { report, variant: 'recent', summary: snapshot.global.recent }
+      ] : [])
+    ];
+  }) ?? []);
   readonly feedbackReceipt = signal<FeedbackEntry | null>(null);
   readonly contextFeedback = viewChild(FeedbackDialog);
   readonly editingAnswer = signal(false);
@@ -180,8 +196,8 @@ class Simulator {
     });
   }
 
-  endpoint(action: string, id?: string) {
-    return simulatorEndpoint(this.tenant, action, id);
+  endpoint(action: string, id?: string, query?: Record<string, string>) {
+    return simulatorEndpoint(this.tenant, action, id, query);
   }
 
   emailReport(id: string) {

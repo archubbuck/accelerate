@@ -366,44 +366,101 @@
         } @else if (view === 'feedback') {
           <exam-feedback-page [endpoint]="endpoint('feedback')" [tracks]="organization.tracks" />
         } @else if (view === 'readiness') {
-          <h1>Readiness reports</h1>
+          <header class="readiness-header">
+            <div>
+              <h1>Readiness reports</h1>
+              <p class="muted">Review your saved exam readiness summaries.</p>
+            </div>
+            <a class="secondary-link" [routerLink]="['/t', tenant]">Back to dashboard</a>
+          </header>
           @if (readinessData(); as data) {
+            <div class="readiness-reports">
+              @for (card of readinessCards(); track card.report.id + ':' + card.variant) {
+                @let report = card.report;
+                @let snapshot = card.summary;
+                @let key = report.id + '-' + card.variant;
+                @let title = card.variant === 'certification' ? trackName(report.track) : 'All certifications';
+                <article class="panel readiness-card" [attr.aria-labelledby]="'readiness-title-' + key">
+                  <header>
+                    <div class="readiness-title">
+                      <h2 [id]="'readiness-title-' + key">{{ title }}</h2>
+                      <span>{{ card.variant === 'certification' ? 'Certification-specific' : 'Global' }}</span>
+                    </div>
+                    <dl class="readiness-meta">
+                      <div><dt>Generated</dt><dd>{{ report.createdAt | date:'medium' }}</dd></div>
+                      <div><dt>Period</dt><dd>{{ snapshot.period }}</dd></div>
+                    </dl>
+                  </header>
+                  <dl class="result-stats readiness-stats">
+                    <div><dt>Overall</dt><dd>{{ snapshot.readiness }}</dd></div>
+                    <div><dt>Average score</dt><dd>{{ snapshot.attemptCount ? snapshot.average + '%' : '—' }}</dd></div>
+                    <div><dt>Completed exams</dt><dd>{{ snapshot.attemptCount }}</dd></div>
+                    <div><dt>Questions</dt><dd>{{ snapshot.questions }}</dd></div>
+                  </dl>
+                  <div class="readiness-actions">
+                    <p class="muted">Trend <strong>{{ snapshot.trend }}</strong></p>
+                    <div>
+                      <button type="button" class="secondary" (click)="openReadiness.set(openReadiness() === key ? '' : key)"
+                        [attr.aria-expanded]="openReadiness() === key"
+                        [attr.aria-controls]="openReadiness() === key ? 'readiness-details-' + key : null">
+                        {{ openReadiness() === key ? 'Hide details' : 'View details' }}
+                      </button>
+                      <a class="secondary-link" target="_blank" rel="noopener"
+                        [href]="endpoint('readiness-pdf', report.id, { variant: card.variant })">View PDF</a>
+                      <a class="secondary-link"
+                        [href]="endpoint('readiness-pdf', report.id, { variant: card.variant, format: 'download' })">Download PDF</a>
+                    </div>
+                  </div>
+                  @if (openReadiness() === key) {
+                    <div class="readiness-details" [id]="'readiness-details-' + key">
+                      @if (card.variant === 'certification' && trackIsSample(report.track)) {
+                        <p class="muted">Based on short preview exams.</p>
+                      }
+                      <p>Practice target {{ snapshot.threshold }}%</p>
+                      <h3>Domain performance</h3>
+                      @for (domain of snapshot.domains; track domain.domain) {
+                        <div class="history-row"><span>{{ domain.domain }}</span><strong>{{ domain.accuracy }}%</strong></div>
+                      } @empty { <p class="muted">No domain results are available.</p> }
+                      @if (card.variant === 'certification') {
+                        <div class="context-feedback">
+                          <a class="secondary-link" [routerLink]="['/t', tenant, 'support']"
+                            [queryParams]="{type: 'readiness', id: report.id}">Report an issue</a>
+                          <button #reportFeedback type="button" class="secondary"
+                            (click)="feedbackReceipt.set(null); contextFeedback()?.open(reportFeedback, {
+                              type: 'readiness', reportId: report.id, date: report.createdAt, trackName: title
+                            })">Give feedback</button>
+                          <span role="status">@if (feedbackReceipt()?.readinessReport?.id === report.id) { Feedback submitted. }</span>
+                        </div>
+                      }
+                    </div>
+                  }
+                </article>
+              } @empty {
+                <section class="panel">
+                  <h2>No readiness reports yet</h2>
+                  @if (data.eligible) {
+                    <p>Submit {{ data.required }} timed exams for the same certification to earn your first report.</p>
+                    <a class="secondary-link" [routerLink]="['/t', tenant, 'practice']">Browse practice exams</a>
+                  } @else {
+                    <p>Your membership does not include new readiness reports.</p>
+                  }
+                </section>
+              }
+            </div>
             @if (data.eligible) {
-              <p class="notice">A preview report is generated after {{ data.required }} submitted exams for the same certification.</p>
-              <section class="panel">
-                <h2>Qualifying activity</h2>
+              <details class="panel readiness-qualification">
+                <summary>Qualifying activity</summary>
                 @for (track of organization.tracks; track track.id) {
                   @if (track.exam) {
                     <div class="history-row"><span>{{ track.name }}</span><strong>{{ qualifyingCount(track.id) }} / {{ data.required }} submitted</strong></div>
                   }
                 }
-              </section>
-            } @else {
-              <p class="notice">Your membership does not include new readiness reports. Previously generated reports remain available here.</p>
+              </details>
+            } @else if (data.reports.length) {
+              <p class="muted readiness-qualification">Previously generated reports remain available with your membership.</p>
             }
-            <section class="history">
-              <h2>Generated reports</h2>
-              @for (report of data.reports; track report.id) {
-                <details class="review panel">
-                  <summary>{{ trackName(report.track) }} · {{ report.createdAt | date:'mediumDate' }} · {{ report.snapshot.readiness }}</summary>
-                  @if (trackIsSample(report.track)) { <p class="muted">Based on short preview exams.</p> }
-                  <p>Average score {{ report.snapshot.average }}% across {{ report.snapshot.attemptCount }} submitted exams. Practice target {{ report.snapshot.threshold }}%.</p>
-                  <a class="secondary-link" [routerLink]="['/t', tenant, 'support']"
-                    [queryParams]="{type: 'readiness', id: report.id}">Report an issue</a>
-                  <h3>Domain performance</h3>
-                  @for (domain of report.snapshot.domains; track domain.domain) {
-                    <div class="history-row"><span>{{ domain.domain }}</span><strong>{{ domain.accuracy }}%</strong></div>
-                  }
-                  <div class="context-feedback">
-                    <button #reportFeedback type="button" class="secondary"
-                      (click)="feedbackReceipt.set(null); contextFeedback()?.open(reportFeedback, {
-                        type: 'readiness', reportId: report.id, date: report.createdAt, trackName: trackName(report.track)
-                      })">Give feedback</button>
-                    <span role="status">@if (feedbackReceipt()?.readinessReport?.id === report.id) { Feedback submitted. }</span>
-                  </div>
-                </details>
-              } @empty { <p class="muted">No readiness reports yet.</p> }
-            </section>
+          } @else if (busy()) {
+            <p role="status">Loading readiness reports…</p>
           }
         }
       }

@@ -7,9 +7,9 @@ import { acceptInvitation, directory, inviteDigest, issueInvitation } from '../s
 import { adminSummary } from '../server/admin.mjs';
 import { scoped } from '../server/database.mjs';
 import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal, staffPermissions, staffRoster } from '../server/session.mjs';
-import { loadExamReport, renderExamPdf, reportFilename } from '../server/exam-report.mjs';
+import { loadExamReport, renderExamPdf, renderReadinessPdf, reportFilename } from '../server/exam-report.mjs';
 import { capturedAttachment, deliverReport } from '../server/report-email.mjs';
-import { saveReadiness, readiness, progress } from '../server/reporting.mjs';
+import { saveReadiness, readiness, progress, loadReadinessReport } from '../server/reporting.mjs';
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
 import { deliverSupportMail } from '../server/support-mail.mjs';
 import { prepareSupportCanary } from '../server/production-support-canary.mjs';
@@ -196,6 +196,14 @@ export default async function handler(req, res) {
     }
     if (req.method === 'POST' && action === 'report-email') {
       return res.json(await deliverReport(tenant, learner, req.body?.id, settings.name));
+    }
+    if (req.method === 'GET' && action === 'readiness-pdf') {
+      const { id, variant, format } = req.query;
+      const report = await scoped(tenant, learner, client => loadReadinessReport(client, id, variant));
+      const pdf = await renderReadinessPdf(report, settings.name);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `${format === 'download' ? 'attachment' : 'inline'}; filename="readiness-${report.variant}-${id}.pdf"`);
+      return res.end(pdf);
     }
     if (req.method === 'GET' && (action === 'report-pdf' || action === 'report-email-attachment')) {
       const { id } = req.query;
