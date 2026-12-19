@@ -7,6 +7,8 @@
     { "path": "/api/stripe-delivery-monitor", "schedule": "*/15 * * * *" }
   ],
   "rewrites": [
+    { "source": "/organizations", "destination": "/index.html" },
+    { "source": "/api/v1/account", "destination": "/api/account" },
     { "source": "/t/:tenant", "destination": "/index.html" },
     { "source": "/t/:tenant/exam-history", "destination": "/index.html" },
     { "source": "/t/:tenant/progress", "destination": "/index.html" },

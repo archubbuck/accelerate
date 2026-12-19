@@ -1,4 +1,5 @@
 import { createClerkClient, verifyToken } from '@clerk/backend';
+import { tenants } from './catalog.mjs';
 import { scoped } from './database.mjs';
 
 export function productionIdentityConfig(env = process.env) {
@@ -47,6 +48,16 @@ export async function productionMembership(tenant, subject) {
     staff: membership?.support_staff_id ?? null,
     admin: membership?.is_admin === true
   };
+}
+
+export async function productionOrganizations(subject, membershipFor = productionMembership) {
+  const organizations = await Promise.all(Object.entries(tenants).map(async ([slug, tenant]) => {
+    const membership = await membershipFor(slug, subject);
+    if (membership.learner) return { slug, name: tenant.name, workspace: 'learner' };
+    if (membership.staff) return { slug, name: tenant.name, workspace: membership.admin ? 'admin' : 'support' };
+    return null;
+  }));
+  return organizations.filter(Boolean);
 }
 
 export async function productionPrincipal(headers, tenant, config, verify) {

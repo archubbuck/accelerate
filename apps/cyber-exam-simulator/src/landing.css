@@ -152,7 +152,6 @@ dialog::backdrop { background: #0b081ccc; }
 .dialog-heading h2 { margin: 0; font-size: 1.35rem; }
 dialog p { color: var(--acc-muted); }
 .close-account { min-inline-size: var(--acc-control-height); padding: 0; font-size: 1.5rem; }
-.organization-links { display: grid; gap: .75rem; }
 
 @media (max-width: 60rem) {
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
