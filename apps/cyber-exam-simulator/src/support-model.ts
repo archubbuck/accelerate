@@ -17,6 +17,8 @@ export interface TicketContext {
   id: string;
   track: string;
   date: string;
+  score?: number;
+  count?: number;
   question?: string;
   questionNumber?: number;
 }

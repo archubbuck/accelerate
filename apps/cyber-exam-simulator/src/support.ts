@@ -43,6 +43,10 @@ export class Support {
   readonly submitting = signal(false);
   readonly formError = signal('');
   readonly contextOptions = signal<ContextOptions | null>(null);
+  readonly contextChoices = computed(() => {
+    const options = this.contextOptions();
+    return options ? [...options.attempts, ...options.reports] : [];
+  });
   readonly contextLoading = signal(false);
   readonly contextError = signal(false);
   readonly selectedContext = signal('');
@@ -162,6 +166,8 @@ export class Support {
       });
       this.submission = null;
       form.reset();
+      this.selectContext('');
+      this.defaultCategory.set('technical');
       this.dialog().nativeElement.close();
       await this.router.navigate(['/t', tenant, 'support', ticket.id]);
     } catch (error) {
