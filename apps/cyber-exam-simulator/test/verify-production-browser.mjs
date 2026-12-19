@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { resolveCname } from 'node:dns/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { chromium } from 'playwright';
+import { PDFDocument } from 'pdf-lib';
 import { verifiedPrimaryEmail } from '../server/production-identity.mjs';
 
 const origin = 'https://exam.acceleratorsdk.com';
@@ -476,6 +478,116 @@ async function verifyScoredProgress(context, authorization, page, tenant) {
   }
 }
 
+async function verifyReadinessReports(context, authorization, page, tenant) {
+  const request = sampleRequester(context, authorization, tenant);
+  const track = 'comptia-cloud';
+  const title = 'CompTIA Cloud+';
+  const history = await request('history');
+  assert.ok(!history.some(attempt => attempt.status === 'active'), 'Fixture learner already has an active exam');
+  const before = await request('readiness');
+  assert.equal(before.eligible, true);
+  const priorCount = before.counts.find(item => item.track === track)?.count ?? 0;
+  const count = Math.max(1, before.required - priorCount);
+  assert.ok(count <= 3);
+  let active;
+  let source;
+  let stage = 'submitting short qualifying exams';
+  try {
+    for (let exam = 0; exam < count; exam++) {
+      active = await request('start', { track, mode: 'exam' });
+      assert.match(active.id, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+      console.log(`Readiness smoke attempt: ${tenant} ${active.id}`);
+      assert.equal(active.status, 'active');
+      assert.equal(active.count, 5);
+      for (let index = 0; index < active.count; index++) {
+        active = await request('attempt', { id: active.id, revision: active.revision, operation: 'answer', value: 0 });
+        if (index + 1 < active.count) {
+          active = await request('attempt', { id: active.id, revision: active.revision, operation: 'move', value: index + 1 });
+        }
+      }
+      active = await request('attempt', { id: active.id, revision: active.revision, operation: 'submit' });
+      assert.equal(active.status, 'submitted');
+      source = active.id;
+      console.log(`Readiness smoke submitted: ${tenant} ${source}`);
+      active = undefined;
+    }
+    stage = 'validating the saved certification and global snapshots';
+    const after = await request('readiness');
+    const report = after.reports.find(item => item.id === source);
+    assert.ok(report);
+    assert.equal(report.track, track);
+    assert.equal(report.snapshot.period, 'Latest 3 submitted exams');
+    assert.equal(report.snapshot.attemptCount, before.required);
+    assert.equal(report.snapshot.global.all.period, 'All history');
+    assert.equal(report.snapshot.global.recent.period, 'Last 30 days');
+    console.log(`Readiness smoke report: ${tenant} ${report.id}`);
+
+    for (const {name, width, height} of [
+      {name: 'Desktop', width: 1180, height: 734},
+      {name: 'iPad', width: 820, height: 1094},
+      {name: 'Phone', width: 390, height: 844}
+    ]) {
+      await page.setViewportSize({width, height});
+      await page.goto(`${origin}/t/${tenant}/readiness`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('heading', {name: 'Readiness reports', exact: true}).waitFor();
+      for (const {variant, label, summary} of [
+        {variant: 'certification', label: title, summary: report.snapshot},
+        {variant: 'all', label: 'All certifications', summary: report.snapshot.global.all},
+        {variant: 'recent', label: 'All certifications', summary: report.snapshot.global.recent}
+      ]) {
+        const card = page.locator(`article[aria-labelledby="readiness-title-${report.id}-${variant}"]`);
+        stage = `checking the ${variant} report on ${name}`;
+        await card.getByRole('heading', {name: label, exact: true}).waitFor();
+        assert.deepEqual(await card.locator('.readiness-stats dd').allTextContents(), [
+          summary.readiness, `${summary.average}%`, String(summary.attemptCount), String(summary.questions)
+        ]);
+        assert.equal(await card.getByText(summary.period, {exact: true}).count(), 1);
+        assert.equal(await card.getByText(summary.trend, {exact: true}).count(), 1);
+        await card.getByRole('button', {name: 'View details', exact: true}).click();
+        await card.getByRole('heading', {name: 'Domain performance', exact: true}).waitFor();
+        await card.getByText(summary.domains[0].domain, {exact: true}).waitFor();
+
+        stage = `viewing the ${variant} PDF on ${name}`;
+        const view = card.getByRole('link', {name: 'View PDF', exact: true});
+        const url = new URL(await view.getAttribute('href'), origin).href;
+        const filename = `readiness-${variant}-${report.id}.pdf`;
+        const [popup, inline] = await Promise.all([
+          page.waitForEvent('popup'),
+          context.waitForEvent('response', response => response.url() === url),
+          view.click()
+        ]);
+        assert.equal(inline.status(), 200);
+        assert.match(await inline.headerValue('content-type'), /^application\/pdf/);
+        assert.equal(await inline.headerValue('content-disposition'), `inline; filename="${filename}"`);
+        await popup.close();
+
+        stage = `downloading the ${variant} PDF on ${name}`;
+        const [download] = await Promise.all([
+          page.waitForEvent('download'),
+          card.getByRole('link', {name: 'Download PDF', exact: true}).click()
+        ]);
+        assert.equal(download.suggestedFilename(), filename);
+        assert.equal(await download.failure(), null);
+        const pdf = await PDFDocument.load(await readFile(await download.path()));
+        assert.equal(pdf.getTitle(), `${label} readiness report`);
+        await card.getByRole('button', {name: 'Hide details', exact: true}).click();
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      console.log(`${name} ${width}×${height}: certification, global history and global 30-day reports matched saved data; details, inline PDF and PDF download passed.`);
+    }
+  } catch (error) {
+    console.error(`Readiness check failed while ${stage} (${networkCode(error)}).`);
+    throw error;
+  } finally {
+    if (active?.status === 'active') {
+      const current = await request('attempt?id=' + active.id);
+      if (current.status === 'active') {
+        await request('attempt', {id: current.id, revision: current.revision, operation: 'abandon'});
+      }
+    }
+  }
+}
+
 async function verifyFreeSamples(context, authorization, tenant, { checkPaidDenial = false, checkout = false } = {}) {
   const request = sampleRequester(context, authorization, tenant);
   const catalog = await request('catalog');
@@ -661,29 +773,33 @@ async function main() {
     const samples = process.env.EXAM_RUN_FREE_SAMPLES === 'true';
     const resume = process.env.EXAM_RUN_RESUME_EXAM === 'true';
     const scoredProgress = process.env.EXAM_RUN_SCORED_PROGRESS === 'true';
+    const readinessReports = process.env.EXAM_RUN_READINESS_REPORTS === 'true';
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, resume, scoredProgress, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, scoredProgress, readinessReports, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
       return await verifySupportMail(browser, clerk, frontend, live);
     }
     let passed = true;
-    for (const account of (resume || scoredProgress) ? accounts.slice(0, 1) : accounts) {
+    const fixtureAccounts = readinessReports ? accounts.filter(account => account.tenant === 'basic-lab')
+      : (resume || scoredProgress) ? accounts.slice(0, 1) : accounts;
+    for (const account of fixtureAccounts) {
       const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
       if (data.length !== 1 || !data[0].emailAddresses.some(address => address.emailAddress === account.email)) {
         console.error(`${account.tenant}: existing Clerk smoke account was not found.`);
         passed = false;
         continue;
       }
-      const learnerOnly = resume || scoredProgress || samples || publicCheckout || customerPortal || bankCanary || rollout;
+      const learnerOnly = resume || scoredProgress || readinessReports || samples || publicCheckout || customerPortal || bankCanary || rollout;
       const learnerEntry = publicCheckout || customerPortal ? { ...accessPaths[0], route: 'billing' } : accessPaths[0];
       for (const entry of learnerOnly ? [learnerEntry] : accessPaths) {
         const exercise = learnerOnly ? async (context, auth, page) => {
           if (resume) return verifyExamResume(context, auth, page, account.tenant);
           if (scoredProgress) return verifyScoredProgress(context, auth, page, account.tenant);
+          if (readinessReports) return verifyReadinessReports(context, auth, page, account.tenant);
           if (customerPortal) return verifyCustomerPortal(context, auth, page, account);
           if (bankCanary && account.tenant === 'basic-lab') {
             return verifySubscriberBanks(context, auth, account.tenant);
