@@ -23,18 +23,29 @@ export async function certificationRoster(client, tenant, policy, query, { produ
   const email = production ? 'NULL::text' : 'i.email';
   const invitationJoin = production ? ''
     : 'LEFT JOIN simulator_learner_invitation i ON (i.tenant, i.learner) = (m.tenant, m.learner)';
+  const productionJoin = production
+    ? 'JOIN simulator_production_access p ON (p.tenant, p.learner_id) = (m.tenant, m.learner) AND p.revoked_at IS NULL'
+    : '';
   const { rows: [result] } = await client.query(`
     WITH enrollment AS MATERIALIZED (
       SELECT m.learner AS id, ${name} AS name, ${email} AS email, b.paid_through AS "paidThrough",
-        COALESCE(${paidAccessPredicate}, false) AS entitled
+        COALESCE(${paidAccessPredicate}, false) AS entitled,
+        (COALESCE(a.state, 'active') = 'active'
+          AND (a.access_through IS NULL OR a.access_through >= (now() AT TIME ZONE 'UTC')::date)) AS enabled,
+        COALESCE(a.restrictions -> $12 ? 'exam', false) AS "examBlocked",
+        COALESCE(a.restrictions -> $12 ? 'study', false) AS "studyBlocked",
+        ($4::boolean AND ($12 <> 'comptia-network' OR a.membership IS DISTINCT FROM 'trial')) AS "studyIncluded"
       FROM simulator_membership m
+      ${productionJoin}
       ${invitationJoin}
+      LEFT JOIN simulator_learner_access a ON (a.tenant, a.learner) = (m.tenant, m.learner)
       LEFT JOIN simulator_billing b ON $7::boolean AND (b.tenant, b.learner) = (m.tenant, m.learner)
         AND b.live_mode = $8
       WHERE m.tenant = $1
         AND ($2::text IS NULL OR strpos(lower(concat_ws(' ', ${name}, ${email}, m.learner::text)), $2) > 0)
     ), roster AS (
-      SELECT *, ($3::boolean OR $4::boolean OR (entitled AND ($5::boolean OR $6::boolean))) AS "hasAccess"
+      SELECT *, (enabled AND ((NOT "examBlocked" AND ($3::boolean OR (entitled AND $5::boolean)))
+        OR (NOT "studyBlocked" AND ("studyIncluded" OR (entitled AND $6::boolean))))) AS "hasAccess"
       FROM enrollment
     ), selected AS (
       SELECT * FROM roster
@@ -47,12 +58,12 @@ export async function certificationRoster(client, tenant, policy, query, { produ
       COALESCE((SELECT jsonb_agg(selected ORDER BY id) FROM selected), '[]'::jsonb) AS items
   `, [tenant, search?.trim().toLowerCase() || null, rules.exam, rules.study,
     Boolean(paid?.exam), Boolean(paid?.study), Boolean(paid), process.env.VERCEL_ENV === 'production',
-    access, before?.replace(/^1:/, '') ?? null, format === 'csv' ? null : pageSize + 1]);
-  const items = result.items.map(({ id, name, email, paidThrough, entitled }) => ({
-    id, name, email, exam: rules.exam, study: rules.study,
-    ...(paid && { subscription: { exam: paid.exam && entitled, study: paid.study && entitled } }),
-    examAccess: modeAccess(rules.exam, paid?.exam, entitled, paidThrough),
-    studyAccess: modeAccess(rules.study, paid?.study, entitled, paidThrough),
+    access, before?.replace(/^1:/, '') ?? null, format === 'csv' ? null : pageSize + 1, track]);
+  const items = result.items.map(({ id, name, email, paidThrough, entitled, enabled, examBlocked, studyBlocked, studyIncluded }) => ({
+    id, name, email, exam: enabled && !examBlocked && rules.exam, study: enabled && !studyBlocked && studyIncluded,
+    ...(paid && { subscription: { exam: enabled && !examBlocked && paid.exam && entitled, study: enabled && !studyBlocked && paid.study && entitled } }),
+    examAccess: enabled && !examBlocked ? modeAccess(rules.exam, paid?.exam, entitled, paidThrough) : 'Blocked',
+    studyAccess: enabled && !studyBlocked ? modeAccess(studyIncluded, paid?.study, entitled, paidThrough) : 'Blocked',
     subscriptionExpiresAt: paidThrough
   }));
   if (format === 'csv') return { csv: rosterCsv(items) };

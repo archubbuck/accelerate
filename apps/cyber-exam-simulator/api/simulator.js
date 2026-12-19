@@ -1,9 +1,13 @@
+import { createClerkClient } from '@clerk/backend';
+import { randomUUID } from 'node:crypto';
 import { billingAvailable, billingStatus, hasPaidExamAccess, startBilling } from '../server/billing.mjs';
 import { certificationRoster } from '../server/certification-roster.mjs';
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { createFeedback, learnerFeedbackItem, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
 import { assignSupportTicket, latestAssignment } from '../server/support-assignment.mjs';
-import { acceptInvitation, directory, inviteDigest, issueInvitation } from '../server/learner-invitations.mjs';
+import { acceptInvitation, cancelInvitation, inviteDigest, issueInvitation } from '../server/learner-invitations.mjs';
+import { directory, updateUser, userAudit, userDetails } from '../server/user-management.mjs';
+import { accessPolicy, hasLearnerAccess, readLearnerAccess } from '../server/learner-access.mjs';
 import { adminSummary } from '../server/admin.mjs';
 import { scoped } from '../server/database.mjs';
 import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal, staffPermissions, staffRoster } from '../server/session.mjs';
@@ -13,7 +17,7 @@ import { saveReadiness, readiness, progress, loadReadinessReport } from '../serv
 import { RequestError, changeAttempt, history, loadAttempt, present, startAttempt } from '../server/attempts.mjs';
 import { deliverSupportMail } from '../server/support-mail.mjs';
 import { prepareSupportCanary } from '../server/production-support-canary.mjs';
-import { productionIdentityConfig, productionMembership, productionPrincipal, resolveVerifiedLearnerEmail } from '../server/production-identity.mjs';
+import { productionIdentityConfig, productionMembership, productionPrincipal, resolveVerifiedLearnerEmail, verifiedPrimaryEmail } from '../server/production-identity.mjs';
 import {
   createSupportTicket, loadSupportTicket, prepareLiveSupportReply, supportContext, supportHistory, supportQueue, updateSupportTicket
 } from '../server/support.mjs';
@@ -32,7 +36,6 @@ export default async function handler(req, res) {
     const { tenant, action } = req.query;
     if (typeof tenant !== 'string' || !Object.hasOwn(tenants, tenant)) throw new RequestError(404, 'Organization unavailable.');
     const settings = tenants[tenant];
-    const policy = policyFor(settings);
     if (production && req.headers.host !== new URL(production.origin).host) {
       throw new RequestError(403, 'Request origin is unavailable.');
     }
@@ -44,16 +47,20 @@ export default async function handler(req, res) {
       if (!req.headers['content-type']?.startsWith('application/json')) throw new RequestError(415, 'Send JSON.');
     }
     const principal = production ? await productionPrincipal(req.headers, tenant, production) : null;
-    const learner = production ? principal?.learner : readSession(req.headers.cookie, tenant);
+    const previewLearner = production ? null : readSession(req.headers.cookie, tenant);
+    const enrolledLearner = production ? principal?.learner : previewLearner;
+    const learnerSettings = enrolledLearner
+      ? await scoped(tenant, enrolledLearner, client => readLearnerAccess(client, enrolledLearner)) : null;
+    const learner = hasLearnerAccess(learnerSettings) ? enrolledLearner : null;
+    const policy = learner ? accessPolicy(settings, learnerSettings) : policyFor(settings);
     const identityStaff = production ? (principal?.staff ? {
-      id: principal.staff, permissions: principal.admin
-        ? staffPermissions.admin.filter(permission => permission !== 'admin.users.invite')
-        : ['support.read', 'support.update']
+      id: principal.staff, permissions: principal.admin ? staffPermissions.admin : ['support.read', 'support.update']
     } : null) : readStaffPrincipal(req.headers.cookie, tenant);
     if (req.method === 'GET' && action === 'catalog') {
       const entitled = learner && await scoped(tenant, learner, hasPaidExamAccess);
       return res.json({
-        ...settings, policy, tracks: catalogFor(policy, entitled, Boolean(production && entitled)), signedIn: Boolean(learner), billingAvailable: billingAvailable(),
+        ...settings, grants: policy.grants ?? settings.grants, policy: policyFor({ grants: policy.grants ?? settings.grants }),
+        tracks: catalogFor(policy, entitled, Boolean(production && entitled)), signedIn: Boolean(learner), billingAvailable: billingAvailable(),
         adminWorkspace: identityStaff?.permissions.includes('admin.dashboard.read') ?? false,
         staffPermissions: identityStaff?.permissions ?? [],
         ...(production && { publishableKey: production.publishableKey, identitySignedIn: Boolean(principal) })
@@ -61,6 +68,7 @@ export default async function handler(req, res) {
     }
     if (req.method === 'POST' && action === 'session') {
       if (production) throw new RequestError(404, 'Endpoint unavailable.');
+      if (previewLearner && !learner) throw new RequestError(403, 'Your learner access is unavailable.');
       if (!learner) {
         const session = newSession(tenant, Boolean(process.env.VERCEL));
         await scoped(tenant, session.learner, client =>
@@ -90,9 +98,6 @@ export default async function handler(req, res) {
         return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
       }
     }
-    if (production && (action === 'accept-invitation' || (action === 'admin-users' && req.method === 'POST'))) {
-      throw new RequestError(404, 'Endpoint unavailable.');
-    }
     if (action === 'certification-roster') {
       if (req.method !== 'GET') throw new RequestError(405, 'This roster is read-only.');
       const staff = staffContext(identityStaff, 'admin.certifications.read');
@@ -107,14 +112,48 @@ export default async function handler(req, res) {
     }
     if (action === 'admin-users') {
       if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');
-      const staff = staffContext(identityStaff, req.method === 'POST' ? 'admin.users.invite' : 'admin.users.read');
-      return res.json(await scoped(tenant, '', client => req.method === 'POST'
-        ? issueInvitation(client, tenant, staff.id, req.body ?? {})
-        : directory(client, req.query, { enrolledOnly: Boolean(production) }), { directoryAdmin: staff.id }));
+      const body = req.body ?? {};
+      const permission = req.method === 'GET' ? 'admin.users.read'
+        : body.operation === 'update' ? 'admin.users.manage' : 'admin.users.invite';
+      const staff = staffContext(identityStaff, permission);
+      const clerk = production ? createClerkClient({ secretKey: production.secretKey }) : undefined;
+      return res.json(await scoped(tenant, '', async client => {
+        if (req.method === 'GET') {
+          if (req.query.id == null) return directory(client, req.query, clerk);
+          if (req.query.audit === 'invitation') return { audit: await userAudit(client, req.query.id) };
+          return userDetails(client, req.query.id, settings, clerk);
+        }
+        switch (body.operation) {
+          case 'update':
+            await updateUser(client, tenant, settings, staff.id, body, Boolean(production));
+            return { saved: true };
+          case 'cancel-invitation':
+            await cancelInvitation(client, tenant, staff.id, body.id);
+            return { saved: true };
+          case undefined:
+          case 'invite':
+            return issueInvitation(client, tenant, staff.id, body, clerk);
+          default:
+            throw new RequestError(400, 'Choose an available user action.');
+        }
+      }, { directoryAdmin: staff.id, rosterAdmin: staff.id }));
     }
     if (req.method === 'POST' && action === 'accept-invitation') {
-      if (learner) throw new RequestError(409, 'Open the invitation in a private browser window to keep your current learner session.');
       const digest = inviteDigest(req.body?.token);
+      if (production) {
+        if (!principal) throw new RequestError(401, 'Sign in with the email that received the invitation.');
+        if (principal.learner || principal.staff) throw new RequestError(409, 'This account already belongs to this tenant.');
+        const clerk = createClerkClient({ secretKey: production.secretKey });
+        const user = await clerk.users.getUser(principal.subject);
+        const email = user.id === principal.subject ? verifiedPrimaryEmail(user) : null;
+        if (!email) throw new RequestError(403, 'Verify your primary email before accepting the invitation.');
+        const invitedLearner = randomUUID();
+        await scoped(tenant, invitedLearner,
+          client => acceptInvitation(client, tenant, invitedLearner, digest, { subject: principal.subject, email }),
+          { inviteClaim: digest, identitySubject: principal.subject });
+        return res.json({ signedIn: true });
+      }
+      if (previewLearner) throw new RequestError(409, 'Open the invitation in a private browser window to keep your current learner session.');
       const session = newSession(tenant, Boolean(process.env.VERCEL));
       await scoped(tenant, session.learner, client => acceptInvitation(client, tenant, session.learner, digest),
         { inviteClaim: digest });
@@ -236,12 +275,12 @@ export default async function handler(req, res) {
       if (req.method === 'POST' && action === 'support-tickets') {
         return createSupportTicket(client, tenant, learner, req.body ?? {}, canary);
       }
-      if (req.method === 'GET' && action === 'attempt') return present(await loadAttempt(client, req.query.id));
+      if (req.method === 'GET' && action === 'attempt') return present(await loadAttempt(client, req.query.id, { policy }));
       if (req.method === 'POST' && action === 'start') {
         return startAttempt(client, tenant, learner, policy, req.body ?? {});
       }
       if (req.method === 'POST' && action === 'attempt') {
-        const result = await changeAttempt(client, req.body ?? {});
+        const result = await changeAttempt(client, req.body ?? {}, policy);
         if (policy.readiness && req.body?.operation === 'submit' && result.status === 'submitted') {
           await saveReadiness(client, tenant, learner, result.track, result.id);
         }

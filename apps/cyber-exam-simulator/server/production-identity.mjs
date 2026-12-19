@@ -1,6 +1,7 @@
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { tenants } from './catalog.mjs';
 import { scoped } from './database.mjs';
+import { hasLearnerAccess } from './learner-access.mjs';
 
 export function productionIdentityConfig(env = process.env) {
   if (env.VERCEL_ENV !== 'production' || env.EXAM_PRODUCTION_AUTH_ENABLED !== '1') return null;
@@ -41,10 +42,15 @@ export async function verifiedProductionSubject(headers, config, verify = verify
 
 export async function productionMembership(tenant, subject) {
   const { rows: [membership] } = await scoped(tenant, '', client => client.query(`
-    SELECT learner_id, support_staff_id, is_admin FROM simulator_production_access WHERE subject = $1
+    SELECT identity.learner_id, identity.support_staff_id, identity.is_admin,
+      COALESCE(access.state, 'active') AS state, access.access_through::text AS "accessThrough"
+    FROM simulator_production_access identity
+    LEFT JOIN simulator_learner_access access
+      ON (access.tenant, access.learner) = (identity.tenant, identity.learner_id)
+    WHERE identity.subject = $1
   `, [subject]), { identitySubject: subject });
   return {
-    learner: membership?.learner_id ?? null,
+    learner: hasLearnerAccess(membership) ? membership.learner_id : null,
     staff: membership?.support_staff_id ?? null,
     admin: membership?.is_admin === true
   };

@@ -104,7 +104,9 @@ export async function startAttempt(client, tenant, learner, policy, body) {
     const { rows: [active] } = await client.query(
       "SELECT * FROM simulator_attempt WHERE mode = 'exam' AND status = 'active' FOR UPDATE"
     );
-    if (active && active.id !== replaceId) {
+    const activeRules = active && trackPolicy(policy, active.track, active.requires_subscription ? 'subscription' : 'free',
+      active.requires_subscription);
+    if (activeRules?.exam && active.id !== replaceId) {
       if (active.track !== track || active.requires_subscription !== requiresSubscription) throw new RequestError(409, 'Resume or abandon your active exam in its certification before starting this one.');
       if (active.requires_subscription) await requireSubscription(client);
       return present(active);
@@ -131,7 +133,7 @@ async function requireSubscription(client) {
   if (!await hasPaidExamAccess(client)) throw new RequestError(403, 'A subscription is required for this certification.');
 }
 
-export async function loadAttempt(client, id) {
+export async function loadAttempt(client, id, { policy, abandoning = false } = {}) {
   if (typeof id !== 'string' || !uuid.test(id)) throw new RequestError(404, 'Attempt unavailable.');
   const { rows } = await client.query('SELECT * FROM simulator_attempt WHERE id = $1 FOR UPDATE', [id]);
   if (!rows.length) throw new RequestError(404, 'Attempt unavailable.');
@@ -142,11 +144,15 @@ export async function loadAttempt(client, id) {
       revision = revision + 1 WHERE id = $1 RETURNING *`, [id]);
     return result.rows[0];
   }
+  if (policy && attempt.status === 'active' && !abandoning &&
+    !trackPolicy(policy, attempt.track, attempt.requires_subscription ? 'subscription' : 'free', attempt.requires_subscription)?.[attempt.mode]) {
+    throw new RequestError(403, 'This practice mode is unavailable for your membership.');
+  }
   return attempt;
 }
 
-export async function changeAttempt(client, body) {
-  const attempt = await loadAttempt(client, body.id);
+export async function changeAttempt(client, body, policy) {
+  const attempt = await loadAttempt(client, body.id, { policy, abandoning: body.operation === 'abandon' });
   if (attempt.status !== 'active') return present(attempt);
   if (body.revision !== attempt.revision) throw new RequestError(409, 'The attempt changed. Reopen it to continue.');
   const question = attempt.questions[attempt.cursor];

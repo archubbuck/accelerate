@@ -131,3 +131,9 @@ Run `npm run verify:roster` with the Preview origin, optional access cookie, and
 
 
 The certification access roster counts all learners matching the current certification and search, with **Has access** defined as access to either timed exams or study. Export CSV applies the same filters to the full result set. Expand **View learner** to see the reason for each mode and the subscription expiration when available.
+
+### User management
+
+Apply `db/022-user-management.sql` as the schema owner before deploying this version. Production invitations use `EXAM_SESSION_SECRET` (at least 32 random characters) for shareable links and require a Clerk account with the invited verified primary email. The app does not email invitation links. Existing preview invitations keep their current behavior.
+
+Tenant administrators can search people and invitations, view Clerk identity dates, manage the learner's tenant display name, membership, access date and certification restrictions, and view the audit entries for the record. The learner permission does not grant access to this workspace. Support and admin identities are protected from learner-management edits. Removing access preserves the learner's attempts and other tenant memberships, and can be reversed in the same workspace. Certification restrictions apply to both included and subscription practice. Stripe controls paid billing independently.
