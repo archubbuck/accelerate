@@ -333,6 +333,149 @@ async function verifyExamResume(context, authorization, page, tenant) {
   }
 }
 
+async function verifyScoredProgress(context, authorization, page, tenant) {
+  const dashboard = `${origin}/t/${tenant}`;
+  const api = `${origin}/api/v1/tenants/${tenant}`;
+  const trackName = 'ISC2 Certified in Cybersecurity';
+  const request = sampleRequester(context, authorization, tenant);
+  const history = await request('history');
+  assert.ok(!history.some(attempt => attempt.status === 'active'), 'Fixture learner already has an active exam');
+  const before = (await request('progress')).all;
+  const count = before.completed ? 1 : 2;
+  assert.ok(before.completed + count <= 200, 'Fixture history exceeds the progress reporting window');
+  const created = [];
+  const submitted = [];
+  let latestAuthorization = authorization;
+  let stage = 'opening the practice catalog';
+  try {
+    for (let exam = 0; exam < count; exam++) {
+      stage = `starting test attempt ${exam + 1}`;
+      await page.goto(dashboard, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('link', { name: 'Browse practice exams', exact: true }).click();
+      await page.getByRole('button', { name: `Start exam for ${trackName}`, exact: true }).click();
+      const [startResponse] = await Promise.all([
+        page.waitForResponse(response => response.url() === api + '/start' && response.request().method() === 'POST'),
+        page.getByRole('button', { name: 'Begin exam', exact: true }).click()
+      ]);
+      assert.equal(startResponse.status(), 200);
+      const attempt = await startResponse.json();
+      assert.match(attempt.id, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+      created.push(attempt.id);
+      console.log(`Scored progress smoke attempt: ${tenant} ${attempt.id}`);
+      assert.equal(attempt.status, 'active');
+      assert.equal(attempt.mode, 'exam');
+      assert.equal(attempt.track, 'isc2-cc');
+      latestAuthorization = await startResponse.request().headerValue('authorization') ?? latestAuthorization;
+
+      stage = `answering test attempt ${exam + 1}`;
+      for (let question = 0; question < attempt.count; question++) {
+        await page.getByText(`Question ${question + 1} of ${attempt.count}`, { exact: true }).waitFor();
+        await page.getByRole('group', { name: 'Answer choices', exact: true }).getByRole('button').first().click();
+        await page.getByText('Answer recorded.', { exact: true }).waitFor();
+        if (question + 1 < attempt.count) await page.getByRole('button', { name: 'Next', exact: true }).click();
+      }
+
+      stage = `submitting test attempt ${exam + 1}`;
+      await page.getByRole('button', { name: 'Finish exam', exact: true }).click();
+      const [submitResponse] = await Promise.all([
+        page.waitForResponse(response => response.url() === api + '/attempt' && response.request().method() === 'POST' &&
+          response.request().postDataJSON()?.operation === 'submit'),
+        page.getByRole('button', { name: 'Submit exam', exact: true }).click()
+      ]);
+      latestAuthorization = await submitResponse.request().headerValue('authorization') ?? latestAuthorization;
+      assert.equal(submitResponse.status(), 200);
+      const result = await submitResponse.json();
+      assert.equal(result.id, attempt.id);
+      assert.equal(result.status, 'submitted');
+      assert.ok(Number.isInteger(result.score));
+      submitted.push(result);
+      await page.getByRole('heading', { name: 'Exam results', exact: true }).waitFor();
+      console.log(`Scored progress smoke submitted: ${tenant} ${result.id} ${result.score}/${result.count}`);
+    }
+
+    stage = 'checking persisted scores and chart data';
+    const after = (await sampleRequester(context, latestAuthorization, tenant)('progress')).all;
+    assert.equal(after.completed, before.completed + count);
+    const latest = submitted.at(-1);
+    const latestScore = Math.round(latest.score * 100 / latest.count);
+    assert.equal(after.latest, latestScore);
+    assert.equal(after.attempts[0].id, latest.id);
+    assert.ok(after.attempts.length >= 2);
+    const examMonths = submitted.map(attempt => attempt.finishedAt.slice(0, 7));
+    for (const month of new Set(examMonths)) {
+      const beforeCount = before.months.find(item => item.month === month)?.count ?? 0;
+      const afterCount = after.months.find(item => item.month === month)?.count ?? 0;
+      assert.equal(afterCount, beforeCount + examMonths.filter(item => item === month).length);
+    }
+    const latestMonth = after.months.at(-1);
+
+    const viewports = [
+      { name: 'Desktop', width: 1180, height: 734 },
+      { name: 'iPad', width: 820, height: 1094 },
+      { name: 'Phone', width: 390, height: 844 }
+    ];
+    for (const { name, width, height } of viewports) {
+      stage = `comparing populated progress on ${name}`;
+      await page.setViewportSize({ width, height });
+      const snapshots = [];
+      for (const path of ['', '/progress']) {
+        await page.goto(dashboard + path, { waitUntil: 'domcontentloaded' });
+        const layout = page.locator('.progress-dashboard');
+        const stats = layout.locator('.progress-stats dd');
+        await stats.first().waitFor();
+        const trend = layout.locator('.progress-trend');
+        const monthly = layout.locator('.progress-monthly');
+        await trend.locator('svg').waitFor();
+        await monthly.locator('svg').waitFor();
+        assert.ok(await trend.locator('svg circle').count() >= 2);
+        assert.ok(await monthly.locator('svg rect').count() >= 1);
+        const statsText = await stats.allTextContents();
+        assert.deepEqual(statsText.slice(0, 4), [
+          String(after.completed), `${after.average}%`, `${after.best}%`, `${latestScore}%`
+        ]);
+        const trendRows = await trend.locator('tbody tr').allTextContents();
+        assert.equal(trendRows.length, after.attempts.length);
+        assert.deepEqual(await trend.locator('tbody tr:last-child td').allTextContents(), [
+          String(latestScore), String(after.attempts[0].accuracy)
+        ]);
+        assert.deepEqual(await monthly.locator('tbody tr:last-child td').allTextContents(), [String(latestMonth.count)]);
+        const activity = layout.getByRole('region', { name: 'Recent exam activity', exact: true });
+        const row = activity.locator('.history-row').first();
+        assert.match(await row.innerText(), new RegExp(`· ${latestScore}%`));
+        snapshots.push({
+          stats: statsText,
+          trend: trendRows,
+          monthly: await monthly.locator('tbody tr').allTextContents(),
+          activity: await activity.locator('.history-row').allTextContents()
+        });
+
+        const [review] = await Promise.all([
+          page.waitForResponse(response => response.url() === api + '/attempt?id=' + latest.id && response.request().method() === 'GET'),
+          row.getByRole('button', { name: /Review exam for ISC2 Certified in Cybersecurity/ }).click()
+        ]);
+        latestAuthorization = await review.request().headerValue('authorization') ?? latestAuthorization;
+        assert.equal(review.status(), 200);
+        assert.equal((await review.json()).id, latest.id);
+        await page.getByRole('heading', { name: 'Exam results', exact: true }).waitFor();
+      }
+      assert.deepEqual(snapshots[0], snapshots[1]);
+      console.log(`${name} ${width}×${height}: Dashboard and Progress matched populated scores, both rendered charts, and recent activity for the same scored attempt.`);
+    }
+  } catch (error) {
+    console.error(`Scored progress check failed while ${stage} (${networkCode(error)}).`);
+    throw error;
+  } finally {
+    const cleanup = sampleRequester(context, latestAuthorization, tenant);
+    for (const id of created) {
+      if (submitted.some(attempt => attempt.id === id)) continue;
+      const current = await cleanup('attempt?id=' + id);
+      if (current.status === 'active') {
+        await cleanup('attempt', { id, revision: current.revision, operation: 'abandon' });
+      }
+    }
+  }
+}
+
 async function verifyFreeSamples(context, authorization, tenant, { checkPaidDenial = false, checkout = false } = {}) {
   const request = sampleRequester(context, authorization, tenant);
   const catalog = await request('catalog');
@@ -517,28 +660,30 @@ async function main() {
     const bankCanary = process.env.EXAM_RUN_BANK_CANARY === 'true';
     const samples = process.env.EXAM_RUN_FREE_SAMPLES === 'true';
     const resume = process.env.EXAM_RUN_RESUME_EXAM === 'true';
+    const scoredProgress = process.env.EXAM_RUN_SCORED_PROGRESS === 'true';
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, resume, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, scoredProgress, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
       return await verifySupportMail(browser, clerk, frontend, live);
     }
     let passed = true;
-    for (const account of resume ? accounts.slice(0, 1) : accounts) {
+    for (const account of (resume || scoredProgress) ? accounts.slice(0, 1) : accounts) {
       const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
       if (data.length !== 1 || !data[0].emailAddresses.some(address => address.emailAddress === account.email)) {
         console.error(`${account.tenant}: existing Clerk smoke account was not found.`);
         passed = false;
         continue;
       }
-      const learnerOnly = resume || samples || publicCheckout || customerPortal || bankCanary || rollout;
+      const learnerOnly = resume || scoredProgress || samples || publicCheckout || customerPortal || bankCanary || rollout;
       const learnerEntry = publicCheckout || customerPortal ? { ...accessPaths[0], route: 'billing' } : accessPaths[0];
       for (const entry of learnerOnly ? [learnerEntry] : accessPaths) {
         const exercise = learnerOnly ? async (context, auth, page) => {
           if (resume) return verifyExamResume(context, auth, page, account.tenant);
+          if (scoredProgress) return verifyScoredProgress(context, auth, page, account.tenant);
           if (customerPortal) return verifyCustomerPortal(context, auth, page, account);
           if (bankCanary && account.tenant === 'basic-lab') {
             return verifySubscriberBanks(context, auth, account.tenant);
