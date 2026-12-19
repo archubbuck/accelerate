@@ -182,33 +182,16 @@ button.secondary, button.answer { color: var(--acc-text); }
 .result-stats dt { color: var(--acc-muted); font-size: .9rem; }
 .result-stats dd { margin: .25rem 0 0; font-weight: 650; }
 
-.home-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 1rem;
-}
 .practice-panel {
+  margin-top: 2.25rem;
   border-color: #6b527f;
   background: linear-gradient(125deg, #322353, var(--acc-surface));
 }
-.practice-panel h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); }
+.practice-panel h2 { font-size: 1.45rem; }
 .practice-panel .lede { margin-bottom: 1.25rem; }
-.progress-panel > h2 { margin-bottom: .75rem; }
-.home-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .75rem;
-  margin: 0 0 1rem;
-}
-.home-stats dt { font-size: .875rem; color: var(--acc-muted); }
-.home-stats dd { margin: .2rem 0 0; font-size: 1.4rem; font-weight: 700; }
 .home-catalog { margin-top: 2.25rem; }
 .catalog-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .65rem 1rem; }
 .catalog-heading h2 { margin: 0; font-size: 1.45rem; scroll-margin-block: 1.25rem; }
-
-@media (max-width: 41rem) {
-  .home-overview { grid-template-columns: minmax(0, 1fr); }
-}
 
 .session-setup { max-width: 40rem; margin-top: 1.25rem; }
 .session-setup input { margin-bottom: .5rem; }

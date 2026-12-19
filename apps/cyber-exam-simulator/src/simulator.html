@@ -28,6 +28,135 @@
           <a class="secondary-link" [routerLink]="['/t', tenant, 'support-queue']">Staff support</a>
         </div>
       } @else {
+        @if (view === 'progress' || (view === 'home' && !setup())) {
+          <h1 #progressHeading tabindex="-1">My progress</h1>
+          <label for="track-filter">Certification</label>
+          <select #filterInput id="track-filter" (change)="filter.set(filterInput.value)">
+            <option value="" [selected]="!filter()">All certifications</option>
+            @for (track of organization.tracks; track track.id) {
+              <option [value]="track.id" [selected]="filter() === track.id">{{ track.name }}</option>
+            }
+          </select>
+          @if (stats(); as data) {
+            @if (data.completed) {
+              <dl class="result-stats">
+                <div><dt>Completed exams</dt><dd>{{ data.completed }}</dd></div>
+                <div><dt>Passed</dt><dd>{{ data.passed }}</dd></div>
+                <div><dt>Below 70%</dt><dd>{{ data.completed - data.passed }}</dd></div>
+                <div><dt>Average score</dt><dd>{{ data.average }}%</dd></div>
+                <div><dt>Best score</dt><dd>{{ data.best }}%</dd></div>
+                <div><dt>Most recent score</dt><dd>{{ data.latest }}%</dd></div>
+                <div><dt>Questions answered</dt><dd>{{ data.answered }} of {{ data.questions }}</dd></div>
+                <div><dt>Correct responses</dt><dd>{{ data.correct }}</dd></div>
+                <div><dt>Incorrect responses</dt><dd>{{ data.answered - data.correct }}</dd></div>
+                <div><dt>All-question accuracy</dt><dd>{{ data.accuracy }}%</dd></div>
+                <div><dt>Flagged questions</dt><dd>{{ data.flags }}</dd></div>
+                <div><dt>Average completion time</dt><dd>{{ data.averageSeconds }} seconds</dd></div>
+              </dl>
+              <div class="grid progress-charts">
+                <section class="panel" aria-labelledby="trend-title">
+                  <h2 id="trend-title">Score and accuracy over time</h2>
+                  <p class="muted">
+                    @if (data.completed > data.attempts.length) { Last {{ data.attempts.length }} scored exams. }
+                    Score uses all questions. Answer accuracy uses answered questions.
+                  </p>
+                  <app-progress-chart class="progress-trend" unit="%" [options]="trendChart()" />
+                </section>
+                <section class="panel" aria-labelledby="monthly-title">
+                  <h2 id="monthly-title">Exam attempts by month</h2>
+                  <p class="muted">Submitted and expired exams by month (UTC).</p>
+                  <app-progress-chart class="progress-monthly" [options]="monthlyChart()" />
+                </section>
+              </div>
+              <div class="grid reporting">
+                <section class="panel">
+                  <h2 id="domain-performance-title">Domain strengths and weaknesses</h2>
+                  <p class="muted">Strong at 80% or higher, developing at 60–79%, and weak below 60%.</p>
+                  <table class="domain-performance" aria-labelledby="domain-performance-title">
+                    <thead><tr><th scope="col">Domain</th><th scope="col">Correct</th><th scope="col">Strength</th></tr></thead>
+                    <tbody>
+                      @for (item of data.domains; track item.domain) {
+                        @let strength = domainStrength(item.accuracy);
+                        <tr>
+                          <th scope="row">{{ item.domain }}</th>
+                          <td><strong>{{ item.accuracy }}%</strong><small>{{ item.correct }} of {{ item.total }}</small></td>
+                          <td><span class="domain-strength" [attr.data-strength]="strength">{{ strength }}</span></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </section>
+                <section class="panel" aria-labelledby="question-timing-title">
+                  <h2 id="question-timing-title">Question timing</h2>
+                  @if (data.timing.questionsTimed) {
+                    <p class="muted">Time recorded while an exam question is visible. Each question counts once per exam.</p>
+                    <dl class="timing-summary">
+                      <div><dt>Questions timed</dt><dd>{{ data.timing.questionsTimed }}</dd></div>
+                      <div><dt>Average per question</dt><dd>{{ questionDuration(data.timing.averageMilliseconds) }}</dd></div>
+                      <div><dt>Total recorded time</dt><dd>{{ questionDuration(data.timing.totalMilliseconds) }}</dd></div>
+                    </dl>
+                    <h3 class="timing-subheading">Slowest questions by average time</h3>
+                    <ul class="timing-questions" role="list">
+                      @for (item of data.timing.slowest; track item.track + ':' + item.id) {
+                        <li>
+                          <div>{{ item.prompt }}<small>{{ trackName(item.track) }} · {{ item.domain }}</small></div>
+                          <div><strong>{{ questionDuration(item.averageMilliseconds) }}</strong><small>{{ item.count }} {{ item.count === 1 ? 'exam' : 'exams' }}</small></div>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="muted">No question timing was recorded for these exams. Take a timed exam to see your pacing here.</p>
+                  }
+                </section>
+                <section class="panel">
+                  <h2>Study recommendations</h2>
+                  @if (data.domains[0]; as weakest) {
+                    @if (weakest.accuracy < 100) {
+                      <p>Start with {{ weakest.domain }}, your lowest-scoring domain.</p>
+                    } @else {
+                      <p>Try another practice session to expand your question coverage.</p>
+                    }
+                  }
+                  @if (data.missed.length) { <p>Review explanations for questions you missed before your next attempt.</p> }
+                  @if (data.completed < 3) { <p>Complete more exams to see how your scores change across attempts.</p> }
+                </section>
+                <section class="panel">
+                  <h2>Frequently missed questions</h2>
+                  @for (item of data.missed; track item.track + ':' + item.id) {
+                    <div class="history-row">
+                      <div>
+                        {{ item.prompt }}
+                        <div class="muted">{{ item.count }} missed @if (!filter()) { · {{ trackName(item.track) }} }</div>
+                      </div>
+                      <button #missedReviewButton type="button" class="secondary"
+                        [attr.aria-label]="'Review missed question · ' + item.prompt"
+                        (click)="openAttempt(item.attempt, item.id)" [disabled]="busy()">Review</button>
+                    </div>
+                  } @empty { <p class="muted">No missed questions.</p> }
+                </section>
+              </div>
+              <section class="panel" aria-labelledby="recent-activity-title">
+                <h2 id="recent-activity-title">Recent exam activity</h2>
+                @for (item of data.attempts.slice(0, 3); track item.id) {
+                  <div class="history-row">
+                    <div>
+                      <strong>{{ trackName(item.track) }}</strong>
+                      <div class="muted">{{ item.finishedAt | date:'medium' }} · {{ item.score }}%</div>
+                    </div>
+                    <button #recentReviewButton type="button" class="secondary"
+                      [attr.aria-label]="'Review exam for ' + trackName(item.track) + ' on ' + (item.finishedAt | date:'medium')"
+                      (click)="openAttempt(item.id)" [disabled]="busy()">Review</button>
+                  </div>
+                }
+                <a class="secondary-link" [routerLink]="['/t', tenant, 'exam-history']">Full exam history</a>
+              </section>
+            } @else { <p class="notice">Complete a timed exam to see your progress.</p> }
+          } @else if (busy()) {
+            <p role="status">Loading progress…</p>
+          } @else if (progressData()) {
+            <p class="notice">No completed exams for this certification yet.</p>
+          }
+        }
         @if (view === 'home') {
           @if (setup(); as session) {
             @let track = session.track;
@@ -71,31 +200,16 @@
               }
             </section>
           } @else {
-            <div class="home-overview">
-              <section class="panel practice-panel" aria-labelledby="practice-heading">
-                <h1 id="practice-heading">Your practice</h1>
-                @if (activeExam(); as active) {
-                  <p class="lede">{{ trackName(active.track) }} · {{ active.count }} questions</p>
-                  <button type="button" (click)="openAttempt(active.id)" [disabled]="busy()">Resume exam</button>
-                } @else {
-                  <p class="lede">Choose a certification to study or take a timed exam.</p>
-                  <button type="button" (click)="certificationsHeading.focus()" [disabled]="busy()">Start practicing</button>
-                }
-              </section>
-              <section class="panel progress-panel" aria-labelledby="summary-heading">
-                <h2 id="summary-heading">Your progress</h2>
-                @if (progressData()?.all; as summary) {
-                  <dl class="home-stats">
-                    <div><dt>Completed exams</dt><dd>{{ summary.completed }}</dd></div>
-                    <div><dt>Average score</dt><dd>{{ summary.completed ? summary.average + '%' : '—' }}</dd></div>
-                    <div><dt>Best score</dt><dd>{{ summary.completed ? summary.best + '%' : '—' }}</dd></div>
-                  </dl>
-                } @else {
-                  <p class="muted" role="status">{{ busy() ? 'Loading progress…' : 'Progress is temporarily unavailable.' }}</p>
-                }
-                <a class="secondary-link" [routerLink]="['/t', tenant, 'progress']">View progress</a>
-              </section>
-            </div>
+            <section class="panel practice-panel" aria-labelledby="practice-heading">
+              <h2 id="practice-heading">Your practice</h2>
+              @if (activeExam(); as active) {
+                <p class="lede">{{ trackName(active.track) }} · {{ active.count }} questions</p>
+                <button type="button" (click)="openAttempt(active.id)" [disabled]="busy()">Resume exam</button>
+              } @else {
+                <p class="lede">Choose a certification to study or take a timed exam.</p>
+                <button type="button" (click)="certificationsHeading.focus()" [disabled]="busy()">Start practicing</button>
+              }
+            </section>
             <section class="home-catalog" aria-labelledby="certifications-heading">
               <div class="catalog-heading">
                 <h2 id="certifications-heading" #certificationsHeading tabindex="-1">Certifications</h2>
@@ -222,113 +336,6 @@
           } @else if (busy()) {
             <p role="status">Loading exam history…</p>
           }
-        } @else if (view === 'progress') {
-          <h1 #progressHeading tabindex="-1">My progress</h1>
-          <label for="track-filter">Certification</label>
-          <select #filterInput id="track-filter" (change)="filter.set(filterInput.value)">
-            <option value="" [selected]="!filter()">All certifications</option>
-            @for (track of organization.tracks; track track.id) {
-              <option [value]="track.id" [selected]="filter() === track.id">{{ track.name }}</option>
-            }
-          </select>
-          @if (stats(); as data) {
-            @if (data.completed) {
-              <dl class="result-stats">
-                <div><dt>Completed exams</dt><dd>{{ data.completed }}</dd></div>
-                <div><dt>Passed / below 70%</dt><dd>{{ data.passed }} / {{ data.completed - data.passed }}</dd></div>
-                <div><dt>Average score</dt><dd>{{ data.average }}%</dd></div>
-                <div><dt>Best score</dt><dd>{{ data.best }}%</dd></div>
-                <div><dt>Most recent score</dt><dd>{{ data.latest }}%</dd></div>
-                <div><dt>Questions answered</dt><dd>{{ data.answered }} of {{ data.questions }}</dd></div>
-                <div><dt>Correct responses</dt><dd>{{ data.correct }}</dd></div>
-                <div><dt>All-question accuracy</dt><dd>{{ data.accuracy }}%</dd></div>
-                <div><dt>Flagged questions</dt><dd>{{ data.flags }}</dd></div>
-                <div><dt>Average completion time</dt><dd>{{ data.averageSeconds }} seconds</dd></div>
-              </dl>
-              <div class="grid progress-charts">
-                <section class="panel" aria-labelledby="trend-title">
-                  <h2 id="trend-title">Score and accuracy over time</h2>
-                  <p class="muted">
-                    @if (data.completed > data.attempts.length) { Last {{ data.attempts.length }} scored exams. }
-                    Score uses all questions. Answer accuracy uses answered questions.
-                  </p>
-                  <app-progress-chart class="progress-trend" unit="%" [options]="trendChart()" />
-                </section>
-                <section class="panel" aria-labelledby="monthly-title">
-                  <h2 id="monthly-title">Exam attempts by month</h2>
-                  <p class="muted">Submitted and expired exams by month (UTC).</p>
-                  <app-progress-chart class="progress-monthly" [options]="monthlyChart()" />
-                </section>
-              </div>
-              <div class="grid reporting">
-                <section class="panel">
-                  <h2 id="domain-performance-title">Domain strengths and weaknesses</h2>
-                  <p class="muted">Strong at 80% or higher, developing at 60–79%, and weak below 60%.</p>
-                  <table class="domain-performance" aria-labelledby="domain-performance-title">
-                    <thead><tr><th scope="col">Domain</th><th scope="col">Correct</th><th scope="col">Strength</th></tr></thead>
-                    <tbody>
-                      @for (item of data.domains; track item.domain) {
-                        @let strength = domainStrength(item.accuracy);
-                        <tr>
-                          <th scope="row">{{ item.domain }}</th>
-                          <td><strong>{{ item.accuracy }}%</strong><small>{{ item.correct }} of {{ item.total }}</small></td>
-                          <td><span class="domain-strength" [attr.data-strength]="strength">{{ strength }}</span></td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </section>
-                <section class="panel" aria-labelledby="question-timing-title">
-                  <h2 id="question-timing-title">Question timing</h2>
-                  @if (data.timing.questionsTimed) {
-                    <p class="muted">Time recorded while an exam question is visible. Each question counts once per exam.</p>
-                    <dl class="timing-summary">
-                      <div><dt>Questions timed</dt><dd>{{ data.timing.questionsTimed }}</dd></div>
-                      <div><dt>Average per question</dt><dd>{{ questionDuration(data.timing.averageMilliseconds) }}</dd></div>
-                      <div><dt>Total recorded time</dt><dd>{{ questionDuration(data.timing.totalMilliseconds) }}</dd></div>
-                    </dl>
-                    <h3 class="timing-subheading">Slowest questions by average time</h3>
-                    <ul class="timing-questions" role="list">
-                      @for (item of data.timing.slowest; track item.track + ':' + item.id) {
-                        <li>
-                          <div>{{ item.prompt }}<small>{{ trackName(item.track) }} · {{ item.domain }}</small></div>
-                          <div><strong>{{ questionDuration(item.averageMilliseconds) }}</strong><small>{{ item.count }} {{ item.count === 1 ? 'exam' : 'exams' }}</small></div>
-                        </li>
-                      }
-                    </ul>
-                  } @else {
-                    <p class="muted">No question timing was recorded for these exams. Take a timed exam to see your pacing here.</p>
-                  }
-                </section>
-                <section class="panel">
-                  <h2>Study recommendations</h2>
-                  @if (data.domains[0]; as weakest) {
-                    @if (weakest.accuracy < 100) {
-                      <p>Start with {{ weakest.domain }}, your lowest-scoring domain.</p>
-                    } @else {
-                      <p>Try another practice session to expand your question coverage.</p>
-                    }
-                  }
-                  @if (data.missed.length) { <p>Review explanations for questions you missed before your next attempt.</p> }
-                  @if (data.completed < 3) { <p>Complete more exams to see how your scores change across attempts.</p> }
-                </section>
-                <section class="panel">
-                  <h2>Frequently missed questions</h2>
-                  @for (item of data.missed; track item.track + ':' + item.id) {
-                    <div class="history-row">
-                      <div>
-                        {{ item.prompt }}
-                        <div class="muted">{{ item.count }} missed @if (!filter()) { · {{ trackName(item.track) }} }</div>
-                      </div>
-                      <button #missedReviewButton type="button" class="secondary"
-                        [attr.aria-label]="'Review missed question · ' + item.prompt"
-                        (click)="openAttempt(item.attempt, item.id)" [disabled]="busy()">Review</button>
-                    </div>
-                  } @empty { <p class="muted">No missed questions.</p> }
-                </section>
-              </div>
-            } @else { <p class="notice">Complete a timed exam to see your progress.</p> }
-          } @else if (!busy()) { <p class="notice">No completed exams for this certification yet.</p> }
         } @else if (view === 'support') {
           <exam-support [tracks]="organization.tracks" />
         } @else if (view === 'feedback') {
@@ -565,7 +572,7 @@
           @switch (view) {
             @case ('history') { Return to exam history }
             @case ('progress') { Return to progress }
-            @default { Return to catalog }
+            @default { {{ current.mode === 'exam' && current.score !== null ? 'Return to dashboard' : 'Return to catalog' }} }
           }
         </button>
       }
