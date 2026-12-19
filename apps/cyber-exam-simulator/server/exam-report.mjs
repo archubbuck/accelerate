@@ -52,15 +52,14 @@ function wrap(value, font, size) {
 
 export const reportFilename = id => `exam-report-${id}.pdf`;
 
-export async function renderExamPdf(report) {
+async function reportDocument(title, organization, date) {
   const document = await PDFDocument.create({ updateMetadata: false });
   const normal = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
-  const finished = new Date(report.finishedAt);
-  document.setTitle(printable(`${report.certification} exam report`));
-  document.setAuthor(printable(report.organization));
-  document.setCreationDate(finished);
-  document.setModificationDate(finished);
+  document.setTitle(printable(title));
+  document.setAuthor(printable(organization));
+  document.setCreationDate(date);
+  document.setModificationDate(date);
 
   let page;
   let y;
@@ -82,6 +81,13 @@ export async function renderExamPdf(report) {
   }
 
   addPage();
+  return { document, paragraph, addPage, bold, gap: points => { y -= points; }, get y() { return y; } };
+}
+
+export async function renderExamPdf(report) {
+  const finished = new Date(report.finishedAt);
+  const pdf = await reportDocument(`${report.certification} exam report`, report.organization, finished);
+  const { document, paragraph, addPage, bold, gap } = pdf;
   paragraph('Exam report', { font: bold, size: 25, spaceAfter: 10 });
   paragraph(report.certification, { font: bold, size: 15 });
   paragraph(report.organization, { color: muted, spaceAfter: 9 });
@@ -93,7 +99,7 @@ export async function renderExamPdf(report) {
   paragraph(`Status: ${report.status === 'expired' ? 'Time expired' : 'Submitted'}`, { spaceAfter: 15 });
   paragraph('Question review', { font: bold, size: 16, spaceAfter: 10 });
   for (const [index, item] of report.review.entries()) {
-    if (y < margin + 100) addPage();
+    if (pdf.y < margin + 100) addPage();
     const status = item.selected === null ? 'Unanswered' : item.selected === item.correct ? 'Correct' : 'Incorrect';
     paragraph(`${index + 1}. ${status} | ${item.domain}`, { font: bold, size: 11 });
     paragraph(item.prompt);
@@ -114,7 +120,29 @@ export async function renderExamPdf(report) {
     if (item.reference && item.reference !== item.studyResource?.url) {
       paragraph(`Reference: ${item.reference}`, { color: muted });
     }
-    y -= 12;
+    gap(12);
+  }
+  return Buffer.from(await document.save());
+}
+
+export async function renderReadinessPdf(report, organization) {
+  const { snapshot, variant } = report;
+  const title = variant === 'certification' ? (tracks[report.track]?.name ?? report.track) : 'All certifications';
+  const generated = new Date(report.createdAt);
+  const { document, paragraph, bold } = await reportDocument(`${title} readiness report`, organization, generated);
+  paragraph('Readiness report', { font: bold, size: 25, spaceAfter: 10 });
+  paragraph(title, { font: bold, size: 15 });
+  paragraph(organization);
+  paragraph(`Generated: ${generated.toISOString()}`);
+  paragraph(`Period: ${snapshot.period}`);
+  paragraph(`Overall: ${snapshot.readiness}`, { font: bold });
+  paragraph(`Average score: ${snapshot.attemptCount ? snapshot.average + '%' : 'Unavailable'}`);
+  paragraph(`Completed exams: ${snapshot.attemptCount} | Questions: ${snapshot.questions}`);
+  paragraph(`Trend: ${snapshot.trend} | Practice target: ${snapshot.threshold}%`, { spaceAfter: 13 });
+  paragraph('Domain performance', { font: bold, size: 15 });
+  if (!snapshot.domains.length) paragraph('No domain results are available.');
+  for (const domain of snapshot.domains) {
+    paragraph(`${domain.domain}: ${domain.accuracy}% (${domain.correct}/${domain.total})`);
   }
   return Buffer.from(await document.save());
 }

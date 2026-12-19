@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PDFDocument } from 'pdf-lib';
-import { renderExamPdf } from '../server/exam-report.mjs';
+import { renderExamPdf, renderReadinessPdf } from '../server/exam-report.mjs';
 import { sendToProvider } from '../server/report-email.mjs';
 import { questions } from '../server/questions.mjs';
 
@@ -23,6 +23,23 @@ test('a full exam produces a deterministic, paginated PDF from the scored review
   assert.equal(parsed.getAuthor(), 'Northline Security');
   assert.ok(parsed.getPageCount() > 10);
   assert.deepEqual(await renderExamPdf(report), bytes);
+});
+
+test('a readiness PDF uses the stored scope, report date, and summary', async () => {
+  const report = {
+    track: 'isc2-cc', variant: 'recent', createdAt: '2026-12-10T00:04:30Z',
+    snapshot: {
+      period: 'Last 30 days', readiness: 'On target', average: 87, attemptCount: 3, questions: 30,
+      trend: 'Improving', threshold: 70, domains: [{ domain: 'Security principles', accuracy: 90, correct: 9, total: 10 }]
+    }
+  };
+  const bytes = await renderReadinessPdf(report, 'Northline Security');
+  const parsed = await PDFDocument.load(bytes);
+  assert.equal(parsed.getTitle(), 'All certifications readiness report');
+  assert.equal(parsed.getAuthor(), 'Northline Security');
+  assert.equal(parsed.getCreationDate().toISOString(), '2026-12-10T00:04:30.000Z');
+  assert.equal(parsed.getPageCount(), 1);
+  assert.deepEqual(await renderReadinessPdf(report, 'Northline Security'), bytes);
 });
 
 test('the delivery adapter submits the original attachment and a stable idempotency key', async t => {
