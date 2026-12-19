@@ -2,6 +2,10 @@ name: Exam Simulator production sign-in smoke test
 on:
   workflow_dispatch:
     inputs:
+      readiness_reports:
+        type: boolean
+        description: Generate and verify readiness reports and PDFs on the Northline test account
+        default: false
       scored_progress:
         type: boolean
         description: Score timed practice on the Fieldstone test account and compare Dashboard with Progress
@@ -66,6 +70,7 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           EXAM_RUN_SUBSCRIBER_ROLLOUT: ${{ inputs.subscriber_rollout }}
           EXAM_RUN_BANK_CANARY: ${{ inputs.bank_canary }}
+          EXAM_RUN_READINESS_REPORTS: ${{ inputs.readiness_reports }}
           EXAM_RUN_SCORED_PROGRESS: ${{ inputs.scored_progress }}
           EXAM_RUN_RESUME_EXAM: ${{ inputs.resume_exam }}
           EXAM_RUN_FREE_SAMPLES: ${{ inputs.free_samples }}
