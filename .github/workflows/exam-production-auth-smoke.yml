@@ -2,6 +2,10 @@ name: Exam Simulator production sign-in smoke test
 on:
   workflow_dispatch:
     inputs:
+      resume_exam:
+        type: boolean
+        description: Start, save, and resume one timed exam on the Fieldstone test account
+        default: false
       support_canary:
         type: boolean
         description: Exercise the approved production support ticket and reply
@@ -58,6 +62,7 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           EXAM_RUN_SUBSCRIBER_ROLLOUT: ${{ inputs.subscriber_rollout }}
           EXAM_RUN_BANK_CANARY: ${{ inputs.bank_canary }}
+          EXAM_RUN_RESUME_EXAM: ${{ inputs.resume_exam }}
           EXAM_RUN_FREE_SAMPLES: ${{ inputs.free_samples }}
           EXAM_RUN_PUBLIC_CHECKOUT: ${{ inputs.public_checkout }}
           EXAM_RUN_CUSTOMER_PORTAL: ${{ inputs.customer_portal }}

@@ -261,6 +261,76 @@ function sampleRequester(context, authorization, tenant) {
   };
 }
 
+async function verifyExamResume(context, authorization, page, tenant) {
+  const request = sampleRequester(context, authorization, tenant);
+  const dashboard = `${origin}/t/${tenant}`;
+  const api = `${origin}/api/v1/tenants/${tenant}`;
+  const viewports = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  const history = await request('history');
+  assert.ok(!history.some(attempt => attempt.status === 'active'), 'Fixture learner already has an active exam');
+  let started;
+  let cleanupAuthorization = authorization;
+  let stage = 'starting the timed exam';
+  try {
+    await page.setViewportSize({ width: 1180, height: 734 });
+    await page.goto(dashboard, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Start exam for ISC2 Certified in Cybersecurity', exact: true }).click();
+    const [startResponse] = await Promise.all([
+      page.waitForResponse(response => response.url() === api + '/start' && response.request().method() === 'POST'),
+      page.getByRole('button', { name: 'Begin exam', exact: true }).click()
+    ]);
+    assert.equal(startResponse.status(), 200);
+    started = await startResponse.json();
+    assert.match(started.id, /^[0-9a-f-]{36}$/i);
+    console.log(`Resume smoke attempt: ${tenant} ${started.id}`);
+    assert.equal(started.status, 'active');
+    assert.equal(started.mode, 'exam');
+    cleanupAuthorization = await startResponse.request().headerValue('authorization') ?? cleanupAuthorization;
+    await page.getByRole('button', { name: 'Save and leave', exact: true }).click();
+    await page.getByRole('button', { name: 'Resume exam', exact: true }).waitFor();
+
+    for (const { name, width, height } of viewports) {
+      stage = `resuming on ${name}`;
+      await page.setViewportSize({ width, height });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      const [resumeResponse] = await Promise.all([
+        page.waitForResponse(response => response.url() === api + '/attempt?id=' + started.id && response.request().method() === 'GET'),
+        page.getByRole('button', { name: 'Resume exam', exact: true }).click()
+      ]);
+      assert.equal(resumeResponse.status(), 200);
+      cleanupAuthorization = await resumeResponse.request().headerValue('authorization') ?? cleanupAuthorization;
+      const resumed = await resumeResponse.json();
+      assert.equal(resumed.id, started.id);
+      assert.equal(resumed.status, 'active');
+      assert.equal(resumed.deadline, started.deadline);
+      assert.equal(resumed.cursor, started.cursor);
+      assert.equal(resumed.question.id, started.question.id);
+      await page.getByRole('heading', { name: started.question.prompt, exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Save and leave', exact: true }).click();
+      await page.getByRole('button', { name: 'Resume exam', exact: true }).waitFor();
+      console.log(`${name} ${width}×${height}: reopened the same active timed exam and saved it again.`);
+    }
+  } catch (error) {
+    console.error(`Resume check failed while ${stage} (${networkCode(error)}).`);
+    throw error;
+  } finally {
+    if (started?.id) {
+      const cleanup = sampleRequester(context, cleanupAuthorization, tenant);
+      const current = await cleanup('attempt?id=' + started.id);
+      if (current.status === 'active') {
+        await cleanup('attempt', { id: current.id, revision: current.revision, operation: 'abandon' });
+      }
+      const after = await cleanup('history');
+      assert.equal(after.find(attempt => attempt.id === started.id)?.status, 'abandoned');
+      console.log(`Resume smoke attempt abandoned without scoring: ${tenant} ${started.id}`);
+    }
+  }
+}
+
 async function verifyFreeSamples(context, authorization, tenant, { checkPaidDenial = false, checkout = false } = {}) {
   const request = sampleRequester(context, authorization, tenant);
   const catalog = await request('catalog');
@@ -444,27 +514,29 @@ async function main() {
     const live = process.env.EXAM_RUN_SUPPORT_LIVE === 'true';
     const bankCanary = process.env.EXAM_RUN_BANK_CANARY === 'true';
     const samples = process.env.EXAM_RUN_FREE_SAMPLES === 'true';
+    const resume = process.env.EXAM_RUN_RESUME_EXAM === 'true';
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
       return await verifySupportMail(browser, clerk, frontend, live);
     }
     let passed = true;
-    for (const account of accounts) {
+    for (const account of resume ? accounts.slice(0, 1) : accounts) {
       const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
       if (data.length !== 1 || !data[0].emailAddresses.some(address => address.emailAddress === account.email)) {
         console.error(`${account.tenant}: existing Clerk smoke account was not found.`);
         passed = false;
         continue;
       }
-      const learnerOnly = samples || publicCheckout || customerPortal || bankCanary || rollout;
+      const learnerOnly = resume || samples || publicCheckout || customerPortal || bankCanary || rollout;
       const learnerEntry = publicCheckout || customerPortal ? { ...accessPaths[0], route: 'billing' } : accessPaths[0];
       for (const entry of learnerOnly ? [learnerEntry] : accessPaths) {
         const exercise = learnerOnly ? async (context, auth, page) => {
+          if (resume) return verifyExamResume(context, auth, page, account.tenant);
           if (customerPortal) return verifyCustomerPortal(context, auth, page, account);
           if (bankCanary && account.tenant === 'basic-lab') {
             return verifySubscriberBanks(context, auth, account.tenant);
