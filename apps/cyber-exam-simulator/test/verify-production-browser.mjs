@@ -929,7 +929,7 @@ async function verifyTenantLicenses(browser, clerk, frontend, mode) {
   const userId = data[0].id;
   if (mode === 'identify_fixture') {
     console.log('Northline fixture SHA-256: ' + createHash('sha256').update(userId).digest('hex'));
-    return;
+    return true;
   }
 
   const entry = { role: 'tenant admin', route: 'admin/licenses', action: 'tenant-licenses' };
@@ -959,6 +959,7 @@ async function verifyTenantLicenses(browser, clerk, frontend, mode) {
       }
     });
   assert.ok(verified, 'Tenant licenses verification failed');
+  return true;
 }
 
 async function main() {
