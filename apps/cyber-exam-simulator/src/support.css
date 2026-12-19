@@ -9,6 +9,7 @@
 }
 .support-intro { display: flex; align-items: center; gap: .85rem; }
 .support-intro h1 { font-size: clamp(1.85rem, 4.5vw, 2.35rem); margin-bottom: .3rem; }
+.support-intro h1:focus { outline: none; }
 .support-intro p { margin-bottom: 0; }
 .support-icon {
   display: grid;
@@ -91,6 +92,10 @@
   background: var(--acc-surface);
   color: inherit;
   padding: .55rem .65rem;
+}
+.ticket-fields input::placeholder, .ticket-fields textarea::placeholder {
+  color: var(--acc-muted);
+  opacity: 1;
 }
 .ticket-options {
   display: grid;
