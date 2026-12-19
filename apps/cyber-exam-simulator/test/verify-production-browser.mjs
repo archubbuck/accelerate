@@ -805,6 +805,121 @@ async function verifySubscriberBanks(context, authorization, tenant) {
   console.log(`${tenant}: authenticated learner checkout is disabled.`);
 }
 
+async function verifyUserManagement(browser, clerk, frontend) {
+  const [learnerAccount, adminAccount] = accounts;
+  const resolveFixture = async account => {
+    const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+    assert.equal(data.length, 1);
+    assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+    return { ...account, userId: data[0].id };
+  };
+  const admin = await resolveFixture(adminAccount);
+  const learner = await resolveFixture(learnerAccount);
+  const runId = process.env.GITHUB_RUN_ID;
+  assert.match(runId, /^\d+$/);
+  const label = '[TEST] User management smoke ' + runId;
+  const tenant = admin.tenant;
+
+  return verifyEntry(browser, clerk, frontend, admin, accessPaths[1], async (adminContext, adminAuth, adminPage) => {
+    const verified = await verifyEntry(browser, clerk, frontend, learner, accessPaths[0], async (learnerContext, learnerAuth, learnerPage) => {
+      const adminRequest = sampleRequester(adminContext, adminAuth, tenant);
+      const learnerRequest = sampleRequester(learnerContext, learnerAuth, tenant);
+      const learnerHomeRequest = sampleRequester(learnerContext, learnerAuth, learner.tenant);
+      const directory = origin + '/t/' + tenant + '/admin/users';
+      const dashboard = origin + '/t/' + tenant + '/dashboard';
+      const detailsEndpoint = origin + '/api/v1/tenants/' + tenant + '/admin-users';
+      const viewports = [
+        {name:'Desktop', width:1180, height:734},
+        {name:'iPad', width:820, height:1094},
+        {name:'Phone', width:390, height:844}
+      ];
+      const searchUrl = 'admin-users?search=' + encodeURIComponent(learner.email);
+      assert.equal((await adminRequest(searchUrl)).items.length, 0, 'Fixture already has a tenant record or invitation');
+      console.log('User management smoke starting: ' + runId);
+      let invitationUrl;
+      const matchesInvite = async response => response.url() === detailsEndpoint && response.request().method() === 'POST';
+      for (const {name,width,height} of viewports) {
+        await Promise.all([adminPage.setViewportSize({width,height}),learnerPage.setViewportSize({width,height})]);
+        await adminPage.goto(directory);
+        await adminPage.getByLabel('Learner name').fill(label);
+        await adminPage.getByLabel('Email address').fill(learner.email);
+        const [response] = await Promise.all([
+          adminPage.waitForResponse(matchesInvite),
+          adminPage.getByRole('button',{name:'Create invitation',exact:true}).click()
+        ]);
+        assert.equal(response.status(),200,'Create invitation on '+name);
+        const {id} = await response.json();
+        assert.match(id,/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+        if (!invitationUrl) console.log('User management smoke invitation: ' + id);
+        const link = await adminPage.getByLabel('Invitation link').inputValue();
+        assert.ok(link.startsWith(origin+'/t/'+tenant+'/accept-invitation#'));
+        if (invitationUrl) assert.equal(link,invitationUrl);
+        invitationUrl = link;
+        await learnerPage.goto(link);
+        await learnerPage.getByRole('button',{name:'Accept invitation',exact:true}).waitFor();
+        for (const page of [adminPage,learnerPage]) {
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width);
+        }
+        console.log(name+' '+width+'×'+height+': invitation creation and acceptance screen passed.');
+      }
+
+      await learnerPage.getByRole('button',{name:'Accept invitation',exact:true}).click();
+      await learnerPage.waitForURL(dashboard);
+      await learnerPage.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
+      const rows = (await adminRequest(searchUrl)).items;
+      assert.equal(rows.length,1);
+      const {id} = rows[0];
+      assert.match(id,/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+      console.log('User management smoke learner: '+id);
+      assert.equal(rows[0].status,'active');
+
+      for (const {name,width,height} of viewports) {
+        await Promise.all([adminPage.setViewportSize({width,height}),learnerPage.setViewportSize({width,height})]);
+        await adminPage.goto(directory);
+        const search = adminPage.getByRole('searchbox',{name:'Name, email or user ID'});
+        await search.fill(learner.email);
+        await adminPage.getByRole('button',{name:'Search',exact:true}).click();
+        const users = adminPage.getByRole('region',{name:'Users and invitations'});
+        const row = users.getByRole('row').filter({hasText:learner.email});
+        const profile = row.getByRole('button',{name:/Open profile/});
+        const modal = adminPage.getByRole('dialog');
+        const cloud = modal.getByRole('listitem').filter({hasText:'CompTIA Cloud+'});
+        const save = async () => {
+          const [response] = await Promise.all([
+            adminPage.waitForResponse(matchesInvite),
+            modal.getByRole('button',{name:'Save changes',exact:true}).click()
+          ]);
+          assert.equal(response.status(),200,'Save user access on '+name);
+          await modal.waitFor({state:'hidden'});
+        };
+
+        await profile.click();
+        await modal.getByLabel('Tenant access').selectOption('suspended');
+        await cloud.getByLabel('Block exam',{exact:true}).check();
+        await save();
+        await row.getByText('Suspended',{exact:true}).waitFor();
+        await learnerRequest('history',undefined,403);
+        await learnerHomeRequest('history');
+
+        await profile.click();
+        await modal.getByText('Access updated',{exact:true}).first().waitFor();
+        await modal.getByLabel('Tenant access').selectOption('active');
+        assert.equal(await cloud.getByLabel('Block exam',{exact:true}).isChecked(),true);
+        await save();
+        await row.getByText('Active',{exact:true}).waitFor();
+        await learnerRequest('history');
+        const catalog = await learnerRequest('catalog');
+        assert.equal(catalog.tracks.find(track=>track.id==='comptia-cloud').exam,false);
+        await learnerPage.goto(dashboard);
+        await learnerPage.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
+        assert.equal(await learnerPage.evaluate(()=>document.documentElement.scrollWidth),width);
+        console.log(name+' '+width+'×'+height+': suspension, restoration, certification restriction, audit, and Fieldstone access passed.');
+      }
+    });
+    assert.ok(verified,'The invited learner check failed');
+  });
+}
+
 async function main() {
   const clerk = createClerkClient({ secretKey });
   const frontend = await checkConfiguration(clerk);
@@ -815,13 +930,15 @@ async function main() {
     const samples = process.env.EXAM_RUN_FREE_SAMPLES === 'true';
     const resume = process.env.EXAM_RUN_RESUME_EXAM === 'true';
     const scoredProgress = process.env.EXAM_RUN_SCORED_PROGRESS === 'true';
+    const userManagement = process.env.EXAM_RUN_USER_MANAGEMENT === 'true';
     const readinessReports = process.env.EXAM_RUN_READINESS_REPORTS === 'true';
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, resume, scoredProgress, readinessReports, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userManagement, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
+    if (userManagement) return await verifyUserManagement(browser, clerk, frontend);
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
       return await verifySupportMail(browser, clerk, frontend, live);
     }
