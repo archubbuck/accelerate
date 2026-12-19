@@ -36,7 +36,7 @@ export class AcceptInvitation {
     try {
       await simulatorRequest(tenant, 'accept-invitation', { body: { token: this.token } });
       this.navigationSession.refresh();
-      await this.router.navigate(['/t', tenant], { replaceUrl: true });
+      await this.router.navigate(['/t', tenant, 'dashboard'], { replaceUrl: true });
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Could not accept the invitation.');
     } finally {

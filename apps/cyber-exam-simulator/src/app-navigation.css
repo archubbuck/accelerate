@@ -27,7 +27,7 @@
 .masthead-account exam-production-sign-in { color: var(--acc-text); }
 .masthead-nav { position: relative; gap: .35rem; }
 .masthead-shortcuts { gap: .15rem; }
-.masthead-nav a, .account-link {
+.masthead-nav a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
@@ -39,12 +39,11 @@
   font-weight: 650;
   font-size: .9rem;
 }
-.account-link { white-space: nowrap; }
-.masthead-nav a:hover, .masthead-nav .active, .account-link:hover, .account-link.active {
+.masthead-nav a:hover, .masthead-nav .active {
   background: var(--acc-selected);
   color: var(--acc-text);
 }
-.masthead-nav .active, .account-link.active { border-color: var(--acc-border); }
+.masthead-nav .active { border-color: var(--acc-border); }
 .menu-toggle { min-height: 2.75rem; }
 .masthead-menu {
   position: absolute;
@@ -62,7 +61,7 @@
 }
 .masthead-menu a { display: flex; }
 .masthead-menu a:focus-visible { outline-offset: -3px; }
-.masthead-menu .compact-link, .masthead-menu .narrow-portal-link, .menu-tenant-name { display: none; }
+.masthead-menu .compact-link, .menu-tenant-name { display: none; }
 .menu-group { margin-top: .3rem; padding-top: .3rem; border-top: 1px solid var(--acc-border); }
 .menu-group:first-child { margin-top: 0; padding-top: 0; border: 0; }
 .tenant-links span, .menu-tenant-name { padding: .4rem .55rem; color: var(--acc-muted); font-size: .85rem; }
@@ -86,9 +85,4 @@
   .masthead:has(.masthead-nav) .tenant-name { display: none; }
   .menu-tenant-name { display: block; }
   .masthead-account { min-width: 0; }
-}
-
-@media (max-width: 24rem) {
-  .account-link { display: none; }
-  .masthead-menu .narrow-portal-link { display: flex; }
 }
