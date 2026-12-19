@@ -265,7 +265,7 @@ function sampleRequester(context, authorization, tenant) {
 
 async function verifyExamResume(context, authorization, page, tenant) {
   const request = sampleRequester(context, authorization, tenant);
-  const dashboard = `${origin}/t/${tenant}`;
+  const dashboard = `${origin}/t/${tenant}/dashboard`;
   const api = `${origin}/api/v1/tenants/${tenant}`;
   const viewports = [
     { name: 'Desktop', width: 1180, height: 734 },
@@ -336,7 +336,7 @@ async function verifyExamResume(context, authorization, page, tenant) {
 }
 
 async function verifyScoredProgress(context, authorization, page, tenant) {
-  const dashboard = `${origin}/t/${tenant}`;
+  const dashboard = `${origin}/t/${tenant}/dashboard`;
   const api = `${origin}/api/v1/tenants/${tenant}`;
   const trackName = 'ISC2 Certified in Cybersecurity';
   const request = sampleRequester(context, authorization, tenant);
@@ -420,8 +420,10 @@ async function verifyScoredProgress(context, authorization, page, tenant) {
       stage = `comparing populated progress on ${name}`;
       await page.setViewportSize({ width, height });
       const snapshots = [];
-      for (const path of ['', '/progress']) {
-        await page.goto(dashboard + path, { waitUntil: 'domcontentloaded' });
+      for (const url of [dashboard, `${origin}/t/${tenant}/progress`]) {
+        await page.goto(url, { waitUntil: 'domcontentloaded' });
+        await page.waitForURL(dashboard);
+        await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor();
         const layout = page.locator('.progress-dashboard');
         const stats = layout.locator('.progress-stats dd');
         await stats.first().waitFor();
@@ -461,7 +463,7 @@ async function verifyScoredProgress(context, authorization, page, tenant) {
         await page.getByRole('heading', { name: 'Exam results', exact: true }).waitFor();
       }
       assert.deepEqual(snapshots[0], snapshots[1]);
-      console.log(`${name} ${width}×${height}: Dashboard and Progress matched populated scores, both rendered charts, and recent activity for the same scored attempt.`);
+      console.log(`${name} ${width}×${height}: Dashboard and the legacy Progress link matched populated scores, both rendered charts, and recent activity for the same scored attempt.`);
     }
   } catch (error) {
     console.error(`Scored progress check failed while ${stage} (${networkCode(error)}).`);

@@ -54,10 +54,9 @@ export class Organizations {
   }
 
   destination(organization: AccountOrganization) {
-    const path = ['/t', organization.slug];
-    if (organization.workspace === 'admin') path.push('admin');
-    if (organization.workspace === 'support') path.push('support-queue');
-    return path;
+    if (organization.workspace === 'admin') return ['/t', organization.slug, 'admin'];
+    if (organization.workspace === 'support') return ['/t', organization.slug, 'support-queue'];
+    return ['/t', organization.slug, 'dashboard'];
   }
 
   async load() {
