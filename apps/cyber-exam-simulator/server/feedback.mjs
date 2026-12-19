@@ -1,6 +1,6 @@
 import { hasPaidExamAccess } from './billing.mjs';
 import { randomUUID } from 'node:crypto';
-import { RequestError } from './attempts.mjs';
+import { RequestError, score } from './attempts.mjs';
 import { reviewStudyResource } from './study-resources.mjs';
 
 const types = ['platform', 'exam', 'feature', 'bug', 'question', 'readiness', 'resource', 'ticket'];
@@ -52,11 +52,28 @@ export async function listFeedback(client, before) {
   `, [before ?? null, pageSize + 1]);
   const items = rows.slice(0, pageSize).map(summary);
   const exams = before ? [] : (await client.query(`
-    SELECT id, track, finished_at AS "finishedAt"
+    SELECT id, track, finished_at AS "finishedAt", mode, status, questions, answers
     FROM simulator_attempt WHERE ${scored}
     ORDER BY finished_at DESC NULLS LAST, id DESC LIMIT 20
+  `)).rows.map(row => ({
+    id: row.id, track: row.track, finishedAt: row.finishedAt, score: score(row), count: row.questions.length
+  }));
+  const reports = before ? [] : (await client.query(`
+    SELECT source_attempt AS id, track, created_at AS "createdAt"
+    FROM simulator_readiness_report ORDER BY created_at DESC, source_attempt DESC LIMIT 20
   `)).rows;
-  return { items, before: rows.length > pageSize ? items.at(-1).id : null, exams };
+  return { items, before: rows.length > pageSize ? items.at(-1).id : null, exams, reports };
+}
+
+export async function learnerFeedbackItem(client, id) {
+  if (typeof id !== 'string' || !uuid.test(id)) throw new RequestError(404, 'Feedback unavailable.');
+  const { rows: [item] } = await client.query(`
+    SELECT ${fields} FROM simulator_feedback AS feedback
+    ${joins}
+    WHERE feedback.id = $1
+  `, [id]);
+  if (!item) throw new RequestError(404, 'Feedback unavailable.');
+  return summary(item);
 }
 
 export function validateFeedback(body) {

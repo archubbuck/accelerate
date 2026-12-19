@@ -443,6 +443,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/support', component: Simulator, data: { view: 'support' }, title: 'Support | Certification Practice' },
   { path: 't/:tenant/feedback-queue/:feedbackId', component: FeedbackQueue, title: 'Feedback Detail | Certification Practice' },
   { path: 't/:tenant/feedback-queue', component: FeedbackQueue, title: 'Feedback Queue | Certification Practice' },
+  { path: 't/:tenant/feedback/:feedbackId', component: Simulator, data: { view: 'feedback' }, title: 'Feedback Details | Certification Practice' },
   { path: 't/:tenant/feedback', component: Simulator, data: { view: 'feedback' }, title: 'Feedback | Certification Practice' },
   { path: 't/:tenant', pathMatch: 'full', redirectTo: redirectToDashboard },
   { path: '**', redirectTo: '' }

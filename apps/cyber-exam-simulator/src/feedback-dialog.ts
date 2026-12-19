@@ -1,7 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, output, signal, viewChild } from '@angular/core';
+import { simulatorRequest } from './simulator-api';
 
-export interface ScoredExam { id: string; track: string; finishedAt: string | null }
+export interface ScoredExam { id: string; track: string; finishedAt: string | null; score?: number | null; count?: number }
+export interface FeedbackReport { id: string; track: string; createdAt: string }
 export interface FeedbackEntry {
   id: string;
   type: string;
@@ -37,12 +39,6 @@ export const feedbackClassifications = {
 };
 type FeedbackType = keyof typeof feedbackTypes;
 
-export async function readFeedbackResponse<T>(response: Response): Promise<T> {
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw new Error(data?.error ?? 'Could not send feedback. Try again.');
-  return data;
-}
-
 export type FeedbackContext =
   | { type: 'question'; attemptId: string; questionId: string; position: number; trackName: string }
   | { type: 'readiness'; reportId: string; date: string; trackName: string }
@@ -60,17 +56,20 @@ export class FeedbackDialog {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly form = viewChild.required<ElementRef<HTMLFormElement>>('form');
   private readonly comment = viewChild.required<ElementRef<HTMLTextAreaElement>>('comment');
-  readonly endpoint = input.required<string>();
+  readonly tenant = input.required<string>();
   readonly exams = input<readonly ScoredExam[]>([]);
+  readonly reports = input<readonly FeedbackReport[]>([]);
   readonly tracksById = input<ReadonlyMap<string, string>>(new Map());
   readonly saved = output<FeedbackEntry>();
-  readonly types = Object.entries(feedbackTypes).filter(([type]) => ['platform', 'exam', 'feature', 'bug'].includes(type));
+  readonly types = computed(() => Object.entries(feedbackTypes).filter(([type]) =>
+    ['platform', 'exam', 'feature', 'bug'].includes(type) || (type === 'readiness' && this.reports().length > 0)));
   readonly classifications = Object.entries(feedbackClassifications);
   readonly typeLabels = feedbackTypes;
   readonly ratings = [1, 2, 3, 4, 5];
   readonly selectedType = signal<FeedbackType>('platform');
   readonly context = signal<FeedbackContext | null>(null);
   readonly canLinkExam = computed(() => !this.context() && (this.selectedType() === 'exam' || this.selectedType() === 'bug'));
+  readonly canLinkReport = computed(() => !this.context() && this.selectedType() === 'readiness');
   readonly saving = signal(false);
   readonly submitError = signal('');
   private opener?: HTMLButtonElement;
@@ -123,7 +122,7 @@ export class FeedbackDialog {
       classification: data.get('classification') || null,
       attemptId: context?.type === 'question' || context?.type === 'resource' ? context.attemptId : data.get('attempt') || null,
       questionId: context?.type === 'question' || context?.type === 'resource' ? context.questionId : null,
-      readinessReportId: context?.type === 'readiness' ? context.reportId : null,
+      readinessReportId: context?.type === 'readiness' ? context.reportId : data.get('report') || null,
       studyResourceId: context?.type === 'resource' ? context.resourceId : null,
       supportTicketId: context?.type === 'ticket' ? context.ticketId : null
     };
@@ -132,11 +131,9 @@ export class FeedbackDialog {
     this.saving.set(true);
     this.submitError.set('');
     try {
-      const saved = await readFeedbackResponse<FeedbackEntry>(await fetch(this.endpoint(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...payload, submissionKey: this.pending.key })
-      }));
+      const saved = await simulatorRequest<FeedbackEntry>(this.tenant(), 'feedback', {
+        body: { ...payload, submissionKey: this.pending.key }
+      });
       this.pending = undefined;
       this.saving.set(false);
       dialog.close();

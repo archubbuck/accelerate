@@ -1,6 +1,14 @@
 @let item = entry();
 <dl class="submission-details">
-  @if (item.rating !== null) { <div><dt>Satisfaction</dt><dd>{{ item.rating }} / 5</dd></div> }
+  @if (item.rating !== null) {
+    <div>
+      <dt>Satisfaction</dt>
+      <dd>
+        @if (learnerView()) { <span class="learner-rating" aria-hidden="true">{{ '★'.repeat(item.rating) }}{{ '☆'.repeat(5 - item.rating) }}</span> }
+        {{ item.rating }} / 5
+      </dd>
+    </div>
+  }
   @if (item.recommendation !== null) { <div><dt>Likelihood to recommend</dt><dd>{{ item.recommendation }} / 10</dd></div> }
   @if (item.classification; as classification) { <div><dt>Issue</dt><dd>{{ classificationName(classification) }}</dd></div> }
   @if (item.exam; as exam) {
@@ -19,4 +27,4 @@
 @if (item.question?.prompt; as prompt) {
   <p class="question-prompt">{{ prompt }}</p>
 }
-@if (item.comment) { <p class="submission-comment">{{ item.comment }}</p> }
+@if (item.comment) { <p class="submission-comment" [class.learner-comment]="learnerView()">{{ item.comment }}</p> }

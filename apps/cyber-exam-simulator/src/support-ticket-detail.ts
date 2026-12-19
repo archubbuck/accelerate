@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { afterNextRender, Component, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { supportCategories, supportLimits, supportPriorities, supportStatuses } from '../shared/support-options.mjs';
 import { FeedbackDialog } from './feedback-dialog';
-import { simulatorEndpoint, simulatorRequest } from './simulator-api';
+import { simulatorRequest } from './simulator-api';
 import type { SupportStatus, Ticket } from './support-model';
 
 @Component({
@@ -26,7 +26,6 @@ export class SupportTicketDetail {
   readonly error = signal('');
   readonly notice = signal('');
   readonly feedbackReceipt = signal<string | null>(null);
-  readonly endpoint = simulatorEndpoint;
   readonly draft = signal('');
   readonly selectedStatus = signal<SupportStatus | ''>('');
   readonly statuses = supportStatuses;

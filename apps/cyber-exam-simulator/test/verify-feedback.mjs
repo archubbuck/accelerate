@@ -83,7 +83,18 @@ const otherFeedback = await basic.send('feedback', { body: { ...report, attemptI
 assert.notEqual(otherFeedback.id, created.id);
 assert.deepEqual((await trial.send('feedback')).items, [recommendation, created]);
 assert.deepEqual((await basic.send('feedback')).items, [otherFeedback]);
-assert.deepEqual(await anotherTrial.send('feedback'), { items: [], before: null, exams: [] });
+assert.deepEqual(await anotherTrial.send('feedback'), { items: [], before: null, exams: [], reports: [] });
+const detailPath = `feedback?id=${created.id}`;
+assert.deepEqual(await trial.send(detailPath), created);
+await anotherTrial.send(detailPath, { status: 404 });
+await basic.send(detailPath, { status: 404 });
+await request(`${feedbackPath('trial-lab')}?id=${created.id}`, { status: 401 });
+assert.match(await (await request(`/t/trial-lab/feedback/${created.id}`)).text(), /<exam-root>/);
+const [scoredOption] = (await trial.send('feedback')).exams;
+assert.equal(scoredOption.count, 5);
+assert.ok(Number.isInteger(scoredOption.score));
+assert.equal(Object.hasOwn(scoredOption, 'questions'), false);
+assert.equal(Object.hasOwn(scoredOption, 'answers'), false);
 await request(feedbackPath('basic-lab'), { cookie: trial.cookie, status: 401 });
 await request(feedbackPath('trial-lab'), { cookie: basic.cookie, status: 401 });
 await trial.send('attempt', { body: { id: active.id, revision: active.revision, operation: 'abandon' } });
@@ -116,6 +127,8 @@ const { required } = await basic.send('readiness');
 for (let attempt = 1; attempt < required; attempt++) await scoredExam(basic);
 const { reports: [readinessReport] } = await basic.send('readiness');
 assert.ok(readinessReport, 'A qualifying readiness report was generated');
+assert.ok((await basic.send('feedback')).reports.some(report => report.id === readinessReport.id));
+assert.deepEqual((await anotherBasic.send('feedback')).reports, []);
 const readinessFeedback = {
   type: 'readiness', comment: 'Synthetic readiness feedback', submissionKey: randomUUID(),
   readinessReportId: readinessReport.id

@@ -1,7 +1,7 @@
 import { billingAvailable, billingStatus, hasPaidExamAccess, startBilling } from '../server/billing.mjs';
 import { certificationRoster } from '../server/certification-roster.mjs';
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
-import { createFeedback, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
+import { createFeedback, learnerFeedbackItem, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
 import { assignSupportTicket, latestAssignment } from '../server/support-assignment.mjs';
 import { acceptInvitation, directory, inviteDigest, issueInvitation } from '../server/learner-invitations.mjs';
 import { adminSummary } from '../server/admin.mjs';
@@ -218,7 +218,10 @@ export default async function handler(req, res) {
       ? await prepareSupportCanary(tenant, { id: learner, role: 'learner' }, req.body?.submissionKey) : null;
     const result = await scoped(tenant, learner, async client => {
       if (action === 'feedback') {
-        if (req.method === 'GET') return listFeedback(client, req.query.before);
+        if (req.method === 'GET') {
+          return req.query.id == null
+            ? listFeedback(client, req.query.before) : learnerFeedbackItem(client, req.query.id);
+        }
         if (req.method === 'POST') return createFeedback(client, tenant, learner, req.body ?? {});
       }
       if (req.method === 'GET' && action === 'history') return history(client);
