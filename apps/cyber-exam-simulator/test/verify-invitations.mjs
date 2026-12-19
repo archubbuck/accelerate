@@ -66,7 +66,9 @@ for (const [tenant, adminToken, supportToken] of fixtures) {
   const pending = (await admin(search)).items;
   assert.equal(pending.length, 1);
   assert.equal(pending[0].status, 'invited');
-  assert.deepEqual(Object.keys(pending[0]).sort(), ['email', 'expiresAt', 'id', 'name', 'status']);
+  assert.equal(pending[0].email, email);
+  assert.equal(Object.hasOwn(pending[0], 'token_digest'), false);
+  assert.equal(Object.hasOwn(pending[0], 'token'), false);
 
   const acceptance = { token: invitation.token };
   await learner('accept-invitation', { body: acceptance, status: 409 });
@@ -83,10 +85,52 @@ for (const [tenant, adminToken, supportToken] of fixtures) {
   assert.equal(active.length, 1);
   assert.equal(active[0].status, 'active');
   await admin('admin-users', { body: draft, status: 409 });
+
+  const id = active[0].id;
+  const detailPath = `admin-users?id=${id}`;
+  const update = {
+    operation: 'update', id, revision: 0, name: 'Updated synthetic learner', state: 'active',
+    membership: 'trial', accessThrough: null, restrictions: { 'comptia-cloud': ['exam'] }
+  };
+  await support('admin-users', { body: update, status: 403 });
+  await admin(detailPath, { target: other, status: 401 });
+  await admin('admin-users', { body: { ...update, state: 'removed' }, status: 400 });
+  await admin('admin-users', { body: { ...update, id: randomUUID() }, status: 404 });
+  await admin('admin-users', { body: update });
+  await admin('admin-users', { body: update, status: 409 });
+  const changed = await admin(detailPath);
+  assert.equal(changed.user.name, update.name);
+  assert.equal(changed.access.revision, 1);
+  assert.deepEqual(changed.audit.map(item => item.operation), ['access-updated', 'invitation-accepted', 'invitation-created']);
+  const catalog = await accepted('catalog');
+  assert.deepEqual(catalog.grants, ['Trial']);
+  assert.equal(catalog.tracks.find(track => track.id === 'comptia-cloud').exam, false);
+  await accepted('start', { body: { mode: 'exam', track: 'comptia-cloud' }, status: 403 });
+  const roster = await admin('certification-roster?track=comptia-cloud');
+  assert.equal(roster.items.find(item => item.id === id).examAccess, 'Blocked');
+  await admin('admin-users', { body: { ...update, revision: 1, state: 'suspended' } });
+  await accepted('history', { status: 401 });
+  await accepted('session', { body: {}, status: 403 });
+  await admin('admin-users', { body: { ...update, revision: 2, state: 'removed', confirmRemoval: true } });
+  await accepted('history', { status: 401 });
+  await admin('admin-users', { body: { ...update, revision: 3, accessThrough: '2000-01-01' } });
+  await accepted('history', { status: 401 });
+  await admin('admin-users', { body: { ...update, revision: 4, restrictions: {} } });
+  assert.ok(Array.isArray(await accepted('history')));
+  assert.equal((await accepted('catalog')).tracks.find(track => track.id === 'comptia-cloud').exam, true);
+
+  const replacementDraft = { name: 'Revoked invitation fixture', email: `cancel-${randomUUID()}@example.test` };
+  const original = await admin('admin-users', { body: replacementDraft });
+  await admin('admin-users', { body: { operation: 'cancel-invitation', id: original.id } });
+  await client(tenant)('accept-invitation', { body: { token: original.token }, status: 404 });
+  const replacement = await admin('admin-users', { body: replacementDraft });
+  assert.notEqual(replacement.token, original.token);
+  assert.equal(replacement.id, original.id);
+  await client(tenant)('accept-invitation', { body: { token: replacement.token } });
   invitations.push({ tenant, admin, search });
 }
 for (const { tenant, admin } of invitations) {
   const other = invitations.find(item => item.tenant !== tenant);
   assert.deepEqual((await admin(other.search)).items, []);
 }
-console.log('Tenant directory, invitation authorization, and one-time acceptance passed for both tenants.');
+console.log('Tenant directory, invitation lifecycle, audited learner changes, and enforced access passed for both tenants.');

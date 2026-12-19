@@ -1,8 +1,10 @@
 <main class="content">
   <nav aria-label="Breadcrumb"><a [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a></nav>
-  <h1>User directory</h1>
+  <h1>User management</h1>
   @switch (phase()) {
     @case ('ready') {
+      <p class="muted">Find users, invite learners, and manage access to this tenant.</p>
+      @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
       @if (canInvite()) {
         <section class="panel invite-panel" aria-labelledby="invite-heading">
           <h2 id="invite-heading">Invite a learner</h2>
@@ -25,28 +27,46 @@
       }
       <section aria-labelledby="learners-heading">
         <h2 id="learners-heading">Learners and invitations</h2>
-        <form class="directory-search" (submit)="search($event)">
-          <div><label for="user-search">Name, email or learner ID</label><input id="user-search" name="search" type="search" maxlength="254" /></div>
-          <button class="secondary" type="submit">Search</button>
+        <form class="panel directory-search" (submit)="search($event)">
+          <div><label for="user-search">Name, email or user ID</label><input id="user-search" name="search" type="search" maxlength="254" /></div>
+          <div class="status-filter"><label for="status-filter">Status</label>
+            <select id="status-filter" name="status">
+              <option value="all">All statuses</option>
+              @for (filter of filters; track filter[0]) { <option [value]="filter[0]">{{ filter[1] }}</option> }
+            </select>
+          </div>
+          <button type="submit">Search</button>
         </form>
         @if (page(); as result) {
-          <ul class="panel directory-list">
-            @for (user of result.items; track user.id) {
-              <li>
-                <div>
-                  <strong>{{ user.name || 'Preview learner' }}</strong>
-                  <span class="muted">{{ user.email || user.id }}</span>
-                </div>
-                <span class="attempt-status">{{ labels[user.status] }}</span>
-                @if (user.expiresAt && user.status === 'invited') {
-                  <span class="muted">Expires {{ user.expiresAt | date:'mediumDate' }}</span>
-                }
-              </li>
-            } @empty {
-              <li>No matching learners or invitations.</li>
-            }
-          </ul>
-          @if (result.before) { <button class="secondary" type="button" [disabled]="loading()" (click)="more()">Load more</button> }
+          @if (result.items.length) {
+            <div class="directory-table" tabindex="0" role="region" aria-label="Users and invitations">
+              <table role="table">
+                <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">User</th><th scope="col" role="columnheader">Role</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Membership</th><th scope="col" role="columnheader">Signup</th><th scope="col" role="columnheader">Last sign-in</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+                <tbody role="rowgroup">
+                  @for (user of result.items; track user.id) {
+                    <tr role="row">
+                      <td role="cell"><strong>{{ user.name || user.email || 'Learner' }}</strong>
+                        @if (user.email && user.name) { <span class="muted cell-secondary">{{ user.email }}</span> }
+                        @else if (!user.email) { <span class="muted cell-secondary">{{ user.id }}</span> }
+                      </td>
+                      <td role="cell"><span class="mobile-label" aria-hidden="true">Role</span>{{ roleLabels[user.role] }}</td>
+                      <td role="cell"><span class="mobile-label" aria-hidden="true">Status</span><span class="attempt-status" [attr.data-state]="user.status">{{ labels[user.status] }}</span>
+                        @if (user.status === 'invited') { <span class="muted cell-secondary">Expires {{ user.expiresAt | date:'mediumDate' }}</span> }
+                      </td>
+                      <td role="cell"><span class="mobile-label" aria-hidden="true">Membership</span>{{ user.membership ? membershipLabels[user.membership] : '—' }}
+                        @if (user.accessThrough) { <span class="muted cell-secondary">Through {{ user.accessThrough }}</span> }
+                      </td>
+                      <td role="cell"><span class="mobile-label" aria-hidden="true">Signup</span>{{ (user.joinedAt | date:'mediumDate') || '—' }}</td>
+                      <td role="cell"><span class="mobile-label" aria-hidden="true">Last sign-in</span>{{ (user.lastSignInAt | date:'medium') || '—' }}</td>
+                      <td role="cell"><button class="secondary" type="button" (click)="openProfile(user)"
+                        [attr.aria-label]="(isInvitation(user) ? 'Manage invitation for ' : 'Open profile for ') + (user.name || user.email || user.id)">{{ isInvitation(user) ? 'Invitation' : 'Profile' }}</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else { <p class="panel muted">No matching users or invitations.</p> }
+          @if (result.before) { <button class="secondary load-more" type="button" [disabled]="loading()" (click)="more()">Load more</button> }
         }
         @if (loading()) { <p role="status">Loading users…</p> }
         @if (loadError()) {
@@ -63,4 +83,88 @@
     @case ('checking') { <p role="status">Checking access…</p> }
     @default { <p class="notice error" role="alert">Could not check access. Reload the page to try again.</p> }
   }
+  <dialog #profile class="panel profile-dialog" aria-labelledby="profile-title"
+    (cancel)="detailSaving() && $event.preventDefault()">
+    @if (selected(); as user) {
+      <header class="profile-header">
+        <div>
+          <h2 id="profile-title">{{ user.name || user.email || 'User profile' }}</h2>
+          @if (user.email && user.name) { <p class="muted">{{ user.email }}</p> }
+        </div>
+        <button class="secondary" type="button" (click)="closeProfile()" [disabled]="detailSaving()">Close</button>
+      </header>
+      @if (detailLoading()) { <p role="status">Loading profile…</p> }
+      @if (detailError()) { <p class="notice error" role="alert">{{ detailError() }}</p> }
+      @if (isInvitation(user)) {
+        <p>{{ labels[user.status] }} · {{ user.expiresAt | date:'medium' }}</p>
+        @if (canInvite()) {
+          <div class="profile-actions">
+            <button type="button" [disabled]="saving() || detailSaving()" (click)="renewInvitation(user)">{{ user.status === 'invited' ? 'Get invitation link' : 'Reissue invitation' }}</button>
+            @if (user.status === 'invited') {
+              <button class="secondary" type="button" [disabled]="saving() || detailSaving()" (click)="cancelInvitation(user)">Cancel invitation</button>
+            }
+          </div>
+        }
+      }
+      @if (detail(); as details) {
+        <dl class="profile-meta">
+          <div><dt>User ID</dt><dd>{{ details.user.id }}</dd></div>
+          <div><dt>Role</dt><dd>{{ roleLabels[details.user.role] }}</dd></div>
+          <div><dt>Status</dt><dd>{{ labels[details.user.status] }}</dd></div>
+          <div><dt>Signup</dt><dd>{{ (details.user.joinedAt | date:'medium') || 'Unavailable' }}</dd></div>
+          <div><dt>Last sign-in</dt><dd>{{ (details.user.lastSignInAt | date:'medium') || 'Unavailable' }}</dd></div>
+          @if (details.paidThrough) { <div><dt>Subscription paid through</dt><dd>{{ details.paidThrough | date:'mediumDate' }}</dd></div> }
+        </dl>
+        @if (canManage() && details.user.manageable) {
+          <form (submit)="saveAccess($event, details)">
+            <fieldset class="edit-fields" [disabled]="detailSaving()">
+              <legend>Edit learner access</legend>
+              <div class="profile-edit">
+                <div><label for="profile-name">Display name</label><input id="profile-name" name="name" [value]="details.access.name ?? ''" [placeholder]="details.user.name ?? 'Default name'" maxlength="100" /></div>
+                <div><label for="profile-status">Tenant access</label><select #status id="profile-status" name="state" [value]="details.access.state" (change)="selectedState.set(status.value)">
+                  <option value="active">Active</option><option value="suspended">Suspended</option><option value="removed">Remove tenant access</option>
+                </select></div>
+                <div><label for="profile-membership">Membership</label><select id="profile-membership" name="membership" [value]="details.access.membership">
+                  <option value="default">Tenant default</option><option value="trial">Trial</option>
+                  @if (hasBasic()) { <option value="basic">Basic + Trial</option> }
+                </select></div>
+                <div><label for="profile-date">Access through (UTC)</label><input id="profile-date" name="accessThrough" type="date" [value]="details.access.accessThrough ?? ''" /></div>
+              </div>
+              @if (selectedState() === 'removed' && details.access.state !== 'removed') {
+                <label class="check notice"><input type="checkbox" name="confirmRemoval" required /> Remove access to this tenant and retain the learner's history.</label>
+              }
+              <h3>Certification access</h3>
+              <ul class="certifications">
+                @for (track of details.certifications; track track.id) {
+                  <li>
+                    <div><strong>{{ track.name }}</strong><span class="muted cell-secondary">Exam {{ track.exam ? 'available' : 'unavailable' }} · Study {{ track.study ? 'available' : 'unavailable' }}</span></div>
+                    <label class="check"><input type="checkbox" [name]="track.id" value="exam" [checked]="details.access.restrictions[track.id]?.includes('exam')" /> Block exam</label>
+                    <label class="check"><input type="checkbox" [name]="track.id" value="study" [checked]="details.access.restrictions[track.id]?.includes('study')" /> Block study</label>
+                  </li>
+                }
+              </ul>
+              <button type="submit">Save changes</button>
+            </fieldset>
+          </form>
+        }
+      }
+      @if (!detailLoading()) {
+        <section class="audit" aria-labelledby="audit-title">
+          <h3 id="audit-title">Audit history</h3>
+          <ol>
+            @for (event of audit(); track $index) {
+              <li><strong>{{ auditLabels[event.operation] }}</strong>
+                <span class="muted cell-secondary">{{ event.createdAt | date:'medium' }} · {{ event.actor }}</span>
+                @for (change of changeLabels | keyvalue; track change.key) {
+                  @if (event.changes[change.key]; as values) {
+                    <p>{{ change.value }} <span class="muted">{{ auditValue(values.before, detail()) }} → {{ auditValue(values.after, detail()) }}</span></p>
+                  }
+                }
+              </li>
+            } @empty { <li class="muted">No changes recorded yet.</li> }
+          </ol>
+        </section>
+      }
+    }
+  </dialog>
 </main>

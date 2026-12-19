@@ -76,7 +76,10 @@ test('the roster reads active entitlements from the current Stripe mode only', a
     assert.equal(params[0], 'trial-lab');
     assert.equal(params[7], false);
     return { rows: [{ total: 1, allowed: 1, items: [
-      { id: learner, name: null, email: null, entitled: true, paidThrough: '2027-01-01T12:00:00+00:00' }
+      {
+        id: learner, name: null, email: null, entitled: true, paidThrough: '2027-01-01T12:00:00+00:00',
+        enabled: true, examBlocked: false, studyBlocked: false, studyIncluded: true
+      }
     ] }] };
   } };
   const { items } = await certificationRoster(client, 'trial-lab', policyFor(tenants['trial-lab']), { track: 'comptia-cloud' });

@@ -30,11 +30,12 @@ export const tracks = {
 
 export function trackPolicy(policy, id, tier = 'free', allowProduction = false) {
   if (!Object.hasOwn(tracks, id)) return null;
+  const blocked = policy.restrictions?.[id] ?? [];
   if (tier === 'subscription') {
     if (!subscriptionTracks.includes(id)) return null;
     const count = subscriptionBank(id, allowProduction).length;
     return {
-      exam: count > 0, study: count > 0, examCount: Math.min(count, policy.examCount),
+      exam: count > 0 && !blocked.includes('exam'), study: count > 0 && !blocked.includes('study'), examCount: Math.min(count, policy.examCount),
       examMinutes: Math.min(90, policy.examMinutes), studyLimit: Math.min(count, policy.studyLimit),
       sample: false
     };
@@ -43,8 +44,8 @@ export function trackPolicy(policy, id, tier = 'free', allowProduction = false) 
   const sample = id !== 'isc2-cc';
   const sampleSize = sample ? sampleBank(id).length : 0;
   return {
-    exam: !network,
-    study: !network || policy.networkStudy,
+    exam: !network && !blocked.includes('exam'),
+    study: (!network || policy.networkStudy) && !blocked.includes('study'),
     examCount: sample ? sampleSize : policy.examCount,
     examMinutes: sample ? 10 : policy.examMinutes,
     studyLimit: sample ? Math.min(sampleSize, policy.studyLimit) : policy.studyLimit,
