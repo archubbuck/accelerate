@@ -1,7 +1,7 @@
 import { DatePipe, DOCUMENT, PercentPipe } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, viewChild, viewChildren } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { ActivatedRoute, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterOutlet, provideRouter, type RedirectFunction } from '@angular/router';
 import { answerLabel } from '../shared/answer-label.mjs';
 import { QuestionTimer } from '../shared/question-timer.mjs';
 import { FeedbackQueue } from './feedback-queue';
@@ -85,7 +85,7 @@ const emptyProgress: ProgressSummary = {
   timing: { questionsTimed: 0, totalMilliseconds: 0, averageMilliseconds: 0, slowest: [] }
 };
 
-type LearnerView = 'home' | 'practice' | 'history' | 'progress' | 'readiness' | 'support' | 'feedback' | 'billing';
+type LearnerView = 'dashboard' | 'practice' | 'history' | 'readiness' | 'support' | 'feedback' | 'billing';
 
 @Component({
   standalone: true,
@@ -103,12 +103,12 @@ class Simulator {
   private readonly certificationsHeading = viewChild<ElementRef<HTMLElement>>('certificationsHeading');
   private readonly questionHeading = viewChild<ElementRef<HTMLElement>>('questionHeading');
   private readonly historyHeading = viewChild<ElementRef<HTMLElement>>('historyHeading');
-  private readonly progressHeading = viewChild<ElementRef<HTMLElement>>('progressHeading');
+  private readonly dashboardHeading = viewChild<ElementRef<HTMLElement>>('dashboardHeading');
   private readonly reviewSummaries = viewChildren<ElementRef<HTMLElement>>('reviewSummary');
   private readonly missedReviewButtons = viewChildren<ElementRef<HTMLButtonElement>>('missedReviewButton');
   private readonly recentReviewButtons = viewChildren<ElementRef<HTMLButtonElement>>('recentReviewButton');
   readonly tenant = this.route.snapshot.paramMap.get('tenant') ?? '';
-  readonly view: LearnerView = this.route.snapshot.data['view'] ?? 'home';
+  readonly view: LearnerView = this.route.snapshot.data['view'] ?? 'dashboard';
   readonly catalog = signal<Catalog | null>(null);
   readonly billing = signal<BillingStatus | null>(null);
   readonly checkoutResult = this.route.snapshot.queryParamMap.get('checkout');
@@ -280,7 +280,7 @@ class Simulator {
     this.catalog.set(catalog);
     if (!catalog.signedIn) return;
 
-    if (this.view === 'home' || this.view === 'progress') {
+    if (this.view === 'dashboard') {
       const results = await Promise.allSettled([
         this.request<ProgressData>('progress').then(data => this.progressData.set(data)),
         this.request<History[]>('history').then(history => this.history.set(history))
@@ -389,12 +389,12 @@ class Simulator {
       this.emailReceipt.set(null);
       this.confirmation.set(null);
       await this.refresh();
-      if ((this.view === 'home' || this.view === 'progress') && current?.mode === 'exam' && current.score !== null) {
+      if (this.view === 'dashboard' && current?.mode === 'exam' && current.score !== null) {
         const data = this.stats();
         const missedIndex = data?.missed.findIndex(item => item.id === reviewQuestionId && item.attempt === current.id) ?? -1;
         const recentIndex = data?.attempts.findIndex(item => item.id === current.id) ?? -1;
         afterNextRender(() => {
-          const target = this.missedReviewButtons()[missedIndex] ?? this.recentReviewButtons()[recentIndex] ?? this.progressHeading();
+          const target = this.missedReviewButtons()[missedIndex] ?? this.recentReviewButtons()[recentIndex] ?? this.dashboardHeading();
           target?.nativeElement.focus();
         }, { injector: this.injector });
       }
@@ -405,12 +405,16 @@ class Simulator {
 @Component({ selector: 'exam-root', standalone: true, imports: [AppNavigation, RouterOutlet], template: '<div class="acc-theme"><exam-app-navigation /><router-outlet /></div>' })
 class Root {}
 
+const redirectToDashboard: RedirectFunction = ({ params, queryParams, fragment }) =>
+  inject(Router).createUrlTree(['/t', params['tenant'], 'dashboard'], { queryParams, fragment: fragment ?? undefined });
+
 bootstrapApplication(Root, { providers: [provideRouter([
   { path: '', component: Landing, title: 'Certification Practice' },
   { path: 'organizations', loadComponent: () => import('./organizations').then(module => module.Organizations), title: 'Organizations | Certification Practice' },
   { path: 't/:tenant/exam-history', component: Simulator, data: { view: 'history' }, title: 'Exam History | Certification Practice' },
   { path: 't/:tenant/practice', component: Simulator, data: { view: 'practice' }, title: 'Practice Exams | Certification Practice' },
-  { path: 't/:tenant/progress', component: Simulator, data: { view: 'progress' }, title: 'Progress | Certification Practice' },
+  { path: 't/:tenant/dashboard', component: Simulator, data: { view: 'dashboard' }, title: 'Dashboard | Certification Practice' },
+  { path: 't/:tenant/progress', pathMatch: 'full', redirectTo: redirectToDashboard },
   { path: 't/:tenant/billing', component: Simulator, data: { view: 'billing' }, title: 'Billing | Certification Practice' },
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
   { path: 't/:tenant/admin/certification-access', loadComponent: () => import('./certification-roster').then(module => module.CertificationRoster), title: 'Certification access roster | Certification Practice' },
@@ -424,6 +428,6 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/feedback-queue/:feedbackId', component: FeedbackQueue, title: 'Feedback Detail | Certification Practice' },
   { path: 't/:tenant/feedback-queue', component: FeedbackQueue, title: 'Feedback Queue | Certification Practice' },
   { path: 't/:tenant/feedback', component: Simulator, data: { view: 'feedback' }, title: 'Feedback | Certification Practice' },
-  { path: 't/:tenant', component: Simulator, runGuardsAndResolvers: 'always', title: 'Certification Practice' },
+  { path: 't/:tenant', pathMatch: 'full', redirectTo: redirectToDashboard },
   { path: '**', redirectTo: '' }
 ])] }).catch(console.error);

@@ -28,11 +28,11 @@
           <a class="secondary-link" [routerLink]="['/t', tenant, 'support-queue']">Staff support</a>
         </div>
       } @else {
-        @if (view === 'home' || view === 'progress') {
+        @if (view === 'dashboard') {
           <div class="progress-dashboard">
             <header class="progress-header">
               <div>
-                <h1 #progressHeading tabindex="-1">My progress</h1>
+                <h1 #dashboardHeading tabindex="-1">Dashboard</h1>
                 <p class="muted">Track your exam results and see where to focus next.</p>
               </div>
               <div class="progress-filter">
@@ -596,8 +596,7 @@
         <button (click)="leave()" [disabled]="busy()">
           @switch (view) {
             @case ('history') { Return to exam history }
-            @case ('progress') { Return to progress }
-            @case ('home') { Return to dashboard }
+            @case ('dashboard') { Return to dashboard }
             @default { Return to catalog }
           }
         </button>

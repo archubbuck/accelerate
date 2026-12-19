@@ -46,10 +46,9 @@ export class AppNavigation {
   readonly sectionMatch: IsActiveMatchOptions = {
     paths: 'subset', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored'
   };
-  readonly homeMatch: IsActiveMatchOptions = { ...this.sectionMatch, paths: 'exact' };
+  readonly exactMatch: IsActiveMatchOptions = { ...this.sectionMatch, paths: 'exact' };
   readonly learnerLinks = [
     { path: 'exam-history', label: 'Exam History' },
-    { path: 'progress', label: 'Progress' },
     { path: 'practice', label: 'Practice exams' },
     { path: 'readiness', label: 'Readiness reports' },
     { path: 'support', label: 'Support' },
