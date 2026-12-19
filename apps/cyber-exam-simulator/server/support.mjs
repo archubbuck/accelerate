@@ -3,7 +3,7 @@ import { supportActivity, supportCategories, supportLimits, supportPriorities, s
 import { scoped } from './database.mjs';
 import { productionSupportLive, verifiedSupportRecipient } from './production-support-mail.mjs';
 import { queueSupportMail } from './support-mail.mjs';
-import { RequestError } from './attempts.mjs';
+import { RequestError, score } from './attempts.mjs';
 
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const isId = value => typeof value === 'string' && uuidPattern.test(value);
@@ -70,7 +70,7 @@ export async function supportContext(client, { type, id, question } = {}) {
   const prefill = type != null || id != null || question != null
     ? await requestedContext(client, { type, id, question }, true) : null;
   const { rows: attempts } = await client.query(`
-    SELECT id, track, started_at AS date FROM simulator_attempt
+    SELECT id, track, started_at AS date, mode, status, questions, answers FROM simulator_attempt
     WHERE mode = 'exam' ORDER BY started_at DESC, id DESC LIMIT 10
   `);
   const { rows: reports } = await client.query(`
@@ -78,7 +78,13 @@ export async function supportContext(client, { type, id, question } = {}) {
     ORDER BY created_at DESC, source_attempt DESC LIMIT 10
   `);
   return {
-    attempts: withPrefill(attempts.map(row => contextFromRow('exam', row)), prefill, 'exam'),
+    attempts: withPrefill(attempts.map(row => {
+      const result = score(row);
+      return {
+        ...contextFromRow('exam', row),
+        ...(result === null ? {} : { score: result, count: row.questions.length })
+      };
+    }), prefill, 'exam'),
     reports: withPrefill(reports.map(row => contextFromRow('readiness', row)), prefill, 'readiness'),
     ...(prefill && { prefill })
   };
