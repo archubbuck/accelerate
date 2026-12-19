@@ -7,7 +7,7 @@
   }
   @if (catalog(); as organization) {
     @if (view !== 'feedback' && view !== 'support') {
-      <exam-feedback-dialog [endpoint]="endpoint('feedback')" (saved)="feedbackReceipt.set($event)" />
+      <exam-feedback-dialog [tenant]="tenant" (saved)="feedbackReceipt.set($event)" />
     }
     @if (!attempt()) {
       @if (!organization.signedIn) {
@@ -364,7 +364,7 @@
         } @else if (view === 'support') {
           <exam-support [tracks]="organization.tracks" />
         } @else if (view === 'feedback') {
-          <exam-feedback-page [endpoint]="endpoint('feedback')" [tracks]="organization.tracks" />
+          <exam-feedback-page [tracks]="organization.tracks" />
         } @else if (view === 'readiness') {
           <header class="readiness-header">
             <div>

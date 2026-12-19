@@ -23,7 +23,7 @@
         })">Give ticket feedback</button>
       <span role="status">@if (feedbackReceipt() === item.id) { Feedback submitted. }</span>
     </div>
-    <exam-feedback-dialog #feedback [endpoint]="endpoint(tenant(), 'feedback')"
+    <exam-feedback-dialog #feedback [tenant]="tenant()"
       (saved)="feedbackReceipt.set($event.supportTicket?.id ?? null)" />
   } @else {
     <form class="ticket-status" (submit)="changeStatus($event)">
