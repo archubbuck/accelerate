@@ -947,6 +947,8 @@ async function verifyQuestionManagement(browser, clerk, frontend) {
         const checkWidth = async name => assert.ok(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + ': horizontal overflow');
         for (const { name, width, height } of sizes) {
+          const checkpoint = step => console.log(tenant+' '+name+': '+step);
+          checkpoint('loading question bank');
           await page.setViewportSize({ width, height });
           const loaded = page.waitForResponse(candidate => candidate.url().startsWith(endpoint + '?') &&
             candidate.request().method() === 'GET' && !new URL(candidate.url()).searchParams.has('id'));
@@ -954,6 +956,7 @@ async function verifyQuestionManagement(browser, clerk, frontend) {
           const response = await loaded;
           assert.equal(response.status(), 200);
           assert.match(response.headers()['cache-control'] ?? '', /no-store/);
+          checkpoint('question bank HTTP and cache checks passed');
           const authorization = await response.request().headerValue('authorization');
           assert.ok(authorization?.startsWith('Bearer '));
           const { items } = await response.json();
@@ -962,16 +965,25 @@ async function verifyQuestionManagement(browser, clerk, frontend) {
           const staff = await context.request.get(origin + '/api/v1/tenants/' + tenant + '/support-staff-session', {headers:{Authorization:authorization}});
           assert.equal(staff.status(), 200);
           assert.ok((await staff.json()).permissions.includes('admin.questions.manage'));
+          checkpoint('question payload and admin permissions passed');
           await page.getByRole('heading', { name: 'Questions', exact: true }).waitFor();
           await page.getByRole('button', {name:'Create question'}).waitFor();
           await page.getByText(question.prompt,{exact:true}).waitFor();
           await checkWidth(name);
+          checkpoint('list rendered without horizontal overflow');
           await page.getByRole('button',{name:'Menu',exact:true}).click();
           await page.getByRole('link',{name:'Questions',exact:true}).waitFor();
           await page.keyboard.press('Escape');
           await page.getByLabel('Search questions').fill(question.id);
-          const row = page.getByRole('row').filter({hasText:question.id});
+          checkpoint('navigation and search passed; opening exact question ID');
+          const row = page.locator('tbody tr').filter({has:page.getByText(question.id,{exact:true})});
+          const detail = page.waitForResponse(candidate => candidate.url().startsWith(endpoint+'?') && new URL(candidate.url()).searchParams.get('id')===question.id && candidate.request().method()==='GET');
           await row.getByRole('button',{name:/Edit/}).click();
+          const detailResponse = await detail;
+          assert.equal(detailResponse.status(),200);
+          const detailData = await detailResponse.json();
+          assert.equal(detailData.item.id, question.id);
+          assert.ok(Array.isArray(detailData.audit));
           await page.getByRole('heading',{name:'Edit question'}).waitFor();
           await page.getByRole('button',{name:'Save question'}).waitFor();
           await page.getByText('Loading question…',{exact:true}).waitFor({state:'hidden'});
@@ -979,17 +991,20 @@ async function verifyQuestionManagement(browser, clerk, frontend) {
           assert.equal(await page.getByLabel('Option 1',{exact:true}).inputValue(),question.options[0]);
           await checkWidth(name+' edit');
           await page.getByRole('button',{name:'Cancel',exact:true}).click();
+          checkpoint('edit form and audit response passed');
           await page.getByRole('button',{name:'Create question'}).click();
           await page.getByLabel('Question text').fill('Read-only smoke check; never saved');
           await page.getByLabel('Option 1',{exact:true}).fill('Unsaved test choice');
           await page.getByRole('button',{name:'Save question'}).waitFor();
           await checkWidth(name+' create');
           await page.getByRole('button',{name:'Cancel',exact:true}).click();
+          checkpoint('create form passed without saving');
           await page.getByLabel('Search questions').fill('no-such-question-159-smoke');
           await page.getByText('No questions match your filters.',{exact:true}).waitFor();
           assert.equal(await checkAccess(context, otherTenant, entry.action, authorization),401);
           const foreign = await context.request.get(origin+'/api/v1/tenants/'+otherTenant+'/admin-questions?track=isc2-cc&tier=free&id='+encodeURIComponent(question.id),{headers:{Authorization:authorization}});
           assert.equal(foreign.status(),401);
+          checkpoint('cross-tenant API denial passed');
           await page.goto(origin+'/t/'+otherTenant+'/'+entry.route);
           await page.getByText('Question management requires administrator access.',{exact:true}).waitFor();
           assert.equal(await page.locator('tbody tr').count(),0);
