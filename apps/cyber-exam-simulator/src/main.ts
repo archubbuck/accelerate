@@ -433,6 +433,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/dashboard', component: Simulator, data: { view: 'dashboard' }, title: 'Dashboard | Certification Practice' },
   { path: 't/:tenant/progress', pathMatch: 'full', redirectTo: redirectToDashboard },
   { path: 't/:tenant/billing', component: Simulator, data: { view: 'billing' }, title: 'Billing | Certification Practice' },
+  { path: 't/:tenant/profile', loadComponent: () => import('./user-profile').then(module => module.UserProfile), title: 'My Profile | Certification Practice' },
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
   { path: 't/:tenant/admin/certification-access', loadComponent: () => import('./certification-roster').then(module => module.CertificationRoster), title: 'Certification access roster | Certification Practice' },
   { path: 't/:tenant/admin/users', loadComponent: () => import('./admin-users').then(module => module.AdminUsers), title: 'User management | Certification Practice' },

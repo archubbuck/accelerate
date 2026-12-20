@@ -47,6 +47,8 @@
               }
             </div>
           }
+          <a [routerLink]="['/t', tenant(), 'profile']" routerLinkActive="active"
+            [routerLinkActiveOptions]="exactMatch" ariaCurrentWhenActive="page">Profile</a>
           @if (adminTenants().length > 1) {
             <div class="menu-group tenant-links" role="group" aria-label="Switch admin tenant">
               <span>Switch tenant</span>
