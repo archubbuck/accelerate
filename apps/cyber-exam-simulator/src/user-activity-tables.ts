@@ -93,8 +93,8 @@ export function activityTables(report: ActivityReport, filter: ActivityFilter, t
         ['Authorized certifications', certifications.filter(c => c.exam || c.study).map(c => c.name).join(', ') || 'None']
       ]),
       metrics('Activity summary', [
-        ['Last recorded sign-in', date(sessions[0]?.startedAt ?? null)],
-        ['Recorded successful sign-ins', String(sessions.length)], ['Failed sign-ins', missing],
+        ['Last recorded tenant entry', date(sessions[0]?.startedAt ?? null)],
+        ['Recorded successful tenant entries', String(sessions.length)], ['Failed sign-ins', missing],
         ['Last activity', date(latestActivity)], ['Exams started', String(attempts.length)],
         ['Exams submitted', String(attempts.filter(a => a.status === 'submitted').length)],
         ['Questions answered', String(answered(questions))], ['Accuracy', percent(correct, correct + incorrect)]
