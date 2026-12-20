@@ -22,7 +22,7 @@ interface Policy {
   readiness: boolean;
 }
 interface Track {
-  id: string; name: string; summary: string; exam: boolean; study: boolean;
+  id: string; name: string; summary: string; objectives?: string; objectivesUrl?: string; difficulty?: string; studyHours?: number; passingScore?: number; exam: boolean; study: boolean;
   examCount: number; examMinutes: number; studyLimit: number; sample: boolean;
   subscription?: { exam: boolean; study: boolean; examCount: number; examMinutes: number; studyLimit: number; sample: boolean; locked: boolean };
 }
@@ -66,7 +66,7 @@ interface Attempt {
   tier: ExamTier;
   id: string; track: string; mode: 'study' | 'exam'; status: 'active' | 'submitted' | 'abandoned' | 'expired';
   count: number; cursor: number; deadline: string | null; answered: number; flagged: number[];
-  question: Question; review?: ReviewQuestion[]; score: number | null; revision: number;
+  question: Question; review?: ReviewQuestion[]; score: number | null; passingScore?: number; revision: number;
   startedAt: string; finishedAt: string | null;
 }
 type EmailReceipt =
@@ -435,6 +435,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/billing', component: Simulator, data: { view: 'billing' }, title: 'Billing | Certification Practice' },
   { path: 't/:tenant/profile', loadComponent: () => import('./user-profile').then(module => module.UserProfile), title: 'My Profile | Certification Practice' },
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
+  { path: 't/:tenant/admin/certifications', loadComponent: () => import('./certification-management').then(module => module.CertificationManagement), title: 'Certifications | Certification Practice' },
   { path: 't/:tenant/admin/certification-access', loadComponent: () => import('./certification-roster').then(module => module.CertificationRoster), title: 'Certification access roster | Certification Practice' },
   { path: 't/:tenant/admin/users', loadComponent: () => import('./admin-users').then(module => module.AdminUsers), title: 'User management | Certification Practice' },
   { path: 't/:tenant/admin/roles', loadComponent: () => import('./admin-roles').then(module => module.AdminRoles), title: 'Role management | Certification Practice' },

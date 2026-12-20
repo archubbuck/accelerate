@@ -1,4 +1,5 @@
 import { changeRole, previewRolePrincipal, productionSupportPermissions, readRoles } from '../server/role-management.mjs';
+import { readCertifications, managementList, manageCertification } from '../server/certification-management.mjs';
 import { createClerkClient } from '@clerk/backend';
 import { randomUUID } from 'node:crypto';
 import { billingAvailable, billingStatus, hasPaidExamAccess, startBilling, tenantLicenseRequest } from '../server/billing.mjs';
@@ -60,6 +61,16 @@ export default async function handler(req, res) {
     const identityStaff = production ? (principal?.staff ? {
       id: principal.staff, permissions: principal.admin ? staffPermissions.admin : productionSupportPermissions
     } : null) : previewStaff ?? await previewRolePrincipal(tenant, learner);
+    if (action === 'admin-certifications') {
+      if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');
+      const staff = staffContext(identityStaff, req.method === 'GET' ? 'admin.certifications.read' : 'admin.certifications.manage');
+      return res.json(await scoped(tenant, '', async client => req.method === 'GET'
+        ? { items: managementList(await readCertifications(client, tenant), !production || process.env.EXAM_PRODUCTION_SUBSCRIBER_BANKS_ENABLED === '1', tenant) }
+        : manageCertification(client, tenant, req.body ?? {}), { rosterAdmin: staff.id }));
+    }
+    if (['catalog', 'start', 'attempt', 'certification-roster'].includes(action)) {
+      policy.certifications = await scoped(tenant, '', client => readCertifications(client, tenant));
+    }
     if (req.method === 'GET' && action === 'catalog') {
       const entitled = learner && await scoped(tenant, learner, hasPaidExamAccess);
       return res.json({
