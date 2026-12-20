@@ -28,7 +28,7 @@ export async function readRoles(client, query, clerk) {
   const page = await directory(client, { ...query, status: 'all' }, clerk);
   const { rows: audit } = await client.query(`
     SELECT id::text, target, actor, changes, created_at AS "createdAt"
-    FROM simulator_user_audit WHERE operation = 'role-changed' ORDER BY id DESC LIMIT 50
+    FROM simulator_user_audit WHERE operation = 'role-changed' ORDER BY simulator_user_audit.id DESC LIMIT 50
   `);
   return { ...page, items: page.items.filter(user => !['invited', 'expired', 'cancelled', 'revoked'].includes(user.status)), catalog: roleCatalog(Boolean(clerk)), audit };
 }

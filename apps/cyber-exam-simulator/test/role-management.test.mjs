@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { changeRole, roleCatalog } from '../server/role-management.mjs';
+import { changeRole, readRoles, roleCatalog } from '../server/role-management.mjs';
 const actor = '11111111-1111-4111-8111-111111111111';
 const id = '22222222-2222-4222-8222-222222222222';
 const staff = '33333333-3333-4333-8333-333333333333';
@@ -45,4 +45,12 @@ test('rejects cross-tenant/missing users, stale roles, self-edit and demoted act
     await assert.rejects(changeRole(client, 'trial-lab', actor, body, options), { status });
     assert.ok(!calls.some(c => c.sql.includes('UPDATE simulator_production_access')));
   }
+});
+
+
+test('audit entries sort by the numeric database id, not its serialized text alias', async () => {
+  const queries = [];
+  const client = { async query(sql) { queries.push(sql); return { rows: [] }; } };
+  await readRoles(client, {}, undefined);
+  assert.match(queries.find(sql => sql.includes('FROM simulator_user_audit')), /ORDER BY simulator_user_audit\.id DESC/);
 });
