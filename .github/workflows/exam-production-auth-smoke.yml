@@ -10,6 +10,10 @@ on:
           - 'off'
           - identify_fixture
           - verify
+      user_activity:
+        type: boolean
+        description: Verify tenant-scoped learner activity and filtered exports
+        default: false
       user_management:
         type: boolean
         description: Verify Northline invitations and learner access with approved fixture identities
@@ -83,6 +87,7 @@ jobs:
           EXAM_RUN_SUBSCRIBER_ROLLOUT: ${{ inputs.subscriber_rollout }}
           EXAM_RUN_BANK_CANARY: ${{ inputs.bank_canary }}
           EXAM_RUN_TENANT_LICENSES: ${{ inputs.tenant_licenses }}
+          EXAM_RUN_USER_ACTIVITY: ${{ inputs.user_activity }}
           EXAM_RUN_USER_MANAGEMENT: ${{ inputs.user_management }}
           EXAM_RUN_READINESS_REPORTS: ${{ inputs.readiness_reports }}
           EXAM_RUN_SCORED_PROGRESS: ${{ inputs.scored_progress }}

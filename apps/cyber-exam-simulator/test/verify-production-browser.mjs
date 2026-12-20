@@ -5,7 +5,7 @@ import { resolveCname } from 'node:dns/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { chromium } from 'playwright';
-import { PDFDocument } from 'pdf-lib';
+import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { verifiedPrimaryEmail } from '../server/production-identity.mjs';
 
 const origin = 'https://exam.acceleratorsdk.com';
@@ -964,6 +964,91 @@ async function verifyTenantLicenses(browser, clerk, frontend, mode) {
   return true;
 }
 
+async function verifyUserActivity(browser, clerk, frontend) {
+  const account = accounts.find(({ tenant }) => tenant === 'basic-lab');
+  const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+  assert.equal(data.length, 1, 'Expected exactly one Northline smoke fixture');
+  assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+  const { tenant, otherTenant } = account;
+  const directory = origin + '/t/' + tenant + '/admin/users';
+  const viewports = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  const entry = { role: 'tenant admin', route: 'admin/users', action: 'admin-users' };
+  const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
+    async (context, authorization, page) => {
+      const request = sampleRequester(context, authorization, tenant);
+      const { items } = await request('admin-users');
+      const target = items.find(user => user.enrolled && user.role === 'learner');
+      assert.ok(target, 'Expected another enrolled learner in Northline');
+      const activity = 'user-activity?id=' + encodeURIComponent(target.id);
+      const ownReport = await request(activity);
+      assert.ok(ownReport.user.id === target.id, 'Report returned the wrong learner');
+      assert.ok(Array.isArray(ownReport.attempts) && Array.isArray(ownReport.sessions?.rows),
+        'Production attempt and session records must be available');
+      for (const { name, width, height } of viewports) {
+        await page.setViewportSize({ width, height });
+        await page.goto(directory);
+        await page.getByRole('searchbox', { name: 'Name, email or user ID' }).fill(target.id);
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        await page.getByRole('button', { name: /^Open profile for / }).click();
+        await page.getByRole('link', { name: 'View user activity report' }).click();
+        await page.getByRole('heading', { name: 'User activity report' }).waitFor();
+        await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
+        for (const [tab, heading] of [
+          ['Question Activity', 'Question summary'], ['Login & Sessions', 'Login and session history'],
+          ['Timeline', 'Chronological activity timeline'], ['Exam Activity', 'Exam attempts']
+        ]) {
+          await page.getByRole('button', { name: tab, exact: true }).click();
+          await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+        }
+        const filteredResponse = page.waitForResponse(response => {
+          const url = new URL(response.url());
+          return url.pathname.endsWith('/user-activity') && url.searchParams.get('to') === '2000-12-31';
+        });
+        await page.getByLabel('Through date (UTC)').fill('2000-12-31');
+        await page.getByRole('button', { name: 'Apply filters' }).click();
+        const response = await filteredResponse;
+        assert.equal(response.status(), 200);
+        assert.equal((await response.json()).attempts.length, 0, 'Date filter retained excluded exams');
+        const emptyMessage = 'No records match these filters.';
+        await page.getByText(emptyMessage, { exact: true }).waitFor();
+        for (const format of ['CSV', 'PDF']) {
+          const [download] = await Promise.all([
+            page.waitForEvent('download'), page.getByRole('button', { name: 'Export ' + format }).click()
+          ]);
+          const bytes = await readFile(await download.path());
+          if (format === 'CSV') {
+            const lines = bytes.toString('utf8').replace(/^\uFEFF/, '').trim().split('\r\n');
+            assert.equal(lines[0], '"Exam attempts"');
+            assert.equal(lines.length, 2, 'Filtered CSV included excluded exam rows');
+          } else {
+            const pdf = await PDFDocument.load(bytes);
+            assert.equal(pdf.getTitle(), 'User activity report - Exam Activity');
+            const contents = pdf.context.enumerateIndirectObjects()
+              .flatMap(([, object]) => object instanceof PDFRawStream && object.dict.get(PDFName.of('Filter'))?.toString() === '/FlateDecode'
+                ? [Buffer.from(decodePDFRawStream(object).decode()).toString('ascii')] : []);
+            const emptyText = Buffer.from(emptyMessage).toString('hex').toUpperCase();
+            assert.ok(contents.some(content => content.includes('<' + emptyText + '>')),
+              'Filtered PDF did not show the report empty state');
+          }
+          await download.delete();
+        }
+        assert.equal(await checkAccess(context, otherTenant, activity, authorization), 403,
+          name + ': other-tenant report request was allowed');
+        await page.goto(origin + '/t/' + otherTenant + '/admin/users/' + target.id + '/activity');
+        await page.getByRole('alert').first().waitFor();
+        assert.equal(await page.getByRole('button', { name: /^Export (CSV|PDF)$/ }).count(), 0,
+          name + ': other-tenant page exposed exports');
+        console.log(name + ': learner activity, filtered CSV and PDF, and cross-tenant denial verified.');
+      }
+    });
+  assert.ok(verified, 'Activity report verification failed');
+  return true;
+}
+
 async function main() {
   const clerk = createClerkClient({ secretKey });
   const frontend = await checkConfiguration(clerk);
@@ -976,15 +1061,17 @@ async function main() {
     const scoredProgress = process.env.EXAM_RUN_SCORED_PROGRESS === 'true';
     const tenantLicenses = process.env.EXAM_RUN_TENANT_LICENSES;
     const runTenantLicenses = ['identify_fixture', 'verify'].includes(tenantLicenses);
+    const userActivity = process.env.EXAM_RUN_USER_ACTIVITY === 'true';
     const userManagement = process.env.EXAM_RUN_USER_MANAGEMENT === 'true';
     const readinessReports = process.env.EXAM_RUN_READINESS_REPORTS === 'true';
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userManagement, runTenantLicenses, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userActivity, userManagement, runTenantLicenses, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
     if (runTenantLicenses) return await verifyTenantLicenses(browser, clerk, frontend, tenantLicenses);
+    if (userActivity) return await verifyUserActivity(browser, clerk, frontend);
     if (userManagement) return await verifyUserManagement(browser, clerk, frontend);
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
       return await verifySupportMail(browser, clerk, frontend, live);
