@@ -1,66 +1,85 @@
 <header class="masthead" [hidden]="!tenant()">
+  @if (groups().length) {
+    <button type="button" class="shell-icon menu-toggle secondary" aria-label="Menu" aria-controls="masthead-menu"
+      [attr.aria-expanded]="drawerOpen()" (click)="openDrawer()">☰</button>
+  }
   <a routerLink="/" class="brand" aria-label="Certification Practice">
     <span class="brand-mark" aria-hidden="true">CP</span><span class="brand-label">Certification Practice</span>
   </a>
   @if (catalog(); as organization) {
+    @if (adminTenants().length > 1) {
+      <select class="tenant-select" aria-label="Switch tenant" [value]="tenant()" (change)="switchTenant($any($event.target).value)">
+        @for (item of adminTenants(); track item.slug) {
+          <option [value]="item.slug">{{ item.name }}</option>
+        }
+      </select>
+    } @else {
+      <span class="tenant-name" [title]="organization.name">{{ organization.name }}</span>
+    }
     <div class="masthead-account">
-      <span class="tenant-name">{{ organization.name }}</span>
+      @if (groups().length) {
+        <button class="secondary page-search" type="button" aria-label="Find a page" (click)="openDrawer(undefined, true)">
+          <span aria-hidden="true">⌕</span><span class="search-label">Find a page</span><kbd>Ctrl/⌘ K</kbd>
+        </button>
+      }
       @if (organization.publishableKey; as key) {
         <exam-production-sign-in [publishableKey]="key" [signedIn]="!!organization.identitySignedIn" [tenant]="tenant()" />
       }
     </div>
-    @if (organization.signedIn || organization.staffPermissions.length) {
-      <nav #navigation class="masthead-nav" aria-label="Main navigation" (keydown.escape)="closeMenu($event, menuButton)">
-        @if (organization.signedIn) {
-          <div class="masthead-shortcuts">
-            <a [routerLink]="['/t', tenant(), 'dashboard']" routerLinkActive="active" [routerLinkActiveOptions]="exactMatch"
-              ariaCurrentWhenActive="page">Dashboard</a>
-            <a [routerLink]="['/t', tenant(), 'exam-history']" routerLinkActive="active" [routerLinkActiveOptions]="sectionMatch"
-              ariaCurrentWhenActive="page">Exam History</a>
-          </div>
-        }
-        <button #menuButton type="button" class="secondary menu-toggle" [attr.aria-expanded]="menuOpen()"
-          aria-controls="masthead-menu" (click)="menuOpen.set(!menuOpen())">Menu</button>
-        <div id="masthead-menu" class="masthead-menu" [hidden]="!menuOpen()" (click)="selectMenuLink($event)">
-          <span class="menu-tenant-name">{{ organization.name }}</span>
-          @if (organization.signedIn) {
-            <a [routerLink]="['/t', tenant(), 'dashboard']" routerLinkActive="active"
-              [routerLinkActiveOptions]="exactMatch" ariaCurrentWhenActive="page">Dashboard</a>
-            @for (item of learnerLinks; track item.path) {
-              <a [class.compact-link]="item.path === 'exam-history'"
-                [routerLink]="['/t', tenant(), item.path]" routerLinkActive="active"
-                [routerLinkActiveOptions]="sectionMatch" ariaCurrentWhenActive="page">{{ item.label }}</a>
-            }
-            @if (organization.billingAvailable) {
-              <a [routerLink]="['/t', tenant(), 'billing']" routerLinkActive="active"
-                [routerLinkActiveOptions]="sectionMatch" ariaCurrentWhenActive="page">Billing</a>
-            }
-          }
-          @if (organization.staffPermissions.length) {
-            <div class="menu-group" role="group" aria-label="Admin and staff">
-              @for (item of staffLinks; track item.path) {
-                @if (organization.staffPermissions.includes(item.permission)) {
-                  <a [routerLink]="'/t/' + tenant() + '/' + item.path" routerLinkActive="active"
-                    [routerLinkActiveOptions]="item.path === 'admin' ? exactMatch : sectionMatch"
-                    ariaCurrentWhenActive="page">{{ item.label }}</a>
-                }
-              }
-            </div>
-          }
-          <a [routerLink]="['/t', tenant(), 'profile']" routerLinkActive="active"
-            [routerLinkActiveOptions]="exactMatch" ariaCurrentWhenActive="page">Profile</a>
-          @if (adminTenants().length > 1) {
-            <div class="menu-group tenant-links" role="group" aria-label="Switch admin tenant">
-              <span>Switch tenant</span>
-              @for (organization of adminTenants(); track organization.slug) {
-                @if (organization.slug !== tenant()) {
-                  <a [routerLink]="['/t', organization.slug, 'admin']">{{ organization.name }}</a>
-                }
-              }
-            </div>
-          }
-        </div>
-      </nav>
-    }
   }
 </header>
+
+@if (groups().length) {
+  <div class="focus-navigation" [class.collapsed]="collapsed()">
+    <aside class="focus-sidebar" aria-label="Sidebar">
+      <div class="sidebar-heading">
+        <span>Navigation</span>
+        <button type="button" class="shell-icon secondary" aria-label="Collapse navigation" (click)="collapsed.set(true)">‹</button>
+      </div>
+      <input class="navigation-filter" aria-label="Filter navigation pages" placeholder="Filter pages" [value]="sidebarQuery()" (input)="sidebarQuery.set($any($event.target).value)" />
+      <nav class="nav-scroll" aria-label="Primary navigation">
+        <ng-container *ngTemplateOutlet="navigationList; context: { groups: sidebarGroups(), query: sidebarQuery() }" />
+      </nav>
+      <div class="nav-footer">{{ count() }} available pages</div>
+    </aside>
+    <nav class="focus-rail" aria-label="Navigation sections">
+      <button type="button" class="shell-icon secondary rail-expand" aria-label="Expand navigation" (click)="collapsed.set(false)">›</button>
+      @for (group of groups(); track group.id) {
+        <button type="button" class="rail-button" [attr.aria-label]="group.label" (click)="openDrawer(group.id)">
+          <span class="nav-icon" aria-hidden="true">{{ group.icon }}</span>
+          <span>{{ group.short }}</span>
+        </button>
+      }
+    </nav>
+    <dialog #drawer id="masthead-menu" class="navigation-drawer" aria-labelledby="navigation-heading" (close)="drawerOpen.set(false)">
+      <div class="drawer-heading">
+        <h2 id="navigation-heading">Navigation</h2>
+        <button autofocus type="button" class="shell-icon secondary" aria-label="Close navigation" (click)="closeDrawer()">×</button>
+      </div>
+      <input #drawerSearch class="navigation-filter" aria-label="Search permitted pages" placeholder="Find a page…" [value]="drawerQuery()" (input)="drawerQuery.set($any($event.target).value)" />
+      <nav class="nav-scroll" aria-label="All permitted pages">
+        <ng-container *ngTemplateOutlet="navigationList; context: { groups: drawerGroups(), query: drawerQuery() }" />
+      </nav>
+      <div class="nav-footer">{{ count() }} available pages · {{ catalog()?.name }}</div>
+    </dialog>
+  </div>
+}
+
+<ng-template #navigationList let-visibleGroups="groups" let-query="query">
+  @for (group of visibleGroups; track group.id) {
+    <section class="nav-group" [attr.data-nav-group]="group.id">
+      <button type="button" class="group-heading" [attr.aria-expanded]="!!query || !folded().has(group.id)"
+        (click)="toggleGroup(group.id)" [disabled]="!!query">
+        <span>{{ group.label }}</span><span aria-hidden="true">{{ query || !folded().has(group.id) ? '⌄' : '›' }}</span>
+      </button>
+      @if (query || !folded().has(group.id)) {
+        @for (item of group.items; track item.path) {
+          <a class="nav-item" [routerLink]="'/t/' + tenant() + '/' + item.path" routerLinkActive="active"
+            [routerLinkActiveOptions]="item.exact ? exactMatch : sectionMatch" ariaCurrentWhenActive="page" (click)="closeDrawer()">
+            <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span><span>{{ item.label }}</span>
+          </a>
+        }
+      }
+    </section>
+  } @empty { <p class="nav-empty">No matching pages.</p> }
+</ng-template>

@@ -45,27 +45,49 @@
                 </select>
               </div>
             </header>
-            @if (activeExam(); as active) {
-              <div class="progress-resume">
-                <span>{{ trackName(active.track) }} exam in progress</span>
-                <button type="button" (click)="openAttempt(active.id)" [disabled]="busy()">Resume exam</button>
-              </div>
-            }
+            <div class="focus-dashboard-hero">
+              <section class="panel focus-continue">
+                @if (activeExam(); as active) {
+                  <p class="muted">Exam in progress</p>
+                  <h2>Pick up where you left off</h2>
+                  <p>{{ trackName(active.track) }}</p>
+                  <button type="button" (click)="openAttempt(active.id)" [disabled]="busy()">Resume exam</button>
+                } @else {
+                  <h2>Ready for your next practice session?</h2>
+                  <p>Choose a certification and practice at your own pace.</p>
+                  <a class="progress-practice-link" [routerLink]="['/t', tenant, 'practice']">Start practicing</a>
+                }
+              </section>
+              <section class="panel focus-latest">
+                <h2>Latest exam score</h2>
+                @if (stats(); as summary) {
+                  @if (summary.completed) {
+                    <div class="score">{{ summary.latest }}%</div>
+                    <p class="muted">Latest completed exam for this selection</p>
+                  } @else { <p class="muted">Complete a timed exam to see your latest score.</p> }
+                } @else { <p class="muted">Loading score…</p> }
+              </section>
+            </div>
             @if (stats(); as data) {
-              <dl class="result-stats progress-stats">
+              <dl class="result-stats progress-stats focus-summary">
                 <div><dt>Completed exams</dt><dd>{{ data.completed }}</dd></div>
                 <div><dt>Average score</dt><dd>{{ data.completed ? data.average + '%' : '—' }}</dd></div>
                 <div><dt>Best score</dt><dd>{{ data.completed ? data.best + '%' : '—' }}</dd></div>
                 <div><dt>Most recent score</dt><dd>{{ data.completed ? data.latest + '%' : '—' }}</dd></div>
-                <div><dt>Passed</dt><dd>{{ data.passed }}</dd></div>
-                <div><dt>Below passing score</dt><dd>{{ data.completed - data.passed }}</dd></div>
-                <div><dt>Questions answered</dt><dd>{{ data.answered }} of {{ data.questions }}</dd></div>
-                <div><dt>All-question accuracy</dt><dd>{{ data.questions ? data.accuracy + '%' : '—' }}</dd></div>
-                <div><dt>Correct responses</dt><dd>{{ data.correct }}</dd></div>
-                <div><dt>Incorrect responses</dt><dd>{{ data.answered - data.correct }}</dd></div>
-                <div><dt>Flagged questions</dt><dd>{{ data.flags }}</dd></div>
-                <div><dt>Average completion time</dt><dd>{{ data.completed ? questionDuration(data.averageSeconds * 1000) : '—' }}</dd></div>
               </dl>
+              <section class="focus-certifications" aria-labelledby="focus-catalog-title">
+                <div class="catalog-heading">
+                  <h2 id="focus-catalog-title">Certifications</h2>
+                  <a [routerLink]="['/t', tenant, 'practice']">View all</a>
+                </div>
+                <div class="grid">
+                  @for (track of organization.tracks.slice(0, 2); track track.id) {
+                    <article class="panel"><h3>{{ track.name }}</h3><p class="muted">{{ track.summary }}</p>
+                      <a class="secondary-link" [routerLink]="['/t', tenant, 'practice']">Browse practice options</a>
+                    </article>
+                  }
+                </div>
+              </section>
               <div class="progress-charts">
                 <section class="panel" aria-labelledby="trend-title">
                   <h2 id="trend-title">Score and accuracy over time</h2>
@@ -153,6 +175,19 @@
                   }
                 </section>
               </div>
+              <section aria-labelledby="detail-stats-title">
+                <h2 id="detail-stats-title">Detailed results</h2>
+                <dl class="result-stats progress-stats focus-detail-stats">
+                <div><dt>Passed</dt><dd>{{ data.passed }}</dd></div>
+                <div><dt>Below passing score</dt><dd>{{ data.completed - data.passed }}</dd></div>
+                <div><dt>Questions answered</dt><dd>{{ data.answered }} of {{ data.questions }}</dd></div>
+                <div><dt>All-question accuracy</dt><dd>{{ data.questions ? data.accuracy + '%' : '—' }}</dd></div>
+                <div><dt>Correct responses</dt><dd>{{ data.correct }}</dd></div>
+                <div><dt>Incorrect responses</dt><dd>{{ data.answered - data.correct }}</dd></div>
+                <div><dt>Flagged questions</dt><dd>{{ data.flags }}</dd></div>
+                <div><dt>Average completion time</dt><dd>{{ data.completed ? questionDuration(data.averageSeconds * 1000) : '—' }}</dd></div>
+                </dl>
+              </section>
               <section class="panel" aria-labelledby="recommendations-title">
                 <h2 id="recommendations-title">Study recommendations</h2>
                 @if (data.completed) {
