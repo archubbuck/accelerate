@@ -153,6 +153,12 @@ Set `EXAM_STRIPE_TENANT_CHECKOUT_ENABLED=1` only in environments that should acc
 ### Tenant role management
 
 Apply `db/025-role-management.sql` to the target database **before** deploying this version. The migration is additive. Administrators can access Menu → Role management, search existing tenant accounts, assign or change a tenant administrator/support role, or revoke staff privileges without removing learner access or historical staff identifiers. System-wide roles and new custom role definitions are intentionally not exposed. Existing revoked tenant grants cannot be restored here. Preview token accounts are configured externally and are not editable; a preview administrator can grant roles to existing preview learner sessions. Production grants use the existing Clerk-to-tenant mapping. Changes are written transactionally to the existing append-only user audit table; the role page displays the latest 50. Self-role changes and stale updates are rejected. Existing license checkout configuration is unchanged.
+### Certification management
+
+Apply `db/028-certification-management.sql` to the target database before deploying this version. Admins can manage tenant-specific certification details at `/t/:tenant/admin/certifications`. The built-in certification slugs are immutable because they identify question banks, learner access, and historical attempts. Newly created certifications remain drafts (no learner access or questions); archiving and restoring drafts is non-destructive. No changes are made to bank content or billing.
+
+Passing scores are percentages (1–100), captured on new attempts; progress pass counts use that captured score. Readiness retains its separate 70% benchmark. An optional duration caps new attempts without extending membership/sample/subscriber limits. Existing deadlines are retained. Objectives and links are only shown to learners when enabled, and links must use HTTP(S).
+
 
 ### Permission management
 

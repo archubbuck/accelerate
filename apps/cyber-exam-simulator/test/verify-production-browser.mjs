@@ -922,6 +922,86 @@ async function verifyUserManagement(browser, clerk, frontend) {
   });
 }
 
+async function verifyCertificationManagement(browser, clerk, frontend) {
+  const sizes = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  for (const account of accounts) {
+    const { tenant, otherTenant } = account;
+    const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+    assert.equal(data.length, 1, 'Expected one approved smoke fixture');
+    assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+    const entry = { role: 'tenant admin', route: 'admin/certifications', action: 'admin-certifications', deniedStatus: 401 };
+    const route = origin + '/t/' + tenant + '/' + entry.route;
+    const endpoint = origin + '/api/v1/tenants/' + tenant + '/admin-certifications';
+    assert.equal((await fetch(endpoint, { redirect: 'manual' })).status, 401);
+    const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
+      async (context, _authorization, page) => {
+        // Disallow every certification POST; production smoke must never write certification metadata.
+        await context.route(url => url.pathname.endsWith('/admin-certifications'), async route => {
+          if (route.request().method() !== 'GET') throw new Error('Certification mutation blocked in smoke test');
+          await route.continue();
+        });
+        const checkWidth = async (name) => assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + ': horizontal overflow');
+        for (const { name, width, height } of sizes) {
+          await page.setViewportSize({ width, height });
+          const loaded = page.waitForResponse(candidate => candidate.url() === endpoint && candidate.request().method() === 'GET');
+          await page.goto(route);
+          const response = await loaded;
+          assert.equal(response.status(), 200);
+          assert.match(response.headers()['cache-control'] ?? '', /no-store/);
+          const authorization = await response.request().headerValue('authorization');
+          assert.ok(authorization?.startsWith('Bearer '));
+          const { items } = await response.json();
+          const builtin = items.find(item => item.builtin && item.questionCount > 0);
+          assert.ok(builtin?.id && builtin.name);
+          const staff = await context.request.get(origin + '/api/v1/tenants/' + tenant + '/support-staff-session', { headers: { Authorization: authorization } });
+          const session = await staff.json();
+          assert.equal(staff.status(), 200);
+          assert.ok(session.signedIn && session.permissions.includes('admin.certifications.manage'));
+          await page.getByRole('heading', { name: 'Certifications', exact: true }).waitFor();
+          await page.getByRole('button', { name: 'New certification', exact: true }).waitFor();
+          assert.equal(await page.locator('tbody tr').count(), items.length);
+          await checkWidth(name);
+          await page.getByRole('button', { name: 'Menu', exact: true }).click();
+          await page.getByRole('link', { name: 'Certifications', exact: true }).waitFor();
+          await page.keyboard.press('Escape');
+          await page.getByRole('searchbox').fill(builtin.slug);
+          const row = page.locator('tbody tr').filter({ hasText: builtin.slug });
+          await row.getByRole('button', { name: 'Edit', exact: true }).click();
+          assert.equal(await page.locator('input[name="name"]').inputValue(), builtin.name);
+          assert.equal(await page.locator('input[name="slug"]').inputValue(), builtin.slug);
+          assert.notEqual(await page.locator('input[name="slug"]').getAttribute('readonly'), null);
+          assert.equal(await page.locator('input[name="passingScore"]').inputValue(), String(builtin.passingScore));
+          await page.getByRole('button', { name: 'Save changes', exact: true }).waitFor();
+          await checkWidth(name + ' edit');
+          await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+          await page.getByRole('button', { name: 'New certification', exact: true }).click();
+          await page.locator('input[name="name"]').fill('Read-only smoke check');
+          await page.getByRole('button', { name: 'Generate', exact: true }).click();
+          assert.equal(await page.locator('input[name="slug"]').inputValue(), 'read-only-smoke-check');
+          await page.getByRole('button', { name: 'Create certification', exact: true }).waitFor();
+          await checkWidth(name + ' create');
+          await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+          await page.getByRole('searchbox').fill('no-such-certification-162-smoke');
+          await page.getByText('No certifications match your search.', { exact: true }).waitFor();
+          await page.getByRole('searchbox').fill('');
+          assert.equal(await checkAccess(context, otherTenant, entry.action, authorization), 401);
+          await page.goto(origin + '/t/' + otherTenant + '/' + entry.route);
+          await page.getByText(/Staff sign-in is required|Admin access is required/).waitFor();
+          assert.equal(await page.locator('tbody tr').count(), 0);
+          assert.equal(await page.getByRole('button', { name: 'New certification', exact: true }).count(), 0);
+          console.log(tenant + ' ' + name + ' ' + width + '×' + height + ': catalog, search, create/edit forms without saving, layout and cross-tenant denial passed.');
+        }
+      });
+    assert.ok(verified, tenant + ': certification management verification failed');
+  }
+  return true;
+}
+
 async function verifyPermissionManagement(browser, clerk, frontend) {
   const sizes = [
     { name: 'Desktop', width: 1180, height: 734 },
@@ -1205,6 +1285,7 @@ async function main() {
     const scoredProgress = process.env.EXAM_RUN_SCORED_PROGRESS === 'true';
     const tenantLicenses = process.env.EXAM_RUN_TENANT_LICENSES;
     const runTenantLicenses = ['identify_fixture', 'verify'].includes(tenantLicenses);
+    const certifications = process.env.EXAM_RUN_CERTIFICATION_MANAGEMENT === 'true';
     const permissions = process.env.EXAM_RUN_PERMISSION_MANAGEMENT === 'true';
     const roleManagement = process.env.EXAM_RUN_ROLE_MANAGEMENT;
     const runRoleManagement = ['identify_fixture', 'verify'].includes(roleManagement);
@@ -1214,9 +1295,10 @@ async function main() {
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userActivity, userManagement, runTenantLicenses, runRoleManagement, permissions, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userActivity, userManagement, runTenantLicenses, runRoleManagement, permissions, certifications, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
+    if (certifications) return await verifyCertificationManagement(browser, clerk, frontend);
     if (permissions) return await verifyPermissionManagement(browser, clerk, frontend);
     if (runRoleManagement) return await verifyRoleManagement(browser, clerk, frontend, roleManagement);
     if (runTenantLicenses) return await verifyTenantLicenses(browser, clerk, frontend, tenantLicenses);

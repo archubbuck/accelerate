@@ -31,12 +31,13 @@ export const tracks = {
 export function trackPolicy(policy, id, tier = 'free', allowProduction = false) {
   if (!Object.hasOwn(tracks, id)) return null;
   const blocked = policy.restrictions?.[id] ?? [];
+  const limit = policy.certifications?.[id]?.examMinutes ?? Infinity;
   if (tier === 'subscription') {
     if (!subscriptionTracks.includes(id)) return null;
     const count = subscriptionBank(id, allowProduction).length;
     return {
       exam: count > 0 && !blocked.includes('exam'), study: count > 0 && !blocked.includes('study'), examCount: Math.min(count, policy.examCount),
-      examMinutes: Math.min(90, policy.examMinutes), studyLimit: Math.min(count, policy.studyLimit),
+      examMinutes: Math.min(90, policy.examMinutes, limit), studyLimit: Math.min(count, policy.studyLimit),
       sample: false
     };
   }
@@ -47,7 +48,7 @@ export function trackPolicy(policy, id, tier = 'free', allowProduction = false) 
     exam: !network && !blocked.includes('exam'),
     study: (!network || policy.networkStudy) && !blocked.includes('study'),
     examCount: sample ? sampleSize : policy.examCount,
-    examMinutes: sample ? 10 : policy.examMinutes,
+    examMinutes: Math.min(sample ? 10 : policy.examMinutes, limit),
     studyLimit: sample ? Math.min(sampleSize, policy.studyLimit) : policy.studyLimit,
     sample
   };
@@ -58,6 +59,13 @@ export function catalogFor(policy, entitled = false, allowProduction = false) {
     const paid = trackPolicy(policy, id, 'subscription', allowProduction);
     return {
       id, ...track, ...trackPolicy(policy, id),
+      ...(policy.certifications?.[id] && {
+        name: policy.certifications[id].name, summary: policy.certifications[id].description,
+        difficulty: policy.certifications[id].difficulty, studyHours: policy.certifications[id].studyHours,
+        passingScore: policy.certifications[id].passingScore,
+        ...(policy.certifications[id].showObjectives && { objectives: policy.certifications[id].objectives }),
+        ...(policy.certifications[id].showObjectivesUrl && { objectivesUrl: policy.certifications[id].objectivesUrl })
+      }),
       ...(paid && { subscription: { ...paid, locked: !entitled } })
     };
   });
