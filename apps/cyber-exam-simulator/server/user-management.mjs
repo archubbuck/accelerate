@@ -3,6 +3,7 @@ import { paidAccessPredicate } from './billing.mjs';
 import { trackPolicy, tracks } from './catalog.mjs';
 import { accessPolicy, defaultAccess, hasLearnerAccess, readLearnerAccess } from './learner-access.mjs';
 import { licensedThrough } from './tenant-licenses.mjs';
+import { readProfile } from './user-profile.mjs';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const states = ['active', 'suspended', 'removed'];
@@ -111,10 +112,11 @@ async function target(client, id, production) {
   return row;
 }
 
-export async function userDetails(client, id, organization, clerk) {
+export async function userDetails(client, id, organization, clerk, { includeProfile = false } = {}) {
   const row = await target(client, id, Boolean(clerk));
   const access = row.enrolled ? await readLearnerAccess(client, id) : defaultAccess;
-  const user = entry(row, (await identityRecords(clerk, [row])).get(row.subject));
+  const identity = (await identityRecords(clerk, [row])).get(row.subject);
+  const user = entry(row, identity);
   const { rows: [billing] } = row.enrolled ? await client.query(`
     SELECT paid_through AS "paidThrough", ${paidAccessPredicate} AS entitled FROM simulator_billing
     WHERE learner = $1 AND live_mode = $2
@@ -132,13 +134,18 @@ export async function userDetails(client, id, organization, clerk) {
       study: allowed && (base.study || Boolean(entitled && paid?.study))
     };
   }) : [];
-  return { user, access, certifications, paidThrough: billing?.paidThrough ?? null, tenantPaidThrough: sponsorship, audit: await userAudit(client, id, row.invitationId) };
+  return { user, access, certifications, paidThrough: billing?.paidThrough ?? null, tenantPaidThrough: sponsorship,
+    audit: await userAudit(client, id, row.invitationId),
+    ...(includeProfile && {
+      grants: row.enrolled ? policy.grants : [],
+      profile: identity ? readProfile(identity) : null
+    }) };
 }
 
 export async function userAudit(client, id, invitation = null) {
   if (typeof id !== 'string' || !uuid.test(id)) throw new RequestError(404, 'User unavailable.');
   const { rows } = await client.query(`
-    SELECT actor, operation, changes, created_at AS "createdAt"
+    SELECT target, actor, operation, changes, created_at AS "createdAt"
     FROM simulator_user_audit WHERE target IN ($1, $2) ORDER BY id DESC LIMIT 50
   `, [id, invitation]);
   return rows;

@@ -8,6 +8,7 @@ import { assignSupportTicket, latestAssignment } from '../server/support-assignm
 import { acceptInvitation, cancelInvitation, inviteDigest, issueInvitation } from '../server/learner-invitations.mjs';
 import { directory, updateUser, userAudit, userDetails } from '../server/user-management.mjs';
 import { userProfile } from '../server/user-profile.mjs';
+import { recordTenantSession, userActivity } from '../server/user-activity.mjs';
 import { accessPolicy, hasLearnerAccess, readLearnerAccess } from '../server/learner-access.mjs';
 import { adminSummary } from '../server/admin.mjs';
 import { scoped } from '../server/database.mjs';
@@ -82,6 +83,19 @@ export default async function handler(req, res) {
       const clerk = createClerkClient({ secretKey: production.secretKey });
       const profile = await userProfile(clerk, principal.subject, req.method === 'POST' ? req.body ?? {} : undefined);
       return res.json({ membership, profile });
+    }
+    if (action === 'user-activity') {
+      if (req.method !== 'GET') throw new RequestError(405, 'This report is read-only.');
+      const staff = staffContext(identityStaff, 'admin.users.read', 403);
+      const clerk = production ? createClerkClient({ secretKey: production.secretKey }) : undefined;
+      return res.json(await userActivity(tenant, staff.id, req.query.id, settings, clerk, req.query));
+    }
+    if (action === 'profile-session') {
+      if (req.method !== 'POST' || !production) throw new RequestError(404, 'Endpoint unavailable.');
+      const person = learner ?? identityStaff?.id;
+      if (!person || !principal?.sessionId) throw new RequestError(403, 'Sign in to continue.');
+      await recordTenantSession(tenant, person, principal.sessionId, req.body?.operation);
+      return res.json({ saved: true });
     }
     if (req.method === 'POST' && action === 'session') {
       if (production) throw new RequestError(404, 'Endpoint unavailable.');

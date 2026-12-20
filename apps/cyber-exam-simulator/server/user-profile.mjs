@@ -4,7 +4,7 @@ import { verifiedPrimaryEmail } from './production-identity.mjs';
 const fields = { name: 120, phone: 32, militaryStatus: 24, city: 100, state: 100, postalCode: 20 };
 const militaryStatuses = ['', 'active-duty', 'reserve', 'veteran', 'military-spouse', 'none'];
 
-function readProfile(user) {
+export function readProfile(user) {
   const metadata = user.privateMetadata?.examSimulatorProfile;
   const details = Object.fromEntries(Object.keys(fields).map(field =>
     [field, typeof metadata?.[field] === 'string' ? metadata[field] : '']));
