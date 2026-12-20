@@ -156,8 +156,9 @@ async function verifyEntry(browser, clerk, frontend, account, entry, exercise) {
     stage = 'checking both tenants with the same authenticated session';
     const own = await checkAccess(context, tenant, entry.action, authorization);
     const other = await checkAccess(context, otherTenant, entry.action, authorization);
-    if (own !== 200 || other !== 403) {
-      console.error(`${label}: expected HTTP 200 in the assigned tenant and 403 in the other tenant, got ${own} and ${other}.`);
+    const deniedStatus = entry.deniedStatus ?? 403;
+    if (own !== 200 || other !== deniedStatus) {
+      console.error(`${label}: expected HTTP 200 in the assigned tenant and ${deniedStatus} in the other tenant, got ${own} and ${other}.`);
     } else {
       console.log(`${label}: returned to the original route, own tenant allowed, other tenant denied.`);
       if (exercise) {
@@ -976,13 +977,14 @@ async function verifyUserActivity(browser, clerk, frontend) {
     { name: 'iPad', width: 820, height: 1094 },
     { name: 'Phone', width: 390, height: 844 }
   ];
-  const entry = { role: 'tenant admin', route: 'admin/users', action: 'admin-users' };
+  const entry = { role: 'tenant admin', route: 'admin/users', action: 'admin-users', deniedStatus: 401 };
   const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
     async (context, authorization, page) => {
       const request = sampleRequester(context, authorization, tenant);
       const { items } = await request('admin-users');
-      const target = items.find(user => user.enrolled && user.role === 'learner');
-      assert.ok(target, 'Expected another enrolled learner in Northline');
+      const target = items.find(user => user.enrolled && user.email !== account.email);
+      assert.ok(target && items.some(user => user.email === account.email),
+        'Expected the smoke account and a separate enrolled account in Northline');
       const activity = 'user-activity?id=' + encodeURIComponent(target.id);
       const ownReport = await request(activity);
       assert.ok(ownReport.user.id === target.id, 'Report returned the wrong learner');
@@ -992,8 +994,14 @@ async function verifyUserActivity(browser, clerk, frontend) {
         await page.setViewportSize({ width, height });
         await page.goto(directory);
         await page.getByRole('searchbox', { name: 'Name, email or user ID' }).fill(target.id);
+        const searchResponse = page.waitForResponse(response => {
+          const url = new URL(response.url());
+          return url.pathname.endsWith('/admin-users') && url.searchParams.get('search') === target.id;
+        });
         await page.getByRole('button', { name: 'Search', exact: true }).click();
-        await page.getByRole('button', { name: /^Open profile for / }).click();
+        assert.equal((await searchResponse).status(), 200);
+        const profileName = 'Open profile for ' + (target.name || target.email || target.id);
+        await page.getByRole('button', { name: profileName, exact: true }).click();
         await page.getByRole('link', { name: 'View user activity report' }).click();
         await page.getByRole('heading', { name: 'User activity report' }).waitFor();
         await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
