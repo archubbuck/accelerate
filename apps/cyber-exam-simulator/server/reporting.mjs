@@ -13,7 +13,7 @@ function describe(row) {
     finishedAt: row.finished_at,
     status: row.status,
     total: row.questions.length,
-    correct: score(row),
+    correct: score(row), passingScore: row.passing_score ?? passingScore,
     answered: Object.keys(row.answers).length,
     flags: row.flags.length,
     seconds: Math.max(0, Math.round((row.finished_at - row.started_at) / 1000))
@@ -60,7 +60,7 @@ export function summarize(rows) {
   const scores = attempts.map(row => percent(row.correct, row.total));
   return {
     completed: attempts.length,
-    passed: scores.filter(value => value >= passingScore).length,
+    passed: scores.filter((value, i) => value >= attempts[i].passingScore).length,
     average: attempts.length ? Math.round(scores.reduce((sum, value) => sum + value, 0) / attempts.length) : 0,
     best: scores.length ? Math.max(...scores) : 0,
     latest: scores.at(0) ?? 0,

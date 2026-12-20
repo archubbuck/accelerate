@@ -150,7 +150,25 @@ Use a separate Stripe recurring USD price with monthly, per-unit, licensed billi
 
 Set `EXAM_STRIPE_TENANT_CHECKOUT_ENABLED=1` only in environments that should accept tenant purchases. Live tenant checkout additionally requires `EXAM_STRIPE_TENANT_LIVE_CHECKOUT_ENABLED=1` and the production subscriber banks. Pausing purchases leaves paid seats and billing management available. If capacity changes outside the app, seats beyond the paid quantity pause until capacity returns or the admin releases those assignments.
 
+### Tenant role management
+
+Apply `db/025-role-management.sql` to the target database **before** deploying this version. The migration is additive. Administrators can access Menu → Role management, search existing tenant accounts, assign or change a tenant administrator/support role, or revoke staff privileges without removing learner access or historical staff identifiers. System-wide roles and new custom role definitions are intentionally not exposed. Existing revoked tenant grants cannot be restored here. Preview token accounts are configured externally and are not editable; a preview administrator can grant roles to existing preview learner sessions. Production grants use the existing Clerk-to-tenant mapping. Changes are written transactionally to the existing append-only user audit table; the role page displays the latest 50. Self-role changes and stale updates are rejected. Existing license checkout configuration is unchanged.
+### Certification management
+
+Apply `db/028-certification-management.sql` to the target database before deploying this version. Admins can manage tenant-specific certification details at `/t/:tenant/admin/certifications`. The built-in certification slugs are immutable because they identify question banks, learner access, and historical attempts. Newly created certifications remain drafts (no learner access or questions); archiving and restoring drafts is non-destructive. No changes are made to bank content or billing.
+
+Passing scores are percentages (1–100), captured on new attempts; progress pass counts use that captured score. Readiness retains its separate 70% benchmark. An optional duration caps new attempts without extending membership/sample/subscriber limits. Existing deadlines are retained. Objectives and links are only shown to learners when enabled, and links must use HTTP(S).
+
+
+### Permission management
+
+Tenant administrators can open **Menu → Permission management** to search the
+read-only catalog by key, display name, description, or role. The catalog is
+served only to authorized administrators within the selected tenant and reflects
+the current staff permission grants (including production/preview differences).
+It does not modify role assignments, learner entitlements, or billing switches.
+
 ### Question management
 
-Apply `db/025-question-management.sql` to the intended database before deploying this version.
+Apply `db/029-question-management.sql` (identical to the previously applied Preview migration `025-question-management.sql`; do not apply twice) to the intended database before deploying this version.
 The administrator-only Questions page at `/t/:tenant/admin/questions` lists existing original practice questions by certification and free/sample or subscriber bank. Tenant-specific overlays create, edit, archive and restore records without altering source fixtures or other tenants. Revision conflicts prevent lost edits, and changes record actor, time and before/after content in an append-only tenant-scoped audit table. New attempts use active managed questions; existing attempts retain their original snapshots. Available question counts are capped by active bank size and existing entitlement limits. Existing fixture difficulty is unassigned until explicitly set. The current scoring engine supports one correct choice; multi-select question types require a separate learner/scoring migration.

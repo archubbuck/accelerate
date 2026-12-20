@@ -66,7 +66,7 @@ export function present(attempt) {
     revision: attempt.revision,
     startedAt: attempt.started_at,
     finishedAt: attempt.finished_at,
-    score: review,
+    score: review, passingScore: attempt.passing_score ?? 70,
     question: {
       id: current.id, prompt: current.prompt, domain: current.domain, options: current.options,
       selected: attempt.answers[current.id] ?? null,
@@ -127,10 +127,10 @@ export async function startAttempt(client, tenant, learner, policy, body) {
 
   const selected = selectFromBank(pool, mode === 'exam' ? rules.examCount : count, tier, mode);
   const { rows } = await client.query(`INSERT INTO simulator_attempt
-      (id, tenant, learner, mode, status, deadline, questions, track, requires_subscription)
-    VALUES ($1, $2, $3, $4, 'active', CASE WHEN $4 = 'exam' THEN now() + make_interval(mins => $5) END, $6, $7, $8)
+      (id, tenant, learner, mode, status, deadline, questions, track, requires_subscription, passing_score)
+    VALUES ($1, $2, $3, $4, 'active', CASE WHEN $4 = 'exam' THEN now() + make_interval(mins => $5) END, $6, $7, $8, $9)
     RETURNING *`,
-    [randomUUID(), tenant, learner, mode, rules.examMinutes, JSON.stringify(selected), track, requiresSubscription]);
+    [randomUUID(), tenant, learner, mode, rules.examMinutes, JSON.stringify(selected), track, requiresSubscription, policy.certifications?.[track]?.passingScore ?? 70]);
   return present(rows[0]);
 }
 

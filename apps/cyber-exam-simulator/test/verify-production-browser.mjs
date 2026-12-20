@@ -5,8 +5,9 @@ import { resolveCname } from 'node:dns/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createClerkClient, verifyToken } from '@clerk/backend';
 import { chromium } from 'playwright';
-import { PDFDocument } from 'pdf-lib';
+import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { verifiedPrimaryEmail } from '../server/production-identity.mjs';
+import { permissionCatalog } from '../server/permission-catalog.mjs';
 
 const origin = 'https://exam.acceleratorsdk.com';
 const accounts = [
@@ -156,8 +157,9 @@ async function verifyEntry(browser, clerk, frontend, account, entry, exercise) {
     stage = 'checking both tenants with the same authenticated session';
     const own = await checkAccess(context, tenant, entry.action, authorization);
     const other = await checkAccess(context, otherTenant, entry.action, authorization);
-    if (own !== 200 || other !== 403) {
-      console.error(`${label}: expected HTTP 200 in the assigned tenant and 403 in the other tenant, got ${own} and ${other}.`);
+    const deniedStatus = entry.deniedStatus ?? 403;
+    if (own !== 200 || other !== deniedStatus) {
+      console.error(`${label}: expected HTTP 200 in the assigned tenant and ${deniedStatus} in the other tenant, got ${own} and ${other}.`);
     } else {
       console.log(`${label}: returned to the original route, own tenant allowed, other tenant denied.`);
       if (exercise) {
@@ -920,6 +922,301 @@ async function verifyUserManagement(browser, clerk, frontend) {
   });
 }
 
+
+async function verifyQuestionManagement(browser, clerk, frontend) {
+  const sizes = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  for (const account of accounts) {
+    const { tenant, otherTenant } = account;
+    const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+    assert.equal(data.length, 1, 'Expected one approved smoke fixture');
+    assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+    const entry = { role: 'tenant admin', route: 'admin/questions', action: 'admin-questions', deniedStatus: 401 };
+    const route = origin + '/t/' + tenant + '/' + entry.route;
+    const endpoint = origin + '/api/v1/tenants/' + tenant + '/admin-questions';
+    assert.equal((await fetch(endpoint, { redirect: 'manual' })).status, 401);
+    const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
+      async (context, _authorization, page) => {
+        await context.route(url => url.pathname.endsWith('/admin-questions'), async route => {
+          if (route.request().method() !== 'GET') throw new Error('Question mutation blocked in production smoke');
+          await route.continue();
+        });
+        const checkWidth = async name => assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + ': horizontal overflow');
+        for (const { name, width, height } of sizes) {
+          await page.setViewportSize({ width, height });
+          const loaded = page.waitForResponse(candidate => candidate.url().startsWith(endpoint + '?') &&
+            candidate.request().method() === 'GET' && !new URL(candidate.url()).searchParams.has('id'));
+          await page.goto(route);
+          const response = await loaded;
+          assert.equal(response.status(), 200);
+          assert.match(response.headers()['cache-control'] ?? '', /no-store/);
+          const authorization = await response.request().headerValue('authorization');
+          assert.ok(authorization?.startsWith('Bearer '));
+          const { items } = await response.json();
+          const question = items.find(item => !item.archived && item.prompt);
+          assert.ok(question?.id && question.options.length >= 2);
+          const staff = await context.request.get(origin + '/api/v1/tenants/' + tenant + '/support-staff-session', {headers:{Authorization:authorization}});
+          assert.equal(staff.status(), 200);
+          assert.ok((await staff.json()).permissions.includes('admin.questions.manage'));
+          await page.getByRole('heading', { name: 'Questions', exact: true }).waitFor();
+          await page.getByRole('button', {name:'Create question'}).waitFor();
+          await page.getByText(question.prompt,{exact:true}).waitFor();
+          await checkWidth(name);
+          await page.getByRole('button',{name:'Menu',exact:true}).click();
+          await page.getByRole('link',{name:'Questions',exact:true}).waitFor();
+          await page.keyboard.press('Escape');
+          await page.getByLabel('Search questions').fill(question.id);
+          const row = page.getByRole('row').filter({hasText:question.id});
+          await row.getByRole('button',{name:/Edit/}).click();
+          await page.getByRole('heading',{name:'Edit question'}).waitFor();
+          await page.getByRole('button',{name:'Save question'}).waitFor();
+          await page.getByText('Loading question…',{exact:true}).waitFor({state:'hidden'});
+          assert.equal(await page.getByLabel('Question text').inputValue(),question.prompt);
+          assert.equal(await page.getByLabel('Option 1',{exact:true}).inputValue(),question.options[0]);
+          await checkWidth(name+' edit');
+          await page.getByRole('button',{name:'Cancel',exact:true}).click();
+          await page.getByRole('button',{name:'Create question'}).click();
+          await page.getByLabel('Question text').fill('Read-only smoke check; never saved');
+          await page.getByLabel('Option 1',{exact:true}).fill('Unsaved test choice');
+          await page.getByRole('button',{name:'Save question'}).waitFor();
+          await checkWidth(name+' create');
+          await page.getByRole('button',{name:'Cancel',exact:true}).click();
+          await page.getByLabel('Search questions').fill('no-such-question-159-smoke');
+          await page.getByText('No questions match your filters.',{exact:true}).waitFor();
+          assert.equal(await checkAccess(context, otherTenant, entry.action, authorization),401);
+          const foreign = await context.request.get(origin+'/api/v1/tenants/'+otherTenant+'/admin-questions?track=isc2-cc&tier=free&id='+encodeURIComponent(question.id),{headers:{Authorization:authorization}});
+          assert.equal(foreign.status(),401);
+          await page.goto(origin+'/t/'+otherTenant+'/'+entry.route);
+          await page.getByText('Question management requires administrator access.',{exact:true}).waitFor();
+          assert.equal(await page.locator('tbody tr').count(),0);
+          assert.equal(await page.getByRole('button',{name:'Create question'}).count(),0);
+          console.log(tenant+' '+name+' '+width+'×'+height+': signed-in question bank, search, read-only create/edit forms, responsive layout and cross-tenant API/UI denial passed.');
+        }
+      });
+    assert.ok(verified, tenant+': Question management verification failed');
+  }
+  return true;
+}
+
+async function verifyCertificationManagement(browser, clerk, frontend) {
+  const sizes = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  for (const account of accounts) {
+    const { tenant, otherTenant } = account;
+    const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+    assert.equal(data.length, 1, 'Expected one approved smoke fixture');
+    assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+    const entry = { role: 'tenant admin', route: 'admin/certifications', action: 'admin-certifications', deniedStatus: 401 };
+    const route = origin + '/t/' + tenant + '/' + entry.route;
+    const endpoint = origin + '/api/v1/tenants/' + tenant + '/admin-certifications';
+    assert.equal((await fetch(endpoint, { redirect: 'manual' })).status, 401);
+    const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
+      async (context, _authorization, page) => {
+        // Disallow every certification POST; production smoke must never write certification metadata.
+        await context.route(url => url.pathname.endsWith('/admin-certifications'), async route => {
+          if (route.request().method() !== 'GET') throw new Error('Certification mutation blocked in smoke test');
+          await route.continue();
+        });
+        const checkWidth = async (name) => assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + ': horizontal overflow');
+        for (const { name, width, height } of sizes) {
+          await page.setViewportSize({ width, height });
+          const loaded = page.waitForResponse(candidate => candidate.url() === endpoint && candidate.request().method() === 'GET');
+          await page.goto(route);
+          const response = await loaded;
+          assert.equal(response.status(), 200);
+          assert.match(response.headers()['cache-control'] ?? '', /no-store/);
+          const authorization = await response.request().headerValue('authorization');
+          assert.ok(authorization?.startsWith('Bearer '));
+          const { items } = await response.json();
+          const builtin = items.find(item => item.builtin && item.questionCount > 0);
+          assert.ok(builtin?.id && builtin.name);
+          const staff = await context.request.get(origin + '/api/v1/tenants/' + tenant + '/support-staff-session', { headers: { Authorization: authorization } });
+          const session = await staff.json();
+          assert.equal(staff.status(), 200);
+          assert.ok(session.signedIn && session.permissions.includes('admin.certifications.manage'));
+          await page.getByRole('heading', { name: 'Certifications', exact: true }).waitFor();
+          await page.getByRole('button', { name: 'New certification', exact: true }).waitFor();
+          assert.equal(await page.locator('tbody tr').count(), items.length);
+          await checkWidth(name);
+          await page.getByRole('button', { name: 'Menu', exact: true }).click();
+          await page.getByRole('link', { name: 'Certifications', exact: true }).waitFor();
+          await page.keyboard.press('Escape');
+          await page.getByRole('searchbox').fill(builtin.slug);
+          const row = page.locator('tbody tr').filter({ hasText: builtin.slug });
+          await row.getByRole('button', { name: 'Edit', exact: true }).click();
+          assert.equal(await page.locator('input[name="name"]').inputValue(), builtin.name);
+          assert.equal(await page.locator('input[name="slug"]').inputValue(), builtin.slug);
+          assert.notEqual(await page.locator('input[name="slug"]').getAttribute('readonly'), null);
+          assert.equal(await page.locator('input[name="passingScore"]').inputValue(), String(builtin.passingScore));
+          await page.getByRole('button', { name: 'Save changes', exact: true }).waitFor();
+          await checkWidth(name + ' edit');
+          await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+          await page.getByRole('button', { name: 'New certification', exact: true }).click();
+          await page.locator('input[name="name"]').fill('Read-only smoke check');
+          await page.getByRole('button', { name: 'Generate', exact: true }).click();
+          assert.equal(await page.locator('input[name="slug"]').inputValue(), 'read-only-smoke-check');
+          await page.getByRole('button', { name: 'Create certification', exact: true }).waitFor();
+          await checkWidth(name + ' create');
+          await page.getByRole('button', { name: 'Cancel', exact: true }).first().click();
+          await page.getByRole('searchbox').fill('no-such-certification-162-smoke');
+          await page.getByText('No certifications match your search.', { exact: true }).waitFor();
+          await page.getByRole('searchbox').fill('');
+          assert.equal(await checkAccess(context, otherTenant, entry.action, authorization), 401);
+          await page.goto(origin + '/t/' + otherTenant + '/' + entry.route);
+          await page.getByText(/Staff sign-in is required|Admin access is required/).waitFor();
+          assert.equal(await page.locator('tbody tr').count(), 0);
+          assert.equal(await page.getByRole('button', { name: 'New certification', exact: true }).count(), 0);
+          console.log(tenant + ' ' + name + ' ' + width + '×' + height + ': catalog, search, create/edit forms without saving, layout and cross-tenant denial passed.');
+        }
+      });
+    assert.ok(verified, tenant + ': certification management verification failed');
+  }
+  return true;
+}
+
+async function verifyPermissionManagement(browser, clerk, frontend) {
+  const sizes = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  const expected = permissionCatalog(true);
+  for (const account of accounts) {
+    const { tenant, otherTenant } = account;
+    const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+    assert.equal(data.length, 1, 'Expected one approved smoke fixture');
+    assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+    const entry = { role: 'tenant admin', route: 'admin/permissions', action: 'admin-permissions', deniedStatus: 403 };
+    const route = origin + '/t/' + tenant + '/' + entry.route;
+    const endpoint = origin + '/api/v1/tenants/' + tenant + '/admin-permissions';
+    const anonymous = await fetch(endpoint, { redirect: 'manual' });
+    assert.equal(anonymous.status, 403, 'Anonymous permission access denied');
+    const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
+      async (context, _authorization, page) => {
+        for (const { name, width, height } of sizes) {
+          await page.setViewportSize({ width, height });
+          const loaded = page.waitForResponse(candidate => candidate.url() === endpoint &&
+            candidate.request().method() === 'GET');
+          await page.goto(route);
+          const response = await loaded;
+          assert.equal(response.status(), 200);
+          assert.match(response.headers()['cache-control'] ?? '', /no-store/);
+          assert.deepEqual(await response.json(), expected, name + ': permission catalog differs from production policy');
+          const authorization = await response.request().headerValue('authorization');
+          assert.ok(authorization?.startsWith('Bearer '));
+          await page.getByRole('heading', { name: 'Permission management', exact: true }).waitFor();
+          const count = expected.permissions.length;
+          const results = page.getByText(count + ' of ' + count + ' permissions', { exact: true });
+          await results.waitFor();
+          assert.equal(await page.locator('tbody tr').count(), count);
+          await page.getByRole('button', { name: 'Menu', exact: true }).click();
+          await page.getByRole('link', { name: 'Permission management', exact: true }).waitFor();
+          await page.getByRole('link', { name: 'Role management', exact: true }).waitFor();
+          await page.keyboard.press('Escape');
+          await page.getByLabel('Search permissions').fill('admin.roles.manage');
+          await page.getByText('1 of ' + count + ' permissions', { exact: true }).waitFor();
+          await page.locator('tbody').getByText('Manage roles', { exact: true }).waitFor();
+          await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+          await page.getByLabel('Role', { exact: true }).selectOption('support');
+          const supportCount = expected.permissions.filter(permission => permission.roles.includes('support')).length;
+          await page.getByText(supportCount + ' of ' + count + ' permissions', { exact: true }).waitFor();
+          assert.equal(supportCount, 2, 'Production support policy must exclude feedback.review');
+          assert.equal(await page.locator('tbody').getByText('feedback.review', { exact: true }).count(), 0);
+          await page.getByLabel('Search permissions').fill('no-such-permission');
+          await page.getByText('No permissions match your filters.', { exact: true }).waitFor();
+          await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+          await results.waitFor();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+            name + ': permission management overflows the viewport');
+          assert.equal(await checkAccess(context, otherTenant, 'admin-permissions', authorization), 403,
+            name + ': cross-tenant permission catalog must be denied');
+          await page.goto(origin + '/t/' + otherTenant + '/' + entry.route);
+          await page.getByText(/Administrator sign-in required|You do not have permission to view this tenant’s permission catalog/).waitFor();
+          assert.equal(await page.locator('tbody tr').count(), 0, 'Foreign catalog must not render');
+          console.log(tenant + ' ' + name + ' ' + width + '×' + height +
+            ': signed-in permission catalog, search, role filters, responsive layout, and cross-tenant API/UI denial verified.');
+        }
+      });
+    assert.ok(verified, tenant + ': permission management verification failed');
+  }
+  return true;
+}
+
+async function verifyRoleManagement(browser, clerk, frontend, mode) {
+  const sizes = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  for (const account of accounts) {
+    const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+    assert.equal(data.length, 1, 'Expected exactly one existing Clerk smoke fixture');
+    assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+    if (mode === 'identify_fixture') {
+      console.log(account.tenant + ' fixture SHA-256: ' + createHash('sha256').update(data[0].id).digest('hex'));
+      continue;
+    }
+    const { tenant, otherTenant } = account;
+    const other = accounts.find(item => item.tenant === otherTenant);
+    const entry = { role: 'tenant admin', route: 'admin/roles', action: 'admin-roles', deniedStatus: 403 };
+    const route = origin + '/t/' + tenant + '/' + entry.route;
+    const endpoint = origin + '/api/v1/tenants/' + tenant + '/admin-roles';
+    const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
+      async (context, authorization, page) => {
+        const request = sampleRequester(context, authorization, tenant);
+        const own = await request('admin-roles?search=' + encodeURIComponent(account.email));
+        assert.equal(own.items.length, 1, 'Expected the enrolled test fixture');
+        assert.equal(own.items[0].role, 'administrator');
+        assert.ok(own.catalog.find(role => role.id === 'administrator').permissions.includes('admin.roles.manage'));
+        assert.ok(Array.isArray(own.audit));
+        const foreign = await request('admin-roles?search=' + encodeURIComponent(other.email));
+        assert.equal(foreign.items.length, 0, 'Foreign fixture must not be found');
+        const licenses = await request('tenant-licenses');
+        assert.ok((licenses.configured === false && licenses.canPurchase === undefined) || licenses.canPurchase === false,
+          'Tenant checkout must remain unavailable');
+        for (const { name, width, height } of sizes) {
+          await page.setViewportSize({ width, height });
+          await page.goto(route);
+          await page.getByRole('heading', { name: 'Role catalog' }).waitFor();
+          await page.getByRole('heading', { name: 'Role change history' }).waitFor();
+          const search = async email => {
+            await page.getByRole('searchbox', { name: 'Find a user by name, email or ID' }).fill(email);
+            const response = page.waitForResponse(candidate => candidate.url().startsWith(endpoint + '?') &&
+              new URL(candidate.url()).searchParams.get('search') === email);
+            await page.getByRole('button', { name: 'Search', exact: true }).click();
+            assert.equal((await response).status(), 200);
+          };
+          await search(other.email);
+          await page.getByText('No matching users on this page.', { exact: true }).waitFor();
+          await search(account.email);
+          const row = page.locator('.assignment-row').filter({ hasText: account.email });
+          await row.getByText('Tenant administrator', { exact: true }).waitFor();
+          await row.getByRole('button').click();
+          const dialog = page.getByRole('dialog');
+          await dialog.waitFor();
+          assert.ok(await dialog.evaluate(element => {
+            const bounds = element.getBoundingClientRect();
+            return bounds.left >= -1 && bounds.right <= innerWidth + 1 && bounds.top >= -1 && bounds.bottom <= innerHeight + 1;
+          }), name + ': role dialog exceeds the viewport');
+          await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+            name + ': role management page exceeds the viewport');
+          console.log(tenant + ' ' + name + ': role catalog, scoped search, audit history, read-only dialog and responsive layout verified.');
+        }
+      });
+    assert.ok(verified, tenant + ': role management verification failed');
+  }
+  return true;
+}
+
 async function verifyTenantLicenses(browser, clerk, frontend, mode) {
   const account = accounts.find(entry => entry.tenant === 'basic-lab');
   assert.ok(account, 'Northline fixture is missing');
@@ -964,6 +1261,98 @@ async function verifyTenantLicenses(browser, clerk, frontend, mode) {
   return true;
 }
 
+async function verifyUserActivity(browser, clerk, frontend) {
+  const account = accounts.find(({ tenant }) => tenant === 'basic-lab');
+  const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+  assert.equal(data.length, 1, 'Expected exactly one Northline smoke fixture');
+  assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+  const { tenant, otherTenant } = account;
+  const directory = origin + '/t/' + tenant + '/admin/users';
+  const viewports = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  const entry = { role: 'tenant admin', route: 'admin/users', action: 'admin-users', deniedStatus: 401 };
+  const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
+    async (context, authorization, page) => {
+      const request = sampleRequester(context, authorization, tenant);
+      const { items } = await request('admin-users');
+      const target = items.find(user => user.enrolled && user.email !== account.email);
+      assert.ok(target && items.some(user => user.email === account.email),
+        'Expected the smoke account and a separate enrolled account in Northline');
+      const activity = 'user-activity?id=' + encodeURIComponent(target.id);
+      const ownReport = await request(activity);
+      assert.ok(ownReport.user.id === target.id, 'Report returned the wrong learner');
+      assert.ok(Array.isArray(ownReport.attempts) && Array.isArray(ownReport.sessions?.rows),
+        'Production attempt and session records must be available');
+      for (const { name, width, height } of viewports) {
+        await page.setViewportSize({ width, height });
+        await page.goto(directory);
+        await page.getByRole('searchbox', { name: 'Name, email or user ID' }).fill(target.id);
+        const searchResponse = page.waitForResponse(response => {
+          const url = new URL(response.url());
+          return url.pathname.endsWith('/admin-users') && url.searchParams.get('search') === target.id;
+        });
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        assert.equal((await searchResponse).status(), 200);
+        const profileName = 'Open profile for ' + (target.name || target.email || target.id);
+        await page.getByRole('button', { name: profileName, exact: true }).click();
+        await page.getByRole('link', { name: 'View user activity report' }).click();
+        await page.getByRole('heading', { name: 'User activity report' }).waitFor();
+        await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
+        for (const [tab, heading] of [
+          ['Question Activity', 'Question summary'], ['Login & Sessions', 'Login and session history'],
+          ['Timeline', 'Chronological activity timeline'], ['Exam Activity', 'Exam attempts']
+        ]) {
+          await page.getByRole('button', { name: tab, exact: true }).click();
+          await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+        }
+        const filteredResponse = page.waitForResponse(response => {
+          const url = new URL(response.url());
+          return url.pathname.endsWith('/user-activity') && url.searchParams.get('to') === '2000-12-31';
+        });
+        await page.getByLabel('Through date (UTC)').fill('2000-12-31');
+        await page.getByRole('button', { name: 'Apply filters' }).click();
+        const response = await filteredResponse;
+        assert.equal(response.status(), 200);
+        assert.equal((await response.json()).attempts.length, 0, 'Date filter retained excluded exams');
+        const emptyMessage = 'No records match these filters.';
+        await page.getByText(emptyMessage, { exact: true }).waitFor();
+        for (const format of ['CSV', 'PDF']) {
+          const [download] = await Promise.all([
+            page.waitForEvent('download'), page.getByRole('button', { name: 'Export ' + format }).click()
+          ]);
+          const bytes = await readFile(await download.path());
+          if (format === 'CSV') {
+            const lines = bytes.toString('utf8').replace(/^\uFEFF/, '').trim().split('\r\n');
+            assert.equal(lines[0], '"Exam attempts"');
+            assert.equal(lines.length, 2, 'Filtered CSV included excluded exam rows');
+          } else {
+            const pdf = await PDFDocument.load(bytes);
+            assert.equal(pdf.getTitle(), 'User activity report - Exam Activity');
+            const contents = pdf.context.enumerateIndirectObjects()
+              .flatMap(([, object]) => object instanceof PDFRawStream && object.dict.get(PDFName.of('Filter'))?.toString() === '/FlateDecode'
+                ? [Buffer.from(decodePDFRawStream(object).decode()).toString('ascii')] : []);
+            const emptyText = Buffer.from(emptyMessage).toString('hex').toUpperCase();
+            assert.ok(contents.some(content => content.includes('<' + emptyText + '>')),
+              'Filtered PDF did not show the report empty state');
+          }
+          await download.delete();
+        }
+        assert.equal(await checkAccess(context, otherTenant, activity, authorization), 403,
+          name + ': other-tenant report request was allowed');
+        await page.goto(origin + '/t/' + otherTenant + '/admin/users/' + target.id + '/activity');
+        await page.getByRole('alert').first().waitFor();
+        assert.equal(await page.getByRole('button', { name: /^Export (CSV|PDF)$/ }).count(), 0,
+          name + ': other-tenant page exposed exports');
+        console.log(name + ': learner activity, filtered CSV and PDF, and cross-tenant denial verified.');
+      }
+    });
+  assert.ok(verified, 'Activity report verification failed');
+  return true;
+}
+
 async function main() {
   const clerk = createClerkClient({ secretKey });
   const frontend = await checkConfiguration(clerk);
@@ -976,15 +1365,26 @@ async function main() {
     const scoredProgress = process.env.EXAM_RUN_SCORED_PROGRESS === 'true';
     const tenantLicenses = process.env.EXAM_RUN_TENANT_LICENSES;
     const runTenantLicenses = ['identify_fixture', 'verify'].includes(tenantLicenses);
+    const questions = process.env.EXAM_RUN_QUESTION_MANAGEMENT === 'true';
+    const certifications = process.env.EXAM_RUN_CERTIFICATION_MANAGEMENT === 'true';
+    const permissions = process.env.EXAM_RUN_PERMISSION_MANAGEMENT === 'true';
+    const roleManagement = process.env.EXAM_RUN_ROLE_MANAGEMENT;
+    const runRoleManagement = ['identify_fixture', 'verify'].includes(roleManagement);
+    const userActivity = process.env.EXAM_RUN_USER_ACTIVITY === 'true';
     const userManagement = process.env.EXAM_RUN_USER_MANAGEMENT === 'true';
     const readinessReports = process.env.EXAM_RUN_READINESS_REPORTS === 'true';
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userManagement, runTenantLicenses, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userActivity, userManagement, runTenantLicenses, runRoleManagement, permissions, certifications, questions, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
+    if (questions) return await verifyQuestionManagement(browser, clerk, frontend);
+    if (certifications) return await verifyCertificationManagement(browser, clerk, frontend);
+    if (permissions) return await verifyPermissionManagement(browser, clerk, frontend);
+    if (runRoleManagement) return await verifyRoleManagement(browser, clerk, frontend, roleManagement);
     if (runTenantLicenses) return await verifyTenantLicenses(browser, clerk, frontend, tenantLicenses);
+    if (userActivity) return await verifyUserActivity(browser, clerk, frontend);
     if (userManagement) return await verifyUserManagement(browser, clerk, frontend);
     if (live || process.env.EXAM_RUN_SUPPORT_CANARY === 'true') {
       return await verifySupportMail(browser, clerk, frontend, live);

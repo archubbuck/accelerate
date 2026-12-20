@@ -58,8 +58,11 @@ export class AppNavigation {
     { path: 'admin', label: 'Insights', permission: 'admin.dashboard.read' },
     { path: 'admin/questions', label: 'Questions', permission: 'admin.questions.manage' },
     { path: 'admin/users', label: 'User management', permission: 'admin.users.read' },
+    { path: 'admin/roles', label: 'Role management', permission: 'admin.roles.manage' },
     { path: 'admin/licenses', label: 'Tenant licenses', permission: 'admin.users.manage' },
+    { path: 'admin/certifications', label: 'Certifications', permission: 'admin.certifications.read' },
     { path: 'admin/certification-access', label: 'Certification access roster', permission: 'admin.certifications.read' },
+    { path: 'admin/permissions', label: 'Permission management', permission: 'admin.dashboard.read' },
     { path: 'support-queue', label: 'Support queue', permission: 'support.read' },
     { path: 'feedback-queue', label: 'Feedback review', permission: 'feedback.review' }
   ];
