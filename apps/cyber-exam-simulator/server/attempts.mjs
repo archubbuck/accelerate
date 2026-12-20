@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { questions } from './questions.mjs';
 import { sampleBank, subscriptionBank } from './exam-content.mjs';
 import { trackPolicy } from './catalog.mjs';
+import { managedBank, restrictCounts } from './question-management.mjs';
 import { reviewStudyResource } from './study-resources.mjs';
 
 export class RequestError extends Error {
@@ -23,6 +24,10 @@ function draw(questions, count) {
 
 export function sampleQuestions(count, track = 'isc2-cc', tier = 'free', mode = 'study', allowProduction = false) {
   const pool = tier === 'subscription' ? subscriptionBank(track, allowProduction) : track === 'isc2-cc' ? questions : sampleBank(track);
+  return selectFromBank(pool, count, tier, mode);
+}
+
+function selectFromBank(pool, count, tier, mode) {
   if (tier !== 'subscription' || mode !== 'exam' || count === pool.length) return draw(pool, count);
 
   const domains = Map.groupBy(pool, question => question.domain);
@@ -92,8 +97,10 @@ export async function startAttempt(client, tenant, learner, policy, body) {
   if (mode !== 'exam' && mode !== 'study') throw new RequestError(400, 'Invalid mode.');
   const requiresSubscription = tier === 'subscription';
   if (requiresSubscription) await requireSubscription(client);
-  const rules = trackPolicy(policy, track, tier, requiresSubscription);
-  if (!rules) throw new RequestError(404, 'Certification unavailable.');
+  const originalRules = trackPolicy(policy, track, tier, requiresSubscription);
+  if (!originalRules) throw new RequestError(404, 'Certification unavailable.');
+  const pool = await managedBank(client, track, tier);
+  const rules = restrictCounts(originalRules, pool.length);
   if (!rules[mode]) throw new RequestError(403, 'This practice mode is unavailable for your membership.');
   if (mode === 'study' && (!Number.isInteger(count) || count < 1 || count > rules.studyLimit)) {
     throw new RequestError(400, `Choose between 1 and ${rules.studyLimit} questions.`);
@@ -118,7 +125,7 @@ export async function startAttempt(client, tenant, learner, policy, body) {
     }
   }
 
-  const selected = sampleQuestions(mode === 'exam' ? rules.examCount : count, track, tier, mode, requiresSubscription);
+  const selected = selectFromBank(pool, mode === 'exam' ? rules.examCount : count, tier, mode);
   const { rows } = await client.query(`INSERT INTO simulator_attempt
       (id, tenant, learner, mode, status, deadline, questions, track, requires_subscription)
     VALUES ($1, $2, $3, $4, 'active', CASE WHEN $4 = 'exam' THEN now() + make_interval(mins => $5) END, $6, $7, $8)

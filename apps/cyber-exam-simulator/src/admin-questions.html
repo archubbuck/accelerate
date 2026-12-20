@@ -1,0 +1,73 @@
+<main class="content">
+  <nav aria-label="Breadcrumb"><a [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a></nav>
+  <div class="heading"><h1>Questions</h1>
+    @if (access() === 'ready' && bank()) { <button type="button" (click)="create()" [disabled]="loading() || !!editor()">+ Create question</button> }
+  </div>
+  @if (access() === 'checking') { <p role="status">Checking access…</p> }
+  @else if (access() === 'forbidden') { <p class="notice">Question management requires administrator access.</p> }
+  @else if (access() === 'unavailable') { <p class="notice">Question management is currently unavailable.</p> }
+  @else {
+    @if (message()) { <p role="status" class="notice">{{ message() }}</p> }
+    @if (error()) { <p role="alert" class="notice error">{{ error() }} <button class="secondary" (click)="retry()">Retry</button></p> }
+    @if (!editor()) {
+    @if (bank(); as data) {
+      <div class="filters">
+        <label>Certification<select #cert [value]="track()" (change)="selectTrack(cert.value)" [disabled]="!!editor()">@for (t of data.tracks; track t.id) { <option [value]="t.id">{{ t.name }}</option> }</select></label>
+        <label>Bank<select #bankType [value]="tier()" (change)="selectTier(bankType.value)" [disabled]="!!editor()"><option value="free">Free / sample</option>@if (paidAvailable()) { <option value="subscription">Subscriber</option> }</select></label>
+        <label>Domain<select #domainFilter [value]="domain()" (change)="domain.set(domainFilter.value); page.set(1)"><option value="">All domains</option>@for (d of data.domains; track d) { <option [value]="d">{{ d }}</option> }</select></label>
+        <label>Difficulty<select #difficultyFilter [value]="difficulty()" (change)="difficulty.set(difficultyFilter.value); page.set(1)"><option value="">All difficulties</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="unassigned">Unassigned</option></select></label>
+        <label>Status<select #statusFilter [value]="status()" (change)="status.set(statusFilter.value); page.set(1)"><option value="active">Active</option><option value="archived">Archived</option><option value="all">All statuses</option></select></label>
+        <label>Search questions<input type="search" #search [value]="term()" (input)="term.set(search.value); page.set(1)" placeholder="Question text or ID"></label>
+      </div>
+      @if (loading()) { <p role="status">Loading questions…</p> }
+      @else {
+        <p class="muted">{{ filtered().length }} questions</p>
+        <div class="question-table">
+          <table aria-label="Question bank">
+            <thead><tr><th>Question</th><th>Domain</th><th>Difficulty</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>@for (q of items(); track q.id) {
+              <tr><td><strong>{{ q.prompt }}</strong><small class="muted">{{ q.id }}</small></td><td><span class="mobile-label">Domain</span>{{ q.domain }}</td><td><span class="mobile-label">Difficulty</span><span class="difficulty">{{ q.difficulty || 'Unassigned' }}</span></td><td><span class="mobile-label">Status</span>{{ q.archived ? 'Archived' : 'Active' }}</td><td><button type="button" class="secondary" [disabled]="!!editor()" (click)="edit(q)">Edit<span class="sr-only"> {{ q.id }}</span></button></td></tr>
+            } @empty { <tr><td colspan="5">No questions match your filters.</td></tr> }</tbody>
+          </table>
+        </div>
+        <div class="pagination"><button class="secondary" (click)="page.set(page()-1)" [disabled]="page() === 1">Previous</button><span>Page {{ page() }} of {{ pages() }}</span><button class="secondary" (click)="page.set(page()+1)" [disabled]="page() >= pages()">Next</button></div>
+      }
+    } @else if (loading()) { <p role="status">Loading questions…</p> }
+    }
+    @if (editor(); as q) {
+      <section class="panel editor" aria-labelledby="editor-title">
+        <div class="heading"><div><h2 id="editor-title">{{ q.id ? 'Edit question' : 'Create question' }}</h2><p class="muted">{{ trackName() }} · {{ tier() === 'free' ? 'Free / sample' : 'Subscriber' }}</p></div><button class="secondary" (click)="close()" [disabled]="busy()">Close</button></div>
+        @if (auditLoading()) { <p role="status">Loading question…</p> }
+        <form (submit)="save($event, q.id ? 'edit' : 'create')">
+          <fieldset [disabled]="busy() || auditLoading()">
+            <div class="editor-grid">
+              <label>Domain<select #domainSelect [value]="q.domain" (change)="update('domain', domainSelect.value)">@for (d of bank()?.domains || []; track d) { <option [value]="d">{{ d }}</option> }</select></label>
+              <label>Difficulty<select #diff [value]="q.difficulty || ''" (change)="update('difficulty', diff.value)"><option value="">Unassigned</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
+              <label class="wide">Certification objective (optional)<input #certObjective [value]="q.certificationObjective || ''" maxlength="500" (input)="update('certificationObjective', certObjective.value)"></label>
+              <label class="wide">Question text<textarea #prompt required [value]="q.prompt" maxlength="6000" rows="4" (input)="update('prompt', prompt.value)"></textarea></label>
+            </div>
+            <fieldset class="choices"><legend>Answer choices</legend><p class="muted">Select the correct answer beside its text.</p>
+              @for (optionText of q.options; track $index; let i = $index) {
+                <div class="choice"><input type="radio" name="correct" [attr.aria-label]="'Mark option ' + (i+1) + ' correct'" [checked]="q.correct === i" (change)="update('correct', i)" required>
+                  <input #choice required [attr.aria-label]="'Option ' + (i+1)" [placeholder]="'Option ' + (i+1)" maxlength="1000" [value]="optionText" (input)="option(i, choice.value)">
+                  <button type="button" class="secondary remove" [disabled]="q.options.length <= 2" [attr.aria-label]="'Remove option ' + (i+1)" (click)="removeOption(i)">Remove</button></div>
+              }
+              <button type="button" class="secondary" (click)="addOption()" [disabled]="q.options.length >= 6">+ Add option</button>
+            </fieldset>
+            <div class="editor-grid">
+              <label class="wide">Objective (optional)<textarea #objective maxlength="2000" [value]="q.objective || ''" rows="2" (input)="update('objective', objective.value)"></textarea></label>
+              <label class="wide">Explanation (optional)<textarea #explanation maxlength="6000" [value]="q.explanation || ''" rows="3" (input)="update('explanation', explanation.value)"></textarea></label>
+              <label class="wide">Reference (URL, book or chapter)<input #reference maxlength="1000" [value]="q.reference || ''" (input)="update('reference', reference.value)"></label>
+            </div>
+            @if (editorError()) { <p role="alert" class="notice error">{{ editorError() }}</p> }
+            <div class="actions">
+              @if (q.id) { <button type="button" class="secondary" (click)="save($event, q.archived ? 'restore' : 'archive')">{{ q.archived ? 'Restore question' : 'Archive question' }}</button> }
+              <button type="button" class="secondary" (click)="close()">Cancel</button><button type="submit">Save question</button>
+            </div>
+          </fieldset>
+        </form>
+        @if (q.id && audit().length) { <details><summary>Change history</summary><ul>@for (entry of audit(); track $index) { <li>{{ entry.operation }} · {{ entry.created_at | date:'medium' }} · {{ entry.actor }}</li> }</ul></details> }
+      </section>
+    }
+  }
+</main>
