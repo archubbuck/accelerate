@@ -145,3 +145,11 @@ Apply `db/023-tenant-licenses.sql` before configuring tenant licenses. Tenant ad
 Use a separate Stripe recurring USD price with monthly, per-unit, licensed billing (`EXAM_STRIPE_TENANT_PRICE`). Set `EXAM_STRIPE_TENANT_PORTAL_CONFIGURATION` to a dedicated portal with invoices, payment methods, and cancellation enabled. Disable plan and quantity edits in that portal; the application handles seat quantity changes and payment confirmation. The existing signed Stripe webhook handles tenant and learner billing with separate customers. Give the Stripe key access to prices, customers, Checkout Sessions, subscriptions and portal sessions.
 
 Set `EXAM_STRIPE_TENANT_CHECKOUT_ENABLED=1` only in environments that should accept tenant purchases. Live tenant checkout additionally requires `EXAM_STRIPE_TENANT_LIVE_CHECKOUT_ENABLED=1` and the production subscriber banks. Pausing purchases leaves paid seats and billing management available. If capacity changes outside the app, seats beyond the paid quantity pause until capacity returns or the admin releases those assignments.
+
+### Permission management
+
+Tenant administrators can open **Menu → Permission management** to search the
+read-only catalog by key, display name, description, or role. The catalog is
+served only to authorized administrators within the selected tenant and reflects
+the current staff permission grants (including production/preview differences).
+It does not modify role assignments, learner entitlements, or billing switches.

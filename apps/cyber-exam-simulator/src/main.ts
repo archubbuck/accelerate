@@ -438,6 +438,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/admin/users', loadComponent: () => import('./admin-users').then(module => module.AdminUsers), title: 'User management | Certification Practice' },
   { path: 't/:tenant/admin/licenses', loadComponent: () => import('./tenant-licenses').then(module => module.TenantLicenses), title: 'Tenant licenses | Certification Practice' },
   { path: 't/:tenant/accept-invitation', loadComponent: () => import('./accept-invitation').then(module => module.AcceptInvitation), title: 'Accept invitation | Certification Practice' },
+  { path: 't/:tenant/admin/permissions', loadComponent: () => import('./permission-management').then(module => module.PermissionManagement), title: 'Permission management | Certification Practice' },
   { path: 't/:tenant/admin', loadComponent: () => import('./admin-workspace').then(module => module.AdminWorkspace), title: 'Admin workspace | Certification Practice' },
   { path: 't/:tenant/support-queue/:ticketId', component: SupportQueue, title: 'Staff Ticket | Certification Practice' },
   { path: 't/:tenant/support-queue', component: SupportQueue, title: 'Support Queue | Certification Practice' },
