@@ -19,6 +19,7 @@
     { "source": "/t/:tenant/admin/certification-access", "destination": "/index.html" },
     { "source": "/t/:tenant/admin/questions", "destination": "/index.html" },
     { "source": "/t/:tenant/admin/users", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin/user-activity", "destination": "/index.html" },
     { "source": "/t/:tenant/admin/roles", "destination": "/index.html" },
     { "source": "/t/:tenant/admin/users/:userId/activity", "destination": "/index.html" },
     { "source": "/t/:tenant/admin/licenses", "destination": "/index.html" },
