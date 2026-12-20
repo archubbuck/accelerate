@@ -167,3 +167,8 @@ read-only catalog by key, display name, description, or role. The catalog is
 served only to authorized administrators within the selected tenant and reflects
 the current staff permission grants (including production/preview differences).
 It does not modify role assignments, learner entitlements, or billing switches.
+
+### Question management
+
+Apply `db/029-question-management.sql` (identical to the previously applied Preview migration `025-question-management.sql`; do not apply twice) to the intended database before deploying this version.
+The administrator-only Questions page at `/t/:tenant/admin/questions` lists existing original practice questions by certification and free/sample or subscriber bank. Tenant-specific overlays create, edit, archive and restore records without altering source fixtures or other tenants. Revision conflicts prevent lost edits, and changes record actor, time and before/after content in an append-only tenant-scoped audit table. New attempts use active managed questions; existing attempts retain their original snapshots. Available question counts are capped by active bank size and existing entitlement limits. Existing fixture difficulty is unassigned until explicitly set. The current scoring engine supports one correct choice; multi-select question types require a separate learner/scoring migration.

@@ -3,6 +3,7 @@ import { readCertifications, managementList, manageCertification } from '../serv
 import { createClerkClient } from '@clerk/backend';
 import { randomUUID } from 'node:crypto';
 import { billingAvailable, billingStatus, hasPaidExamAccess, startBilling, tenantLicenseRequest } from '../server/billing.mjs';
+import { managedCatalog, questionManagement } from '../server/question-management.mjs';
 import { certificationRoster } from '../server/certification-roster.mjs';
 import { tenants, policyFor, catalogFor } from '../server/catalog.mjs';
 import { createFeedback, learnerFeedbackItem, listFeedback, staffFeedbackItem, staffFeedbackQueue } from '../server/feedback.mjs';
@@ -74,9 +75,11 @@ export default async function handler(req, res) {
     }
     if (req.method === 'GET' && action === 'catalog') {
       const entitled = learner && await scoped(tenant, learner, hasPaidExamAccess);
+      const catalog = catalogFor(policy, entitled, Boolean(production && entitled));
+      const visibleTracks = learner ? await scoped(tenant, learner, client => managedCatalog(client, catalog)) : catalog;
       return res.json({
         ...settings, grants: policy.grants ?? settings.grants, policy: policyFor({ grants: policy.grants ?? settings.grants }),
-        tracks: catalogFor(policy, entitled, Boolean(production && entitled)), signedIn: Boolean(learner), billingAvailable: billingAvailable(),
+        tracks: visibleTracks, signedIn: Boolean(learner), billingAvailable: billingAvailable(),
         adminWorkspace: identityStaff?.permissions.includes('admin.dashboard.read') ?? false,
         staffPermissions: identityStaff?.permissions ?? [],
         ...(production && { publishableKey: production.publishableKey, identitySignedIn: Boolean(principal) })
@@ -142,6 +145,11 @@ export default async function handler(req, res) {
         const staff = signOut ? null : readStaffPrincipal(cookie.split(';', 1)[0], tenant);
         return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
       }
+    }
+    if (action === 'admin-questions') {
+      if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');
+      const staff = staffContext(identityStaff, 'admin.questions.manage');
+      return res.json(await scoped(tenant, '', client => questionManagement(client, tenant, staff.id, req.query, req.method === 'POST' ? req.body ?? {} : undefined), { questionAdmin: staff.id }));
     }
     if (action === 'certification-roster') {
       if (req.method !== 'GET') throw new RequestError(405, 'This roster is read-only.');

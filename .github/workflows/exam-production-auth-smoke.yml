@@ -2,6 +2,10 @@ name: Exam Simulator production sign-in smoke test
 on:
   workflow_dispatch:
     inputs:
+      question_management:
+        type: boolean
+        description: Verify question bank, read-only editors and tenant isolation at desktop, iPad and phone sizes
+        default: false
       certification_management:
         type: boolean
         description: Verify certification catalog, read-only editors and tenant isolation at desktop, iPad and phone sizes
@@ -102,6 +106,7 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           EXAM_RUN_SUBSCRIBER_ROLLOUT: ${{ inputs.subscriber_rollout }}
           EXAM_RUN_BANK_CANARY: ${{ inputs.bank_canary }}
+          EXAM_RUN_QUESTION_MANAGEMENT: ${{ inputs.question_management }}
           EXAM_RUN_CERTIFICATION_MANAGEMENT: ${{ inputs.certification_management }}
           EXAM_RUN_PERMISSION_MANAGEMENT: ${{ inputs.permission_management }}
           EXAM_RUN_ROLE_MANAGEMENT: ${{ inputs.role_management }}

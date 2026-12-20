@@ -922,6 +922,86 @@ async function verifyUserManagement(browser, clerk, frontend) {
   });
 }
 
+
+async function verifyQuestionManagement(browser, clerk, frontend) {
+  const sizes = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  for (const account of accounts) {
+    const { tenant, otherTenant } = account;
+    const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+    assert.equal(data.length, 1, 'Expected one approved smoke fixture');
+    assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+    const entry = { role: 'tenant admin', route: 'admin/questions', action: 'admin-questions', deniedStatus: 401 };
+    const route = origin + '/t/' + tenant + '/' + entry.route;
+    const endpoint = origin + '/api/v1/tenants/' + tenant + '/admin-questions';
+    assert.equal((await fetch(endpoint, { redirect: 'manual' })).status, 401);
+    const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
+      async (context, _authorization, page) => {
+        await context.route(url => url.pathname.endsWith('/admin-questions'), async route => {
+          if (route.request().method() !== 'GET') throw new Error('Question mutation blocked in production smoke');
+          await route.continue();
+        });
+        const checkWidth = async name => assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), name + ': horizontal overflow');
+        for (const { name, width, height } of sizes) {
+          await page.setViewportSize({ width, height });
+          const loaded = page.waitForResponse(candidate => candidate.url().startsWith(endpoint + '?') &&
+            candidate.request().method() === 'GET' && !new URL(candidate.url()).searchParams.has('id'));
+          await page.goto(route);
+          const response = await loaded;
+          assert.equal(response.status(), 200);
+          assert.match(response.headers()['cache-control'] ?? '', /no-store/);
+          const authorization = await response.request().headerValue('authorization');
+          assert.ok(authorization?.startsWith('Bearer '));
+          const { items } = await response.json();
+          const question = items.find(item => !item.archived && item.prompt);
+          assert.ok(question?.id && question.options.length >= 2);
+          const staff = await context.request.get(origin + '/api/v1/tenants/' + tenant + '/support-staff-session', {headers:{Authorization:authorization}});
+          assert.equal(staff.status(), 200);
+          assert.ok((await staff.json()).permissions.includes('admin.questions.manage'));
+          await page.getByRole('heading', { name: 'Questions', exact: true }).waitFor();
+          await page.getByRole('button', {name:'Create question'}).waitFor();
+          await page.getByText(question.prompt,{exact:true}).waitFor();
+          await checkWidth(name);
+          await page.getByRole('button',{name:'Menu',exact:true}).click();
+          await page.getByRole('link',{name:'Questions',exact:true}).waitFor();
+          await page.keyboard.press('Escape');
+          await page.getByLabel('Search questions').fill(question.id);
+          const row = page.getByRole('row').filter({hasText:question.id});
+          await row.getByRole('button',{name:/Edit/}).click();
+          await page.getByRole('heading',{name:'Edit question'}).waitFor();
+          await page.getByRole('button',{name:'Save question'}).waitFor();
+          await page.getByText('Loading question…',{exact:true}).waitFor({state:'hidden'});
+          assert.equal(await page.getByLabel('Question text').inputValue(),question.prompt);
+          assert.equal(await page.getByLabel('Option 1',{exact:true}).inputValue(),question.options[0]);
+          await checkWidth(name+' edit');
+          await page.getByRole('button',{name:'Cancel',exact:true}).click();
+          await page.getByRole('button',{name:'Create question'}).click();
+          await page.getByLabel('Question text').fill('Read-only smoke check; never saved');
+          await page.getByLabel('Option 1',{exact:true}).fill('Unsaved test choice');
+          await page.getByRole('button',{name:'Save question'}).waitFor();
+          await checkWidth(name+' create');
+          await page.getByRole('button',{name:'Cancel',exact:true}).click();
+          await page.getByLabel('Search questions').fill('no-such-question-159-smoke');
+          await page.getByText('No questions match your filters.',{exact:true}).waitFor();
+          assert.equal(await checkAccess(context, otherTenant, entry.action, authorization),401);
+          const foreign = await context.request.get(origin+'/api/v1/tenants/'+otherTenant+'/admin-questions?track=isc2-cc&tier=free&id='+encodeURIComponent(question.id),{headers:{Authorization:authorization}});
+          assert.equal(foreign.status(),401);
+          await page.goto(origin+'/t/'+otherTenant+'/'+entry.route);
+          await page.getByText('Question management requires administrator access.',{exact:true}).waitFor();
+          assert.equal(await page.locator('tbody tr').count(),0);
+          assert.equal(await page.getByRole('button',{name:'Create question'}).count(),0);
+          console.log(tenant+' '+name+' '+width+'×'+height+': signed-in question bank, search, read-only create/edit forms, responsive layout and cross-tenant API/UI denial passed.');
+        }
+      });
+    assert.ok(verified, tenant+': Question management verification failed');
+  }
+  return true;
+}
+
 async function verifyCertificationManagement(browser, clerk, frontend) {
   const sizes = [
     { name: 'Desktop', width: 1180, height: 734 },
@@ -1285,6 +1365,7 @@ async function main() {
     const scoredProgress = process.env.EXAM_RUN_SCORED_PROGRESS === 'true';
     const tenantLicenses = process.env.EXAM_RUN_TENANT_LICENSES;
     const runTenantLicenses = ['identify_fixture', 'verify'].includes(tenantLicenses);
+    const questions = process.env.EXAM_RUN_QUESTION_MANAGEMENT === 'true';
     const certifications = process.env.EXAM_RUN_CERTIFICATION_MANAGEMENT === 'true';
     const permissions = process.env.EXAM_RUN_PERMISSION_MANAGEMENT === 'true';
     const roleManagement = process.env.EXAM_RUN_ROLE_MANAGEMENT;
@@ -1295,9 +1376,10 @@ async function main() {
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userActivity, userManagement, runTenantLicenses, runRoleManagement, permissions, certifications, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userActivity, userManagement, runTenantLicenses, runRoleManagement, permissions, certifications, questions, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
+    if (questions) return await verifyQuestionManagement(browser, clerk, frontend);
     if (certifications) return await verifyCertificationManagement(browser, clerk, frontend);
     if (permissions) return await verifyPermissionManagement(browser, clerk, frontend);
     if (runRoleManagement) return await verifyRoleManagement(browser, clerk, frontend, roleManagement);

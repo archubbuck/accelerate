@@ -437,6 +437,7 @@ bootstrapApplication(Root, { providers: [provideRouter([
   { path: 't/:tenant/readiness', component: Simulator, data: { view: 'readiness' }, title: 'Readiness Reports | Certification Practice' },
   { path: 't/:tenant/admin/certifications', loadComponent: () => import('./certification-management').then(module => module.CertificationManagement), title: 'Certifications | Certification Practice' },
   { path: 't/:tenant/admin/certification-access', loadComponent: () => import('./certification-roster').then(module => module.CertificationRoster), title: 'Certification access roster | Certification Practice' },
+  { path: 't/:tenant/admin/questions', loadComponent: () => import('./admin-questions').then(module => module.AdminQuestions), title: 'Questions | Certification Practice' },
   { path: 't/:tenant/admin/users', loadComponent: () => import('./admin-users').then(module => module.AdminUsers), title: 'User management | Certification Practice' },
   { path: 't/:tenant/admin/roles', loadComponent: () => import('./admin-roles').then(module => module.AdminRoles), title: 'Role management | Certification Practice' },
   { path: 't/:tenant/admin/users/:userId/activity', loadComponent: () => import('./admin-user-activity').then(module => module.AdminUserActivity), title: 'User activity report | Certification Practice' },

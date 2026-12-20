@@ -7,6 +7,7 @@ const descriptions = Object.freeze({
   'admin.users.manage': ['Manage users and licenses', 'Update learner access and administer tenant licenses. Billing availability is controlled separately.'],
   'admin.certifications.read': ['View certifications and access', 'View the tenant certification catalog and export the access roster.'],
   'admin.certifications.manage': ['Manage certifications', 'Create, edit, archive and restore tenant certification metadata.'],
+  'admin.questions.manage': ['Manage questions', 'Create, edit, archive and restore tenant question-bank content and view its change history.'],
   'admin.roles.manage': ['Manage roles', 'View and manage tenant role assignments.'],
   'support.read': ['View support tickets', 'View the tenant support queue and ticket details.'],
   'support.update': ['Manage support tickets', 'Update tickets, assign staff, reply, and retry support mail delivery.'],

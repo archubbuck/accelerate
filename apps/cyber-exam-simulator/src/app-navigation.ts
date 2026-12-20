@@ -56,6 +56,7 @@ export class AppNavigation {
   ];
   readonly staffLinks = [
     { path: 'admin', label: 'Insights', permission: 'admin.dashboard.read' },
+    { path: 'admin/questions', label: 'Questions', permission: 'admin.questions.manage' },
     { path: 'admin/users', label: 'User management', permission: 'admin.users.read' },
     { path: 'admin/roles', label: 'Role management', permission: 'admin.roles.manage' },
     { path: 'admin/licenses', label: 'Tenant licenses', permission: 'admin.users.manage' },
