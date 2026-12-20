@@ -57,7 +57,7 @@ export async function identityRecords(clerk, rows) {
   return result;
 }
 
-export async function directory(client, { before, search = '', status = 'all' }, clerk) {
+export async function directory(client, { before, search = '', status = 'all' }, clerk, { peopleOnly = false } = {}) {
   if (before != null && (typeof before !== 'string' || !/^[01]:/.test(before) || !uuid.test(before.slice(2)))) {
     throw new RequestError(400, 'Invalid directory page.');
   }
@@ -82,9 +82,10 @@ export async function directory(client, { before, search = '', status = 'all' },
         UNION ALL
         SELECT 1, ${entryFields}, NULL::text, NULL::timestamptz ${learnersFrom(Boolean(clerk))}
       )
-      SELECT * FROM entries WHERE ($1::int IS NULL OR (group_order, id) > ($1, $2::uuid))
+      SELECT * FROM entries WHERE (NOT $3::boolean OR group_order = 1)
+        AND ($1::int IS NULL OR (group_order, id) > ($1, $2::uuid))
       ORDER BY group_order, id LIMIT 75
-    `, [cursor ? Number(cursor[0]) : null, cursor?.slice(2) ?? null]);
+    `, [cursor ? Number(cursor[0]) : null, cursor?.slice(2) ?? null, peopleOnly]);
     const identities = await identityRecords(clerk, rows);
     for (const { group_order, ...row } of rows) {
       const user = entry(row, identities.get(row.subject));

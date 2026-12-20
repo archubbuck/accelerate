@@ -2,7 +2,7 @@ import { roleCatalog } from './role-management.mjs';
 
 const descriptions = Object.freeze({
   'admin.dashboard.read': ['View admin workspace', 'View tenant-level insights and the permission catalog.'],
-  'admin.users.read': ['View users', 'View the tenant user directory and individual learner profiles.'],
+  'admin.users.read': ['View users', 'View the tenant user directory, individual learner profiles, and read-only user activity reports.'],
   'admin.users.invite': ['Manage invitations', 'Invite learners and cancel pending invitations.'],
   'admin.users.manage': ['Manage users and licenses', 'Update learner access and administer tenant licenses. Billing availability is controlled separately.'],
   'admin.certifications.read': ['View certifications and access', 'View the tenant certification catalog and export the access roster.'],

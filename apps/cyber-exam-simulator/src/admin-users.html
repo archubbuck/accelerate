@@ -108,7 +108,7 @@
         }
       }
       @if (detail(); as details) {
-        <p><a [routerLink]="['/t', tenant(), 'admin', 'users', details.user.id, 'activity']" (click)="closeProfile()">View user activity report</a></p>
+        <p><a [routerLink]="['/t', tenant(), 'admin', 'user-activity']" [queryParams]="{ user: details.user.id }" (click)="closeProfile()">View user activity report</a></p>
         <dl class="profile-meta">
           <div><dt>User ID</dt><dd>{{ details.user.id }}</dd></div>
           <div><dt>Role</dt><dd>{{ roleLabels[details.user.role] }}</dd></div>

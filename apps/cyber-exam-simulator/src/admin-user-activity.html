@@ -1,6 +1,55 @@
 <main class="content activity">
-  <nav aria-label="Breadcrumb"><a [routerLink]="['/t', tenant(), 'admin', 'users']">User management</a></nav>
+  <nav aria-label="Breadcrumb"><a [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a></nav>
   <h1>User activity report</h1>
+  @switch (phase()) {
+    @case ('checking') { <p role="status">Checking access…</p> }
+    @case ('signed-out') {
+      <p class="notice error" role="alert">Administrator sign-in is required.</p>
+      <a [routerLink]="['/t', tenant(), 'support-queue']">Staff sign-in</a>
+    }
+    @case ('forbidden') { <p class="notice error" role="alert">You do not have permission to view activity in this tenant.</p> }
+    @case ('unavailable') { <p class="notice error" role="alert">Could not check access. Reload the page to try again.</p> }
+    @case ('ready') {
+      <p class="muted">Search for a tenant user to view their read-only exam, question, session and access history.</p>
+      <section class="panel" aria-labelledby="find-user-title">
+        <h2 id="find-user-title">Find a user</h2>
+        <form class="activity-search" (submit)="search($event)">
+          <label>Name, email or user ID
+            <input type="search" name="search" maxlength="254" required [value]="searchTerm()" />
+          </label>
+          <button type="submit" [disabled]="searching()">Search</button>
+        </form>
+        @if (searching()) { <p role="status">Searching users…</p> }
+        @if (searchError()) { <p class="notice error" role="alert">{{ searchError() }}</p> }
+        @if (searchPage(); as result) {
+          @if (result.items.length) {
+            <div class="activity-table search-results" tabindex="0" role="region" aria-label="User search results">
+              <table>
+                <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Report</th></tr></thead>
+                <tbody>
+                  @for (user of result.items; track user.id) {
+                    <tr [class.selected-user]="user.id === userId()">
+                      <td><strong>{{ user.name || user.id }}</strong></td>
+                      <td>{{ user.email || 'Not recorded' }}</td>
+                      <td>{{ user.status }} · {{ user.role }}</td>
+                      <td>{{ (user.joinedAt | date:'mediumDate':'UTC') || 'Not recorded' }}</td>
+                      <td><a class="secondary-link" [routerLink]="['/t', tenant(), 'admin', 'user-activity']"
+                        [queryParams]="{ user: user.id }" [attr.aria-current]="user.id === userId() ? 'true' : null"
+                        [attr.aria-label]="'Select ' + (user.name || user.email || user.id)">{{ user.id === userId() ? 'Selected' : 'Select' }}</a></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else { <p class="muted">No matching users in this tenant.</p> }
+          @if (result.before) {
+            <button type="button" class="secondary more-users" [disabled]="searching()" (click)="more()">Load more users</button>
+          }
+        }
+      </section>
+      @if (!userId()) { <p class="muted">Select a user to view their activity report.</p> }
+    }
+  }
   @if (loading()) { <p class="notice" role="status">Loading user activity…</p> }
   @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
   @if (report(); as current) {
