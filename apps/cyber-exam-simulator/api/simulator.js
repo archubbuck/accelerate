@@ -12,6 +12,7 @@ import { userProfile } from '../server/user-profile.mjs';
 import { recordTenantSession, userActivity } from '../server/user-activity.mjs';
 import { accessPolicy, hasLearnerAccess, readLearnerAccess } from '../server/learner-access.mjs';
 import { adminSummary } from '../server/admin.mjs';
+import { permissionCatalog } from '../server/permission-catalog.mjs';
 import { scoped } from '../server/database.mjs';
 import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal, staffPermissions, staffRoster } from '../server/session.mjs';
 import { loadExamReport, renderExamPdf, renderReadinessPdf, reportFilename } from '../server/exam-report.mjs';
@@ -215,6 +216,11 @@ export default async function handler(req, res) {
         { inviteClaim: digest });
       res.setHeader('Set-Cookie', session.cookie);
       return res.json({ signedIn: true });
+    }
+    if (action === 'admin-permissions') {
+      if (req.method !== 'GET') throw new RequestError(405, 'The permission catalog is read-only.');
+      staffContext(identityStaff, 'admin.dashboard.read', 403);
+      return res.json(permissionCatalog(Boolean(production)));
     }
     if (action === 'admin-summary') {
       if (req.method !== 'GET') throw new RequestError(405, 'This dashboard is read-only.');

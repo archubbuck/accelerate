@@ -1,0 +1,72 @@
+<main class="content">
+  <nav aria-label="Breadcrumb"><a [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a></nav>
+  <h1>Permission management</h1>
+  @switch (phase()) {
+    @case ('ready') {
+      @if (catalog(); as data) {
+        <p class="muted">Review the permissions enforced by the application and the staff roles that grant them. Permission definitions are read-only.</p>
+        <section aria-labelledby="catalog-title">
+          <h2 id="catalog-title">Permission catalog</h2>
+          <div class="panel catalog-toolbar">
+            <div class="search-field">
+              <label for="permission-search">Search permissions</label>
+              <input id="permission-search" type="search" placeholder="Key, name or description" [value]="search()" (input)="search.set($any($event.target).value)" />
+            </div>
+            <div class="role-field">
+              <label for="permission-role">Role</label>
+              <select id="permission-role" [value]="role()" (change)="role.set($any($event.target).value)">
+                <option value="all">All roles</option>
+                @for (item of data.roles; track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+              </select>
+            </div>
+            @if (search() || role() !== 'all') {
+              <button type="button" class="secondary" (click)="clearFilters()">Clear filters</button>
+            }
+          </div>
+          <p class="muted results-count" role="status">{{ matching().length }} of {{ data.permissions.length }} permissions</p>
+          @if (matching().length) {
+            <div class="catalog-table">
+              <table role="table" aria-labelledby="catalog-title">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Permission key</th>
+                    <th scope="col" role="columnheader">Display name</th>
+                    <th scope="col" role="columnheader">Description</th>
+                    <th scope="col" role="columnheader">Associated roles</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  @for (item of matching(); track item.key) {
+                    <tr role="row">
+                      <td role="cell"><span class="mobile-label" aria-hidden="true">Permission key</span><code>{{ item.key }}</code></td>
+                      <td role="cell"><span class="mobile-label" aria-hidden="true">Display name</span><strong>{{ item.name }}</strong></td>
+                      <td role="cell"><span class="mobile-label" aria-hidden="true">Description</span>{{ item.description }}</td>
+                      <td role="cell"><span class="mobile-label" aria-hidden="true">Associated roles</span>
+                        <ul class="role-list">
+                          @for (roleId of item.roles; track roleId) { <li>{{ roleName(roleId) }}</li> }
+                        </ul>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="panel muted">No permissions match your filters.</p>
+          }
+        </section>
+      }
+    }
+    @case ('loading') { <p class="notice" role="status">Loading permissions…</p> }
+    @case ('signed-out') {
+      <section class="panel"><h2>Administrator sign-in required</h2><p>Sign in with an administrator account for this tenant.</p>
+        <a [routerLink]="['/t', tenant(), 'admin']">Return to admin workspace</a>
+      </section>
+    }
+    @case ('forbidden') { <p class="notice" role="status">You do not have permission to view this tenant’s permission catalog.</p> }
+    @case ('error') {
+      <p class="notice error" role="alert">{{ error() }}</p>
+      <button type="button" class="secondary" (click)="reload()">Try again</button>
+    }
+  }
+</main>

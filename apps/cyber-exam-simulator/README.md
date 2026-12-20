@@ -153,3 +153,11 @@ Set `EXAM_STRIPE_TENANT_CHECKOUT_ENABLED=1` only in environments that should acc
 ### Tenant role management
 
 Apply `db/025-role-management.sql` to the target database **before** deploying this version. The migration is additive. Administrators can access Menu → Role management, search existing tenant accounts, assign or change a tenant administrator/support role, or revoke staff privileges without removing learner access or historical staff identifiers. System-wide roles and new custom role definitions are intentionally not exposed. Existing revoked tenant grants cannot be restored here. Preview token accounts are configured externally and are not editable; a preview administrator can grant roles to existing preview learner sessions. Production grants use the existing Clerk-to-tenant mapping. Changes are written transactionally to the existing append-only user audit table; the role page displays the latest 50. Self-role changes and stale updates are rejected. Existing license checkout configuration is unchanged.
+
+### Permission management
+
+Tenant administrators can open **Menu → Permission management** to search the
+read-only catalog by key, display name, description, or role. The catalog is
+served only to authorized administrators within the selected tenant and reflects
+the current staff permission grants (including production/preview differences).
+It does not modify role assignments, learner entitlements, or billing switches.
