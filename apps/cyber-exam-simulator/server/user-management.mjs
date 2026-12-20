@@ -16,7 +16,7 @@ const entryFields = `
   COALESCE(a.state, 'active') AS state,
   a.access_through::text AS "accessThrough",
   COALESCE(a.membership, 'default') AS membership,
-  CASE WHEN p.is_admin THEN 'administrator' WHEN p.support_staff_id IS NOT NULL THEN 'support' ELSE 'learner' END AS role,
+  CASE WHEN p.is_admin THEN 'administrator' WHEN p.support_staff_id IS NOT NULL AND NOT p.staff_disabled THEN 'support' ELSE 'learner' END AS role,
   p.revoked_at IS NOT NULL AS revoked,
   m.learner IS NOT NULL AS enrolled,
   i.accepted_at AS "joinedAt", i.id AS "invitationId"`;

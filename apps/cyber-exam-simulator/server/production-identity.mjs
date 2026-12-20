@@ -42,7 +42,7 @@ export async function verifiedProductionSubject(headers, config, verify = verify
 
 export async function productionMembership(tenant, subject) {
   const { rows: [membership] } = await scoped(tenant, '', client => client.query(`
-    SELECT identity.learner_id, identity.support_staff_id, identity.is_admin,
+    SELECT identity.learner_id, CASE WHEN NOT identity.staff_disabled THEN identity.support_staff_id END AS support_staff_id, identity.is_admin,
       COALESCE(access.state, 'active') AS state, access.access_through::text AS "accessThrough"
     FROM simulator_production_access identity
     LEFT JOIN simulator_learner_access access
