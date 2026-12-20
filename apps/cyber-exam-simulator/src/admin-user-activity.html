@@ -1,0 +1,87 @@
+<main class="content activity">
+  <nav aria-label="Breadcrumb"><a [routerLink]="['/t', tenant(), 'admin', 'users']">User management</a></nav>
+  <h1>User activity report</h1>
+  @if (loading()) { <p class="notice" role="status">Loading user activity…</p> }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  @if (report(); as current) {
+    <p class="lede">{{ current.profile?.name || current.user.name || current.user.email || current.user.id }}</p>
+    <section class="panel" aria-labelledby="activity-filters-title">
+      <h2 id="activity-filters-title">Filters and export</h2>
+      <form #filters class="activity-filters" (submit)="apply($event, filters)">
+        <label>From date (UTC) <input name="from" type="date" [value]="filter().from" /></label>
+        <label>Through date (UTC) <input name="to" type="date" [value]="filter().to" /></label>
+        <label>Certification <select name="track" [value]="filter().track">
+          <option value="">All certifications</option>
+          @for (cert of current.certifications; track cert.id) { <option [value]="cert.id">{{ cert.name }}</option> }
+        </select></label>
+        <label>Current membership level <select name="membership" [value]="filter().membership">
+          <option value="">All levels</option><option value="Basic">Basic</option><option value="Trial">Trial</option>
+        </select></label>
+        <label>Activity type <select name="activity" [value]="filter().activity">
+          <option value="">All activities</option><option value="exam">Exam attempts</option>
+          <option value="question">Question responses</option><option value="session">Login and sessions</option>
+          <option value="audit">Access audit</option>
+        </select></label>
+        <label>Event status <select name="status" [value]="filter().status">
+          <option value="">All statuses</option><option value="submitted">Submitted</option>
+          <option value="active">Active exam</option><option value="expired">Expired exam</option>
+          <option value="abandoned">Abandoned exam</option><option value="success">Success</option>
+          <option value="ended">Recorded sign-out</option><option value="open">No recorded sign-out</option>
+        </select></label>
+        <label>Login result <select name="login" [value]="filter().login">
+          <option value="">All results</option><option value="success">Successful tenant entry</option>
+          <option value="failure">Failed login</option>
+        </select></label>
+        <div class="activity-actions">
+          <button type="submit">Apply filters</button>
+          <button type="button" class="secondary" (click)="reset(filters)">Reset</button>
+        </div>
+      </form>
+      <div class="activity-actions export-actions">
+        <button type="button" class="secondary" [disabled]="exporting() || loading() || !!error()" (click)="export('csv')">Export CSV</button>
+        <button type="button" class="secondary" [disabled]="exporting() || loading() || !!error()" (click)="export('pdf')">Export PDF</button>
+        <span class="muted">Exports include the filtered records in the current view.</span>
+      </div>
+      @if (exportError()) { <p role="alert" class="notice error">{{ exportError() }}</p> }
+    </section>
+    <nav class="activity-tabs" aria-label="Activity report sections">
+      @for (name of tabs; track name) {
+        <button type="button" class="secondary" [attr.aria-pressed]="tab() === name" (click)="selectTab(name)">{{ name }}</button>
+      }
+    </nav>
+    @if (current.truncated) {
+      <p class="notice" role="status">Showing the most recent records. Reports include up to 100 exams, 250 sessions, and 50 access events.</p>
+    }
+    @if (tab() === 'Login & Sessions') {
+      <p class="muted">Session records start when the user enters this organization. Duration counts recorded sign-outs and merges overlaps. Failed login attempts are unavailable.</p>
+    }
+    @if (attemptId()) {
+      <p class="activity-actions">Showing responses for the selected exam.
+        <button type="button" class="secondary" (click)="attemptId.set('')">Show all responses</button>
+      </p>
+    }
+    @for (section of tables(); track section.title) {
+      <section class="panel activity-section" [attr.aria-label]="section.title">
+        <h2>{{ section.title }}</h2>
+        @if (section.rows.length) {
+          <div class="activity-table" role="region" tabindex="0" [attr.aria-label]="section.title + ' table'">
+            <table [class.metrics]="section.headings.length === 2">
+              <thead><tr>@for (heading of section.headings; track heading) { <th scope="col">{{ heading }}</th> }
+                @if (section.attemptIds) { <th scope="col">Details</th> }
+              </tr></thead>
+              <tbody>
+              @for (row of section.rows; track $index) {
+                <tr>@for (cell of row; track $index) { <td>{{ cell }}</td> }
+                  @if (section.attemptIds; as ids) {
+                    <td><button type="button" class="secondary" (click)="viewAttempt(ids[$index])">View responses</button></td>
+                  }
+                </tr>
+              }
+              </tbody>
+            </table>
+          </div>
+        } @else { <p class="muted">{{ section.empty ?? 'No records match these filters.' }}</p> }
+      </section>
+    }
+  }
+</main>

@@ -99,6 +99,9 @@ export class AppNavigation {
       const catalog = await loadSimulatorCatalog<NavigationCatalog>(tenant, signal);
       if (signal.aborted) return;
       this.catalog.set(catalog);
+      if (catalog.publishableKey && catalog.identitySignedIn && (catalog.signedIn || catalog.staffPermissions.length)) {
+        void simulatorRequest(tenant, 'profile-session', { body: { operation: 'start' }, signal }).catch(() => undefined);
+      }
       if (catalog.publishableKey && catalog.staffPermissions.includes('admin.dashboard.read')) {
         const tenants = await simulatorRequest<{ slug: string; name: string }[]>(tenant, 'admin-tenants', { signal });
         if (!signal.aborted) this.adminTenants.set(tenants);

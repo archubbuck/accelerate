@@ -1,0 +1,81 @@
+<main class="content profile">
+  <h1>My profile</h1>
+  @if (error()) { <p role="alert" class="notice error">{{ error() }}</p> }
+  @if (notice()) { <p role="status" class="notice">{{ notice() }}</p> }
+  @if (loading()) { <p role="status">Loading your profile…</p> }
+  @if (!loading() && !data() && error()) {
+    <button type="button" class="secondary" (click)="retry()">Try again</button>
+  }
+  @if (data(); as account) {
+    @if (account.membership; as membership) {
+      <nav class="profile-links" aria-label="Exam activity">
+        <a class="panel" [routerLink]="['/t', tenant(), 'readiness']">
+          <strong>Readiness reports</strong><span>View your generated exam readiness summaries.</span>
+        </a>
+        <a class="panel" [routerLink]="['/t', tenant(), 'exam-history']">
+          <strong>View exam history</strong><span>Check your past scores and question details.</span>
+        </a>
+      </nav>
+      <section class="panel profile-section" aria-labelledby="membership-title">
+        <header><h2 id="membership-title">Membership</h2><p>Your active access in this organization.</p></header>
+        <ul class="profile-grants">
+          @for (grant of membership.grants; track grant) {
+            <li><strong>{{ grant }}</strong><span>Active</span></li>
+          }
+          @if (membership.subscriberAccess) {
+            <li><strong>Subscriber exam access</strong><span>Active</span></li>
+          }
+        </ul>
+        @if (membership.accessThrough) {
+          <p class="access-through">Learner access through {{ membership.accessThrough | date:'longDate':'UTC' }}.</p>
+        }
+      </section>
+    }
+    @if (account.profile; as profile) {
+      <section class="panel profile-section" aria-labelledby="preferences-title">
+        <header><h2 id="preferences-title">Communication preferences</h2></header>
+        <label class="profile-preference">
+          <span><strong>Opt out of promotional messages</strong>
+            <span class="muted">Your account and exam notifications are sent separately.</span>
+          </span>
+          <input #marketing type="checkbox" [checked]="profile.marketingOptOut" [disabled]="saving()"
+            (change)="savePreference(marketing)" />
+        </label>
+      </section>
+        <section class="panel profile-section" aria-labelledby="settings-title">
+          <header><h2 id="settings-title">Profile settings</h2><p>Update your personal information.</p></header>
+          <form #profileForm (submit)="saveDetails($event, profileForm)">
+            <fieldset [disabled]="saving()">
+              <div class="profile-fields">
+                <label>Full name <input name="name" [value]="profile.name" autocomplete="name" maxlength="120" required /></label>
+                <label>Verified email <input [value]="profile.email ?? 'No verified email'" readonly /></label>
+                <label>Phone number <input type="tel" name="phone" [value]="profile.phone" autocomplete="tel" maxlength="32" /></label>
+                <label>Military status
+                  <select name="militaryStatus" [value]="profile.militaryStatus">
+                    <option value="">Prefer not to say</option>
+                    <option value="none">None</option>
+                    <option value="active-duty">Active duty</option>
+                    <option value="reserve">Reserve or National Guard</option>
+                    <option value="veteran">Veteran</option>
+                    <option value="military-spouse">Military spouse</option>
+                  </select>
+                </label>
+              </div>
+              <div class="profile-fields address">
+                <label>City <input name="city" [value]="profile.city" autocomplete="address-level2" maxlength="100" /></label>
+                <label>State or province <input name="state" [value]="profile.state" autocomplete="address-level1" maxlength="100" /></label>
+                <label>ZIP or postal code <input name="postalCode" [value]="profile.postalCode" autocomplete="postal-code" maxlength="20" /></label>
+              </div>
+              <div class="profile-actions"><button type="submit">Save changes</button></div>
+            </fieldset>
+          </form>
+        </section>
+      <section class="panel profile-section" aria-labelledby="security-title">
+        <header><h2 id="security-title">Account security</h2><p>Manage your sign-in email and password through Clerk.</p></header>
+        <div class="profile-actions"><button type="button" class="secondary" (click)="openAccountSettings()">Manage sign-in settings</button></div>
+      </section>
+    } @else {
+      <p class="panel muted">Personal profile settings are available with a production account.</p>
+    }
+  }
+</main>

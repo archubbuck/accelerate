@@ -138,6 +138,10 @@ Apply `db/022-user-management.sql` as the schema owner before deploying this ver
 
 Tenant administrators can search people and invitations, view Clerk identity dates, manage the learner's tenant display name, membership, access date and certification restrictions, and view the audit entries for the record. The learner permission does not grant access to this workspace. Support and admin identities are protected from learner-management edits. Removing access preserves the learner's attempts and other tenant memberships, and can be reversed in the same workspace. Certification restrictions apply to both included and subscription practice. Stripe controls paid billing independently.
 
+### User activity reports
+
+Administrators open a read-only activity report from a user profile in User management. The report shows the selected tenant's account access, exam attempts, question outcomes, sessions and access audit events. Exports use the filtered rows in the selected view. Apply `db/024-tenant-session-history.sql` to record verified tenant entries and app sign-outs. Earlier sessions, identity-provider failures and unrecorded question metadata are unavailable.
+
 ### Tenant licenses
 
 Apply `db/023-tenant-licenses.sql` before configuring tenant licenses. Tenant admins can purchase a monthly seat quantity, assign seats to enrolled learners, and release them from User management → Tenant licenses. An assignment provides the same subscriber certification access as an individual subscription while the seat is paid. Existing individual subscriptions continue independently.

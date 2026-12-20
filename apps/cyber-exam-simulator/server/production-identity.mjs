@@ -26,7 +26,7 @@ function sessionToken(headers) {
   return headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith('__session='))?.slice(10);
 }
 
-export async function verifiedProductionSubject(headers, config, verify = verifyToken) {
+async function verifiedProductionSession(headers, config, verify = verifyToken) {
   const token = sessionToken(headers);
   if (!token || token.length > 8192) return null;
   try {
@@ -34,10 +34,14 @@ export async function verifiedProductionSubject(headers, config, verify = verify
     if (claims.iss !== config.issuer || claims.azp !== config.origin || typeof claims.sid !== 'string'
       || typeof claims.sub !== 'string' || !claims.sub.startsWith('user_')
       || (claims.sts != null && claims.sts !== 'active') || claims.act != null) return null;
-    return claims.sub;
+    return { subject: claims.sub, sessionId: claims.sid };
   } catch {
     return null;
   }
+}
+
+export async function verifiedProductionSubject(headers, config, verify) {
+  return (await verifiedProductionSession(headers, config, verify))?.subject ?? null;
 }
 
 export async function productionMembership(tenant, subject) {
@@ -67,8 +71,8 @@ export async function productionOrganizations(subject, membershipFor = productio
 }
 
 export async function productionPrincipal(headers, tenant, config, verify) {
-  const subject = await verifiedProductionSubject(headers, config, verify);
-  return subject ? { subject, ...await productionMembership(tenant, subject) } : null;
+  const identity = await verifiedProductionSession(headers, config, verify);
+  return identity ? { ...identity, ...await productionMembership(tenant, identity.subject) } : null;
 }
 
 export function verifiedPrimaryEmail(user) {
