@@ -1,3 +1,4 @@
+import { changeRole, previewRolePrincipal, productionSupportPermissions, readRoles } from '../server/role-management.mjs';
 import { createClerkClient } from '@clerk/backend';
 import { randomUUID } from 'node:crypto';
 import { billingAvailable, billingStatus, hasPaidExamAccess, startBilling, tenantLicenseRequest } from '../server/billing.mjs';
@@ -55,9 +56,10 @@ export default async function handler(req, res) {
       ? await scoped(tenant, enrolledLearner, client => readLearnerAccess(client, enrolledLearner)) : null;
     const learner = hasLearnerAccess(learnerSettings) ? enrolledLearner : null;
     const policy = learner ? accessPolicy(settings, learnerSettings) : policyFor(settings);
+    const previewStaff = production ? null : readStaffPrincipal(req.headers.cookie, tenant);
     const identityStaff = production ? (principal?.staff ? {
-      id: principal.staff, permissions: principal.admin ? staffPermissions.admin : ['support.read', 'support.update']
-    } : null) : readStaffPrincipal(req.headers.cookie, tenant);
+      id: principal.staff, permissions: principal.admin ? staffPermissions.admin : productionSupportPermissions
+    } : null) : previewStaff ?? await previewRolePrincipal(tenant, learner);
     if (req.method === 'GET' && action === 'catalog') {
       const entitled = learner && await scoped(tenant, learner, hasPaidExamAccess);
       return res.json({
@@ -115,7 +117,7 @@ export default async function handler(req, res) {
       }
       const secure = Boolean(process.env.VERCEL);
       if (req.method === 'GET') {
-        const staff = readStaffPrincipal(req.headers.cookie, tenant);
+        const staff = identityStaff;
         return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
       }
       if (req.method === 'POST') {
@@ -168,6 +170,16 @@ export default async function handler(req, res) {
             throw new RequestError(400, 'Choose an available user action.');
         }
       }, { directoryAdmin: staff.id, rosterAdmin: staff.id }));
+    }
+    if (action === 'admin-roles') {
+      const staff = staffContext(identityStaff, 'admin.roles.manage', 403);
+      if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');
+      const clerk = production ? createClerkClient({ secretKey: production.secretKey }) : undefined;
+      return res.json(await scoped(tenant, '', client => req.method === 'GET'
+        ? readRoles(client, req.query, clerk)
+        : changeRole(client, tenant, staff.id, req.body ?? {}, { production: Boolean(production), clerk,
+          subject: production ? principal.subject : previewStaff ? null : `preview:${learner}` }),
+        { directoryAdmin: staff.id, roleAdmin: staff.id, previewRoles: production ? '' : '1' }));
     }
     if (action === 'tenant-licenses') {
       const staff = staffContext(identityStaff, 'admin.users.manage', 403);

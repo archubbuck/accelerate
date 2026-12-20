@@ -921,6 +921,73 @@ async function verifyUserManagement(browser, clerk, frontend) {
   });
 }
 
+async function verifyRoleManagement(browser, clerk, frontend, mode) {
+  const sizes = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  for (const account of accounts) {
+    const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+    assert.equal(data.length, 1, 'Expected exactly one existing Clerk smoke fixture');
+    assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+    if (mode === 'identify_fixture') {
+      console.log(account.tenant + ' fixture SHA-256: ' + createHash('sha256').update(data[0].id).digest('hex'));
+      continue;
+    }
+    const { tenant, otherTenant } = account;
+    const other = accounts.find(item => item.tenant === otherTenant);
+    const entry = { role: 'tenant admin', route: 'admin/roles', action: 'admin-roles', deniedStatus: 403 };
+    const route = origin + '/t/' + tenant + '/' + entry.route;
+    const endpoint = origin + '/api/v1/tenants/' + tenant + '/admin-roles';
+    const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
+      async (context, authorization, page) => {
+        const request = sampleRequester(context, authorization, tenant);
+        const own = await request('admin-roles?search=' + encodeURIComponent(account.email));
+        assert.equal(own.items.length, 1, 'Expected the enrolled test fixture');
+        assert.equal(own.items[0].role, 'administrator');
+        assert.ok(own.catalog.find(role => role.id === 'administrator').permissions.includes('admin.roles.manage'));
+        assert.ok(Array.isArray(own.audit));
+        const foreign = await request('admin-roles?search=' + encodeURIComponent(other.email));
+        assert.equal(foreign.items.length, 0, 'Foreign fixture must not be found');
+        const licenses = await request('tenant-licenses');
+        assert.ok((licenses.configured === false && licenses.canPurchase === undefined) || licenses.canPurchase === false,
+          'Tenant checkout must remain unavailable');
+        for (const { name, width, height } of sizes) {
+          await page.setViewportSize({ width, height });
+          await page.goto(route);
+          await page.getByRole('heading', { name: 'Role catalog' }).waitFor();
+          await page.getByRole('heading', { name: 'Role change history' }).waitFor();
+          const search = async email => {
+            await page.getByRole('searchbox', { name: 'Find a user by name, email or ID' }).fill(email);
+            const response = page.waitForResponse(candidate => candidate.url().startsWith(endpoint + '?') &&
+              new URL(candidate.url()).searchParams.get('search') === email);
+            await page.getByRole('button', { name: 'Search', exact: true }).click();
+            assert.equal((await response).status(), 200);
+          };
+          await search(other.email);
+          await page.getByText('No matching users on this page.', { exact: true }).waitFor();
+          await search(account.email);
+          const row = page.locator('.assignment-row').filter({ hasText: account.email });
+          await row.getByText('Tenant administrator', { exact: true }).waitFor();
+          await row.getByRole('button').click();
+          const dialog = page.getByRole('dialog');
+          await dialog.waitFor();
+          assert.ok(await dialog.evaluate(element => {
+            const bounds = element.getBoundingClientRect();
+            return bounds.left >= -1 && bounds.right <= innerWidth + 1 && bounds.top >= -1 && bounds.bottom <= innerHeight + 1;
+          }), name + ': role dialog exceeds the viewport');
+          await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+            name + ': role management page exceeds the viewport');
+          console.log(tenant + ' ' + name + ': role catalog, scoped search, audit history, read-only dialog and responsive layout verified.');
+        }
+      });
+    assert.ok(verified, tenant + ': role management verification failed');
+  }
+  return true;
+}
+
 async function verifyTenantLicenses(browser, clerk, frontend, mode) {
   const account = accounts.find(entry => entry.tenant === 'basic-lab');
   assert.ok(account, 'Northline fixture is missing');
@@ -1069,15 +1136,18 @@ async function main() {
     const scoredProgress = process.env.EXAM_RUN_SCORED_PROGRESS === 'true';
     const tenantLicenses = process.env.EXAM_RUN_TENANT_LICENSES;
     const runTenantLicenses = ['identify_fixture', 'verify'].includes(tenantLicenses);
+    const roleManagement = process.env.EXAM_RUN_ROLE_MANAGEMENT;
+    const runRoleManagement = ['identify_fixture', 'verify'].includes(roleManagement);
     const userActivity = process.env.EXAM_RUN_USER_ACTIVITY === 'true';
     const userManagement = process.env.EXAM_RUN_USER_MANAGEMENT === 'true';
     const readinessReports = process.env.EXAM_RUN_READINESS_REPORTS === 'true';
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userActivity, userManagement, runTenantLicenses, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userActivity, userManagement, runTenantLicenses, runRoleManagement, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
+    if (runRoleManagement) return await verifyRoleManagement(browser, clerk, frontend, roleManagement);
     if (runTenantLicenses) return await verifyTenantLicenses(browser, clerk, frontend, tenantLicenses);
     if (userActivity) return await verifyUserActivity(browser, clerk, frontend);
     if (userManagement) return await verifyUserManagement(browser, clerk, frontend);

@@ -82,10 +82,10 @@ export class AdminUsers {
   readonly auditLabels: Record<string, string> = {
     'access-updated': 'Access updated', 'invitation-created': 'Invitation created', 'invitation-cancelled': 'Invitation cancelled',
     'invitation-reissued': 'Invitation reissued', 'invitation-accepted': 'Invitation accepted',
-    'license-assigned': 'Tenant license assigned', 'license-released': 'Tenant license released'
+    'role-changed': 'Staff role changed', 'license-assigned': 'Tenant license assigned', 'license-released': 'Tenant license released'
   };
   readonly changeLabels: Record<string, string> = {
-    name: 'Display name', state: 'Status', membership: 'Membership', accessThrough: 'Access through', restrictions: 'Certification restrictions'
+    role: 'Staff role', name: 'Display name', state: 'Status', membership: 'Membership', accessThrough: 'Access through', restrictions: 'Certification restrictions'
   };
   private readonly refresh = signal(0);
 
