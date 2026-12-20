@@ -7,6 +7,7 @@ import { createClerkClient, verifyToken } from '@clerk/backend';
 import { chromium } from 'playwright';
 import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { verifiedPrimaryEmail } from '../server/production-identity.mjs';
+import { permissionCatalog } from '../server/permission-catalog.mjs';
 
 const origin = 'https://exam.acceleratorsdk.com';
 const accounts = [
@@ -921,6 +922,74 @@ async function verifyUserManagement(browser, clerk, frontend) {
   });
 }
 
+async function verifyPermissionManagement(browser, clerk, frontend) {
+  const sizes = [
+    { name: 'Desktop', width: 1180, height: 734 },
+    { name: 'iPad', width: 820, height: 1094 },
+    { name: 'Phone', width: 390, height: 844 }
+  ];
+  const expected = permissionCatalog(true);
+  for (const account of accounts) {
+    const { tenant, otherTenant } = account;
+    const { data } = await clerk.users.getUserList({ emailAddress: [account.email], limit: 2 });
+    assert.equal(data.length, 1, 'Expected one approved smoke fixture');
+    assert.equal(verifiedPrimaryEmail(data[0]), account.email);
+    const entry = { role: 'tenant admin', route: 'admin/permissions', action: 'admin-permissions', deniedStatus: 403 };
+    const route = origin + '/t/' + tenant + '/' + entry.route;
+    const endpoint = origin + '/api/v1/tenants/' + tenant + '/admin-permissions';
+    const anonymous = await fetch(endpoint, { redirect: 'manual' });
+    assert.equal(anonymous.status, 403, 'Anonymous permission access denied');
+    const verified = await verifyEntry(browser, clerk, frontend, { ...account, userId: data[0].id }, entry,
+      async (context, _authorization, page) => {
+        for (const { name, width, height } of sizes) {
+          await page.setViewportSize({ width, height });
+          const loaded = page.waitForResponse(candidate => candidate.url() === endpoint &&
+            candidate.request().method() === 'GET');
+          await page.goto(route);
+          const response = await loaded;
+          assert.equal(response.status(), 200);
+          assert.match(response.headers()['cache-control'] ?? '', /no-store/);
+          assert.deepEqual(await response.json(), expected, name + ': permission catalog differs from production policy');
+          const authorization = await response.request().headerValue('authorization');
+          assert.ok(authorization?.startsWith('Bearer '));
+          await page.getByRole('heading', { name: 'Permission management', exact: true }).waitFor();
+          const count = expected.permissions.length;
+          const results = page.getByText(count + ' of ' + count + ' permissions', { exact: true });
+          await results.waitFor();
+          assert.equal(await page.locator('tbody tr').count(), count);
+          await page.getByRole('button', { name: 'Menu', exact: true }).click();
+          await page.getByRole('link', { name: 'Permission management', exact: true }).waitFor();
+          await page.getByRole('link', { name: 'Role management', exact: true }).waitFor();
+          await page.keyboard.press('Escape');
+          await page.getByLabel('Search permissions').fill('admin.roles.manage');
+          await page.getByText('1 of ' + count + ' permissions', { exact: true }).waitFor();
+          await page.locator('tbody').getByText('Manage roles', { exact: true }).waitFor();
+          await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+          await page.getByLabel('Role', { exact: true }).selectOption('support');
+          const supportCount = expected.permissions.filter(permission => permission.roles.includes('support')).length;
+          await page.getByText(supportCount + ' of ' + count + ' permissions', { exact: true }).waitFor();
+          assert.equal(supportCount, 2, 'Production support policy must exclude feedback.review');
+          assert.equal(await page.locator('tbody').getByText('feedback.review', { exact: true }).count(), 0);
+          await page.getByLabel('Search permissions').fill('no-such-permission');
+          await page.getByText('No permissions match your filters.', { exact: true }).waitFor();
+          await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+          await results.waitFor();
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+            name + ': permission management overflows the viewport');
+          assert.equal(await checkAccess(context, otherTenant, 'admin-permissions', authorization), 403,
+            name + ': cross-tenant permission catalog must be denied');
+          await page.goto(origin + '/t/' + otherTenant + '/' + entry.route);
+          await page.getByText(/Administrator sign-in required|You do not have permission to view this tenant’s permission catalog/).waitFor();
+          assert.equal(await page.locator('tbody tr').count(), 0, 'Foreign catalog must not render');
+          console.log(tenant + ' ' + name + ' ' + width + '×' + height +
+            ': signed-in permission catalog, search, role filters, responsive layout, and cross-tenant API/UI denial verified.');
+        }
+      });
+    assert.ok(verified, tenant + ': permission management verification failed');
+  }
+  return true;
+}
+
 async function verifyRoleManagement(browser, clerk, frontend, mode) {
   const sizes = [
     { name: 'Desktop', width: 1180, height: 734 },
@@ -1136,6 +1205,7 @@ async function main() {
     const scoredProgress = process.env.EXAM_RUN_SCORED_PROGRESS === 'true';
     const tenantLicenses = process.env.EXAM_RUN_TENANT_LICENSES;
     const runTenantLicenses = ['identify_fixture', 'verify'].includes(tenantLicenses);
+    const permissions = process.env.EXAM_RUN_PERMISSION_MANAGEMENT === 'true';
     const roleManagement = process.env.EXAM_RUN_ROLE_MANAGEMENT;
     const runRoleManagement = ['identify_fixture', 'verify'].includes(roleManagement);
     const userActivity = process.env.EXAM_RUN_USER_ACTIVITY === 'true';
@@ -1144,9 +1214,10 @@ async function main() {
     const publicCheckout = process.env.EXAM_RUN_PUBLIC_CHECKOUT === 'true';
     const customerPortal = process.env.EXAM_RUN_CUSTOMER_PORTAL === 'true';
     const rollout = process.env.EXAM_RUN_SUBSCRIBER_ROLLOUT === 'true';
-    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userActivity, userManagement, runTenantLicenses, runRoleManagement, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
+    if ([bankCanary, samples, resume, scoredProgress, readinessReports, userActivity, userManagement, runTenantLicenses, runRoleManagement, permissions, publicCheckout, customerPortal, rollout, live, process.env.EXAM_RUN_SUPPORT_CANARY === 'true'].filter(Boolean).length > 1) {
       throw new Error('Select only one production smoke test mode.');
     }
+    if (permissions) return await verifyPermissionManagement(browser, clerk, frontend);
     if (runRoleManagement) return await verifyRoleManagement(browser, clerk, frontend, roleManagement);
     if (runTenantLicenses) return await verifyTenantLicenses(browser, clerk, frontend, tenantLicenses);
     if (userActivity) return await verifyUserActivity(browser, clerk, frontend);

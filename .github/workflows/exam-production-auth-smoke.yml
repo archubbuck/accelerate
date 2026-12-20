@@ -2,6 +2,10 @@ name: Exam Simulator production sign-in smoke test
 on:
   workflow_dispatch:
     inputs:
+      permission_management:
+        type: boolean
+        description: Verify read-only permission catalog and tenant isolation at desktop, iPad and phone sizes
+        default: false
       role_management:
         type: choice
         description: Identify approved fixtures or verify tenant role management without changing roles
@@ -94,6 +98,7 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           EXAM_RUN_SUBSCRIBER_ROLLOUT: ${{ inputs.subscriber_rollout }}
           EXAM_RUN_BANK_CANARY: ${{ inputs.bank_canary }}
+          EXAM_RUN_PERMISSION_MANAGEMENT: ${{ inputs.permission_management }}
           EXAM_RUN_ROLE_MANAGEMENT: ${{ inputs.role_management }}
           EXAM_RUN_TENANT_LICENSES: ${{ inputs.tenant_licenses }}
           EXAM_RUN_USER_ACTIVITY: ${{ inputs.user_activity }}
