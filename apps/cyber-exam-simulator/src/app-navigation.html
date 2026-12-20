@@ -6,7 +6,7 @@
     <div class="masthead-account">
       <span class="tenant-name">{{ organization.name }}</span>
       @if (organization.publishableKey; as key) {
-        <exam-production-sign-in [publishableKey]="key" [signedIn]="!!organization.identitySignedIn" />
+        <exam-production-sign-in [publishableKey]="key" [signedIn]="!!organization.identitySignedIn" [tenant]="tenant()" />
       }
     </div>
     @if (organization.signedIn || organization.staffPermissions.length) {
@@ -47,6 +47,8 @@
               }
             </div>
           }
+          <a [routerLink]="['/t', tenant(), 'profile']" routerLinkActive="active"
+            [routerLinkActiveOptions]="exactMatch" ariaCurrentWhenActive="page">Profile</a>
           @if (adminTenants().length > 1) {
             <div class="menu-group tenant-links" role="group" aria-label="Switch admin tenant">
               <span>Switch tenant</span>

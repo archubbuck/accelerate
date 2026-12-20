@@ -1,3 +1,4 @@
+import { changeRole, previewRolePrincipal, productionSupportPermissions, readRoles } from '../server/role-management.mjs';
 import { createClerkClient } from '@clerk/backend';
 import { randomUUID } from 'node:crypto';
 import { billingAvailable, billingStatus, hasPaidExamAccess, startBilling, tenantLicenseRequest } from '../server/billing.mjs';
@@ -7,9 +8,11 @@ import { createFeedback, learnerFeedbackItem, listFeedback, staffFeedbackItem, s
 import { assignSupportTicket, latestAssignment } from '../server/support-assignment.mjs';
 import { acceptInvitation, cancelInvitation, inviteDigest, issueInvitation } from '../server/learner-invitations.mjs';
 import { directory, updateUser, userAudit, userDetails } from '../server/user-management.mjs';
+import { userProfile } from '../server/user-profile.mjs';
+import { recordTenantSession, userActivity } from '../server/user-activity.mjs';
 import { accessPolicy, hasLearnerAccess, readLearnerAccess } from '../server/learner-access.mjs';
 import { adminSummary } from '../server/admin.mjs';
-import { permissionCatalog, productionSupportPermissionKeys } from '../server/permission-catalog.mjs';
+import { permissionCatalog } from '../server/permission-catalog.mjs';
 import { scoped } from '../server/database.mjs';
 import { clearStaffSession, newSession, newStaffSession, previewEnabled, readSession, readStaffPrincipal, staffPermissions, staffRoster } from '../server/session.mjs';
 import { loadExamReport, renderExamPdf, renderReadinessPdf, reportFilename } from '../server/exam-report.mjs';
@@ -54,9 +57,10 @@ export default async function handler(req, res) {
       ? await scoped(tenant, enrolledLearner, client => readLearnerAccess(client, enrolledLearner)) : null;
     const learner = hasLearnerAccess(learnerSettings) ? enrolledLearner : null;
     const policy = learner ? accessPolicy(settings, learnerSettings) : policyFor(settings);
+    const previewStaff = production ? null : readStaffPrincipal(req.headers.cookie, tenant);
     const identityStaff = production ? (principal?.staff ? {
-      id: principal.staff, permissions: principal.admin ? staffPermissions.admin : productionSupportPermissionKeys
-    } : null) : readStaffPrincipal(req.headers.cookie, tenant);
+      id: principal.staff, permissions: principal.admin ? staffPermissions.admin : productionSupportPermissions
+    } : null) : previewStaff ?? await previewRolePrincipal(tenant, learner);
     if (req.method === 'GET' && action === 'catalog') {
       const entitled = learner && await scoped(tenant, learner, hasPaidExamAccess);
       return res.json({
@@ -66,6 +70,35 @@ export default async function handler(req, res) {
         staffPermissions: identityStaff?.permissions ?? [],
         ...(production && { publishableKey: production.publishableKey, identitySignedIn: Boolean(principal) })
       });
+    }
+    if (action === 'profile') {
+      if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');
+      if (!learner && !identityStaff) throw new RequestError(403, 'Sign in to view your profile in this organization.');
+      const membership = learner ? {
+        grants: policy.grants,
+        accessThrough: learnerSettings.accessThrough,
+        subscriberAccess: await scoped(tenant, learner, hasPaidExamAccess)
+      } : null;
+      if (!production) {
+        if (req.method !== 'GET') throw new RequestError(403, 'Profile updates require a personal account.');
+        return res.json({ membership, profile: null });
+      }
+      const clerk = createClerkClient({ secretKey: production.secretKey });
+      const profile = await userProfile(clerk, principal.subject, req.method === 'POST' ? req.body ?? {} : undefined);
+      return res.json({ membership, profile });
+    }
+    if (action === 'user-activity') {
+      if (req.method !== 'GET') throw new RequestError(405, 'This report is read-only.');
+      const staff = staffContext(identityStaff, 'admin.users.read', 403);
+      const clerk = production ? createClerkClient({ secretKey: production.secretKey }) : undefined;
+      return res.json(await userActivity(tenant, staff.id, req.query.id, settings, clerk, req.query));
+    }
+    if (action === 'profile-session') {
+      if (req.method !== 'POST' || !production) throw new RequestError(404, 'Endpoint unavailable.');
+      const person = learner ?? identityStaff?.id;
+      if (!person || !principal?.sessionId) throw new RequestError(403, 'Sign in to continue.');
+      await recordTenantSession(tenant, person, principal.sessionId, req.body?.operation);
+      return res.json({ saved: true });
     }
     if (req.method === 'POST' && action === 'session') {
       if (production) throw new RequestError(404, 'Endpoint unavailable.');
@@ -85,7 +118,7 @@ export default async function handler(req, res) {
       }
       const secure = Boolean(process.env.VERCEL);
       if (req.method === 'GET') {
-        const staff = readStaffPrincipal(req.headers.cookie, tenant);
+        const staff = identityStaff;
         return res.json({ signedIn: Boolean(staff), permissions: staff?.permissions ?? [] });
       }
       if (req.method === 'POST') {
@@ -138,6 +171,16 @@ export default async function handler(req, res) {
             throw new RequestError(400, 'Choose an available user action.');
         }
       }, { directoryAdmin: staff.id, rosterAdmin: staff.id }));
+    }
+    if (action === 'admin-roles') {
+      const staff = staffContext(identityStaff, 'admin.roles.manage', 403);
+      if (!['GET', 'POST'].includes(req.method)) throw new RequestError(405, 'Method unavailable.');
+      const clerk = production ? createClerkClient({ secretKey: production.secretKey }) : undefined;
+      return res.json(await scoped(tenant, '', client => req.method === 'GET'
+        ? readRoles(client, req.query, clerk)
+        : changeRole(client, tenant, staff.id, req.body ?? {}, { production: Boolean(production), clerk,
+          subject: production ? principal.subject : previewStaff ? null : `preview:${learner}` }),
+        { directoryAdmin: staff.id, roleAdmin: staff.id, previewRoles: production ? '' : '1' }));
     }
     if (action === 'tenant-licenses') {
       const staff = staffContext(identityStaff, 'admin.users.manage', 403);

@@ -138,6 +138,10 @@ Apply `db/022-user-management.sql` as the schema owner before deploying this ver
 
 Tenant administrators can search people and invitations, view Clerk identity dates, manage the learner's tenant display name, membership, access date and certification restrictions, and view the audit entries for the record. The learner permission does not grant access to this workspace. Support and admin identities are protected from learner-management edits. Removing access preserves the learner's attempts and other tenant memberships, and can be reversed in the same workspace. Certification restrictions apply to both included and subscription practice. Stripe controls paid billing independently.
 
+### User activity reports
+
+Administrators open a read-only activity report from a user profile in User management. The report shows the selected tenant's account access, exam attempts, question outcomes, sessions and access audit events. Exports use the filtered rows in the selected view. Apply `db/024-tenant-session-history.sql` to record verified tenant entries and app sign-outs. Earlier sessions, identity-provider failures and unrecorded question metadata are unavailable.
+
 ### Tenant licenses
 
 Apply `db/023-tenant-licenses.sql` before configuring tenant licenses. Tenant admins can purchase a monthly seat quantity, assign seats to enrolled learners, and release them from User management → Tenant licenses. An assignment provides the same subscriber certification access as an individual subscription while the seat is paid. Existing individual subscriptions continue independently.
@@ -145,6 +149,10 @@ Apply `db/023-tenant-licenses.sql` before configuring tenant licenses. Tenant ad
 Use a separate Stripe recurring USD price with monthly, per-unit, licensed billing (`EXAM_STRIPE_TENANT_PRICE`). Set `EXAM_STRIPE_TENANT_PORTAL_CONFIGURATION` to a dedicated portal with invoices, payment methods, and cancellation enabled. Disable plan and quantity edits in that portal; the application handles seat quantity changes and payment confirmation. The existing signed Stripe webhook handles tenant and learner billing with separate customers. Give the Stripe key access to prices, customers, Checkout Sessions, subscriptions and portal sessions.
 
 Set `EXAM_STRIPE_TENANT_CHECKOUT_ENABLED=1` only in environments that should accept tenant purchases. Live tenant checkout additionally requires `EXAM_STRIPE_TENANT_LIVE_CHECKOUT_ENABLED=1` and the production subscriber banks. Pausing purchases leaves paid seats and billing management available. If capacity changes outside the app, seats beyond the paid quantity pause until capacity returns or the admin releases those assignments.
+
+### Tenant role management
+
+Apply `db/025-role-management.sql` to the target database **before** deploying this version. The migration is additive. Administrators can access Menu → Role management, search existing tenant accounts, assign or change a tenant administrator/support role, or revoke staff privileges without removing learner access or historical staff identifiers. System-wide roles and new custom role definitions are intentionally not exposed. Existing revoked tenant grants cannot be restored here. Preview token accounts are configured externally and are not editable; a preview administrator can grant roles to existing preview learner sessions. Production grants use the existing Clerk-to-tenant mapping. Changes are written transactionally to the existing append-only user audit table; the role page displays the latest 50. Self-role changes and stale updates are rejected. Existing license checkout configuration is unchanged.
 
 ### Permission management
 

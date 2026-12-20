@@ -12,7 +12,7 @@ export function database() {
 }
 
 export async function scoped(tenant, learner, operation, {
-  supportStaff = '', dashboardReader = '', directoryAdmin = '', inviteClaim = '', identitySubject = '', rosterAdmin = '', tenantBilling = ''
+  supportStaff = '', dashboardReader = '', directoryAdmin = '', inviteClaim = '', identitySubject = '', rosterAdmin = '', tenantBilling = '', roleAdmin = '', previewRoles = ''
 } = {}) {
   const client = await database().connect();
   try {
@@ -21,8 +21,9 @@ export async function scoped(tenant, learner, operation, {
       SELECT set_config('exam.tenant', $1, true), set_config('exam.learner', $2, true),
         set_config('exam.support_staff', $3, true), set_config('exam.dashboard_reader', $4, true),
         set_config('exam.directory_admin', $5, true), set_config('exam.invite_claim', $6, true),
-        set_config('exam.identity_subject', $7, true), set_config('exam.roster_admin', $8, true), set_config('exam.tenant_billing', $9, true)
-    `, [tenant, learner, supportStaff, dashboardReader, directoryAdmin, inviteClaim, identitySubject, rosterAdmin, tenantBilling]);
+        set_config('exam.identity_subject', $7, true), set_config('exam.roster_admin', $8, true), set_config('exam.tenant_billing', $9, true),
+        set_config('exam.role_admin', $10, true), set_config('exam.preview_roles', $11, true)
+    `, [tenant, learner, supportStaff, dashboardReader, directoryAdmin, inviteClaim, identitySubject, rosterAdmin, tenantBilling, roleAdmin, previewRoles]);
     const result = await operation(client);
     await client.query('COMMIT');
     return result;

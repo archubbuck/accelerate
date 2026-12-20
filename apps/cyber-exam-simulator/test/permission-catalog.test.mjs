@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import handler from '../api/simulator.js';
-import { permissionCatalog, productionSupportPermissionKeys } from '../server/permission-catalog.mjs';
+import { permissionCatalog } from '../server/permission-catalog.mjs';
+import { productionSupportPermissions, roleCatalog } from '../server/role-management.mjs';
 import { newStaffSession, staffPermissions } from '../server/session.mjs';
 
 test('catalog lists all effective staff grants exactly once, with descriptions and actual roles', () => {
   for (const production of [false, true]) {
     const data = permissionCatalog(production);
-    const support = production ? productionSupportPermissionKeys : staffPermissions.support;
+    const support = production ? productionSupportPermissions : staffPermissions.support;
+    assert.deepEqual(data.roles, roleCatalog(production).filter(role => role.permissions.length).map(({id, name}) => ({id, name})));
     const keys = [...new Set([...staffPermissions.admin, ...support])].sort();
     assert.deepEqual(data.permissions.map(item => item.key), keys);
     for (const item of data.permissions) {

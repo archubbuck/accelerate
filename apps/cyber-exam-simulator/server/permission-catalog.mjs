@@ -1,8 +1,4 @@
-import { staffPermissions } from './session.mjs';
-
-// Production staff have a narrower grant than preview staff. Use the same
-// constant for authorization and catalog reporting.
-export const productionSupportPermissionKeys = Object.freeze(['support.read', 'support.update']);
+import { roleCatalog } from './role-management.mjs';
 
 const descriptions = Object.freeze({
   'admin.dashboard.read': ['View admin workspace', 'View tenant-level insights and the permission catalog.'],
@@ -17,10 +13,7 @@ const descriptions = Object.freeze({
 });
 
 export function permissionCatalog(production) {
-  const roles = [
-    { id: 'administrator', name: 'Tenant administrator', permissions: staffPermissions.admin },
-    { id: 'support', name: 'Support staff', permissions: production ? productionSupportPermissionKeys : staffPermissions.support }
-  ];
+  const roles = roleCatalog(production).filter(role => role.permissions.length > 0);
   const keys = [...new Set(roles.flatMap(role => role.permissions))].sort();
   return {
     roles: roles.map(({ id, name }) => ({ id, name })),
