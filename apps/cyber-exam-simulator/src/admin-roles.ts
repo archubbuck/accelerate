@@ -27,7 +27,7 @@ export class AdminRoles {
   readonly labels: Record<Role, string> = { administrator: 'Tenant administrator', support: 'Support staff', learner: 'No staff role' };
   readonly permissionLabels: Record<string, string> = {
     'admin.dashboard.read': 'View insights', 'admin.users.read': 'View users', 'admin.users.invite': 'Invite learners',
-    'admin.users.manage': 'Manage users and licenses', 'admin.certifications.read': 'View certification access',
+    'admin.users.manage': 'Manage users and licenses', 'admin.certifications.read': 'View certifications and access', 'admin.certifications.manage': 'Manage certifications',
     'admin.roles.manage': 'Manage tenant roles', 'support.read': 'View support tickets', 'support.update': 'Update support tickets', 'feedback.review': 'Review feedback'
   };
   constructor() {

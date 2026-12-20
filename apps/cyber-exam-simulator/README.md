@@ -158,3 +158,12 @@ Apply `db/025-role-management.sql` to the target database **before** deploying t
 Apply `db/028-certification-management.sql` to the target database before deploying this version. Admins can manage tenant-specific certification details at `/t/:tenant/admin/certifications`. The built-in certification slugs are immutable because they identify question banks, learner access, and historical attempts. Newly created certifications remain drafts (no learner access or questions); archiving and restoring drafts is non-destructive. No changes are made to bank content or billing.
 
 Passing scores are percentages (1–100), captured on new attempts; progress pass counts use that captured score. Readiness retains its separate 70% benchmark. An optional duration caps new attempts without extending membership/sample/subscriber limits. Existing deadlines are retained. Objectives and links are only shown to learners when enabled, and links must use HTTP(S).
+
+
+### Permission management
+
+Tenant administrators can open **Menu → Permission management** to search the
+read-only catalog by key, display name, description, or role. The catalog is
+served only to authorized administrators within the selected tenant and reflects
+the current staff permission grants (including production/preview differences).
+It does not modify role assignments, learner entitlements, or billing switches.
