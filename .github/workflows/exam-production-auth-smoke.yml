@@ -2,6 +2,14 @@ name: Exam Simulator production sign-in smoke test
 on:
   workflow_dispatch:
     inputs:
+      role_management:
+        type: choice
+        description: Identify approved fixtures or verify tenant role management without changing roles
+        default: 'off'
+        options:
+          - 'off'
+          - identify_fixture
+          - verify
       tenant_licenses:
         type: choice
         description: Identify the Northline fixture or verify that live tenant checkout is unavailable
@@ -10,6 +18,10 @@ on:
           - 'off'
           - identify_fixture
           - verify
+      user_activity:
+        type: boolean
+        description: Verify tenant-scoped learner activity and filtered exports
+        default: false
       user_management:
         type: boolean
         description: Verify Northline invitations and learner access with approved fixture identities
@@ -82,7 +94,9 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           EXAM_RUN_SUBSCRIBER_ROLLOUT: ${{ inputs.subscriber_rollout }}
           EXAM_RUN_BANK_CANARY: ${{ inputs.bank_canary }}
+          EXAM_RUN_ROLE_MANAGEMENT: ${{ inputs.role_management }}
           EXAM_RUN_TENANT_LICENSES: ${{ inputs.tenant_licenses }}
+          EXAM_RUN_USER_ACTIVITY: ${{ inputs.user_activity }}
           EXAM_RUN_USER_MANAGEMENT: ${{ inputs.user_management }}
           EXAM_RUN_READINESS_REPORTS: ${{ inputs.readiness_reports }}
           EXAM_RUN_SCORED_PROGRESS: ${{ inputs.scored_progress }}
