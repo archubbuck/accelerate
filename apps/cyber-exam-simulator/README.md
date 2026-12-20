@@ -140,7 +140,7 @@ Tenant administrators can search people and invitations, view Clerk identity dat
 
 ### User activity reports
 
-Administrators open a read-only activity report from a user profile in User management. The report shows the selected tenant's account access, exam attempts, question outcomes, sessions and access audit events. Exports use the filtered rows in the selected view. Apply `db/024-tenant-session-history.sql` to record verified tenant entries and app sign-outs. Earlier sessions, identity-provider failures and unrecorded question metadata are unavailable.
+Administrators open **Menu → User activity** at `/t/:tenant/admin/user-activity`, search tenant users by name, email or user ID, and select a user to view their read-only report. Pending invitations do not appear in this search. Existing user-profile links and bookmarked activity URLs continue to work. Both search and report use the existing `admin.users.read` permission and tenant-scoped API; no additional roles or migrations are required for the search page. The report shows the selected tenant's account access, exam attempts, question outcomes, sessions and access audit events. Exports use the filtered rows in the selected view. Apply `db/024-tenant-session-history.sql` to record verified tenant entries and app sign-outs. Earlier sessions, identity-provider failures and unrecorded question metadata are unavailable.
 
 ### Tenant licenses
 

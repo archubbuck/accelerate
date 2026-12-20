@@ -58,6 +58,7 @@ export class AppNavigation {
     { path: 'admin', label: 'Insights', permission: 'admin.dashboard.read' },
     { path: 'admin/questions', label: 'Questions', permission: 'admin.questions.manage' },
     { path: 'admin/users', label: 'User management', permission: 'admin.users.read' },
+    { path: 'admin/user-activity', label: 'User activity', permission: 'admin.users.read' },
     { path: 'admin/roles', label: 'Role management', permission: 'admin.roles.manage' },
     { path: 'admin/licenses', label: 'Tenant licenses', permission: 'admin.users.manage' },
     { path: 'admin/certifications', label: 'Certifications', permission: 'admin.certifications.read' },

@@ -105,6 +105,10 @@ export default async function handler(req, res) {
       if (req.method !== 'GET') throw new RequestError(405, 'This report is read-only.');
       const staff = staffContext(identityStaff, 'admin.users.read', 403);
       const clerk = production ? createClerkClient({ secretKey: production.secretKey }) : undefined;
+      if (req.query.id == null) {
+        return res.json(await scoped(tenant, '', client => directory(client, req.query, clerk, { peopleOnly: true }),
+          { directoryAdmin: staff.id, rosterAdmin: staff.id }));
+      }
       return res.json(await userActivity(tenant, staff.id, req.query.id, settings, clerk, req.query));
     }
     if (action === 'profile-session') {
