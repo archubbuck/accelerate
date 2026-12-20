@@ -15,11 +15,20 @@
   @if (error()) { <p class="landing-container notice error" role="alert">{{ error() }}</p> }
   <section class="landing-hero" aria-labelledby="landing-heading">
     <div class="landing-container hero-content">
-      <h1 id="landing-heading">Practice for your <span>cybersecurity certification</span></h1>
+      <div><h1 id="landing-heading">Practice for your <span>cybersecurity certification</span></h1>
       <p>Prepare with timed practice exams, study at your own pace, and see where you’re improving.</p>
       <div class="hero-actions">
         <button type="button" (click)="accountDialog.showModal()">Create Account</button>
         <button class="secondary" type="button" [disabled]="busy()" (click)="signIn()">Sign In</button>
+      </div></div>
+      <div class="hero-preview" aria-label="Illustrative practice exam">
+        <h2>Security+ practice</h2>
+        <p>Sample question 18 of 40</p>
+        <progress class="exam-progress" value="18" max="40" aria-label="Example completion progress"></progress>
+        <h3>Which principle limits user access to necessary resources?</h3>
+        <div class="preview-choice">A · Defense in depth</div>
+        <div class="preview-choice selected">B · Least privilege</div>
+        <div class="preview-choice">C · Separation of duties</div>
       </div>
     </div>
   </section>

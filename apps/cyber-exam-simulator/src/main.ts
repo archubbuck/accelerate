@@ -419,7 +419,7 @@ class Simulator {
   }
 }
 
-@Component({ selector: 'exam-root', standalone: true, imports: [AppNavigation, RouterOutlet], template: '<div class="acc-theme"><exam-app-navigation /><router-outlet /></div>' })
+@Component({ selector: 'exam-root', standalone: true, imports: [AppNavigation, RouterOutlet], template: '<div class="acc-theme"><exam-app-navigation /><div class="focus-page"><router-outlet /></div></div>' })
 class Root {}
 
 const redirectToDashboard: RedirectFunction = ({ params, queryParams, fragment }) =>

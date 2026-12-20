@@ -1,10 +1,12 @@
-import { Component, effect, ElementRef, inject, Injectable, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, Injectable, signal, untracked, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, type IsActiveMatchOptions } from '@angular/router';
 import { filter, map, tap } from 'rxjs';
 import type { ProductionCatalog } from './production-auth';
 import { ProductionSignIn } from './production-sign-in';
 import { loadSimulatorCatalog, simulatorRequest } from './simulator-api';
+import { filterNavigation, permittedNavigation } from './navigation-registry';
 
 interface NavigationCatalog extends ProductionCatalog {
   name: string;
@@ -17,56 +19,42 @@ interface NavigationCatalog extends ProductionCatalog {
 export class NavigationSession {
   private readonly version = signal(0);
   readonly revision = this.version.asReadonly();
-
-  refresh() {
-    this.version.update(value => value + 1);
-  }
+  refresh() { this.version.update(value => value + 1); }
 }
 
 @Component({
   selector: 'exam-app-navigation',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, ProductionSignIn],
+  imports: [RouterLink, RouterLinkActive, ProductionSignIn, NgTemplateOutlet],
   templateUrl: './app-navigation.html',
   styleUrl: './app-navigation.css',
-  host: { '(document:pointerdown)': 'dismissOutside($event)' }
+  host: { '(document:keydown)': 'shortcut($event)' }
 })
 export class AppNavigation {
   private readonly router = inject(Router);
   private readonly session = inject(NavigationSession);
-  readonly menuOpen = signal(false);
+  private readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
+  private readonly drawerSearch = viewChild<ElementRef<HTMLInputElement>>('drawerSearch');
+  readonly drawerOpen = signal(false);
+  readonly collapsed = signal(false);
+  readonly sidebarQuery = signal('');
+  readonly drawerQuery = signal('');
+  readonly folded = signal<ReadonlySet<string>>(new Set());
   readonly tenant = toSignal(this.router.events.pipe(
     filter(event => event instanceof NavigationEnd),
-    tap(() => this.menuOpen.set(false)),
+    tap(() => { this.closeDrawer(); this.sidebarQuery.set(''); }),
     map(() => this.router.routerState.snapshot.root.firstChild?.paramMap.get('tenant') ?? '')
   ), { initialValue: '' });
   readonly adminTenants = signal<{ slug: string; name: string }[]>([]);
-  private readonly navigation = viewChild<ElementRef<HTMLElement>>('navigation');
   readonly catalog = signal<NavigationCatalog | null>(null);
+  readonly groups = computed(() => permittedNavigation(this.catalog()));
+  readonly sidebarGroups = computed(() => filterNavigation(this.groups(), this.sidebarQuery()));
+  readonly drawerGroups = computed(() => filterNavigation(this.groups(), this.drawerQuery()));
+  readonly count = computed(() => this.groups().reduce((total, group) => total + group.items.length, 0));
   readonly sectionMatch: IsActiveMatchOptions = {
     paths: 'subset', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored'
   };
   readonly exactMatch: IsActiveMatchOptions = { ...this.sectionMatch, paths: 'exact' };
-  readonly learnerLinks = [
-    { path: 'exam-history', label: 'Exam History' },
-    { path: 'practice', label: 'Practice exams' },
-    { path: 'readiness', label: 'Readiness reports' },
-    { path: 'support', label: 'Support' },
-    { path: 'feedback', label: 'Feedback' }
-  ];
-  readonly staffLinks = [
-    { path: 'admin', label: 'Insights', permission: 'admin.dashboard.read' },
-    { path: 'admin/questions', label: 'Questions', permission: 'admin.questions.manage' },
-    { path: 'admin/users', label: 'User management', permission: 'admin.users.read' },
-    { path: 'admin/user-activity', label: 'User activity', permission: 'admin.users.read' },
-    { path: 'admin/roles', label: 'Role management', permission: 'admin.roles.manage' },
-    { path: 'admin/licenses', label: 'Tenant licenses', permission: 'admin.users.manage' },
-    { path: 'admin/certifications', label: 'Certifications', permission: 'admin.certifications.read' },
-    { path: 'admin/certification-access', label: 'Certification access roster', permission: 'admin.certifications.read' },
-    { path: 'admin/permissions', label: 'Permission management', permission: 'admin.dashboard.read' },
-    { path: 'support-queue', label: 'Support queue', permission: 'support.read' },
-    { path: 'feedback-queue', label: 'Feedback review', permission: 'feedback.review' }
-  ];
 
   constructor() {
     effect(onCleanup => {
@@ -74,6 +62,9 @@ export class AppNavigation {
       this.session.revision();
       this.catalog.set(null);
       this.adminTenants.set([]);
+      untracked(() => this.closeDrawer());
+      this.sidebarQuery.set('');
+      this.folded.set(new Set());
       if (!tenant) return;
       const controller = new AbortController();
       onCleanup(() => controller.abort());
@@ -81,22 +72,51 @@ export class AppNavigation {
     });
   }
 
-  dismissOutside(event: PointerEvent) {
-    const navigation = this.navigation()?.nativeElement;
-    if (this.menuOpen() && navigation && !event.composedPath().includes(navigation)) {
-      this.menuOpen.set(false);
+  toggleGroup(id: string) {
+    this.folded.update(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  openDrawer(group?: string, search = false) {
+    if (!this.groups().length) return;
+    const dialog = this.drawer()?.nativeElement;
+    if (!dialog || dialog.open) return;
+    this.drawerQuery.set('');
+    // Opening the full directory always exposes every allowed group.
+    this.folded.set(new Set());
+    dialog.showModal();
+    this.drawerOpen.set(true);
+    if (search) this.drawerSearch()?.nativeElement.focus();
+    if (group) requestAnimationFrame(() => {
+      if (dialog.open) dialog.querySelector('[data-nav-group="' + group + '"]')?.scrollIntoView({ block: 'start' });
+    });
+  }
+
+  closeDrawer() {
+    const dialog = this.drawer()?.nativeElement;
+    if (dialog?.open) dialog.close();
+    this.drawerOpen.set(false);
+    this.drawerQuery.set('');
+  }
+
+  shortcut(event: KeyboardEvent) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && this.groups().length) {
+      // Do not place a second modal over an existing editor or active dialog.
+      if (document.querySelector('dialog[open]') && !this.drawerOpen()) return;
+      event.preventDefault();
+      if (this.drawerOpen()) this.drawerSearch()?.nativeElement.focus();
+      else this.openDrawer(undefined, true);
     }
   }
 
-  selectMenuLink(event: MouseEvent) {
-    if (event.target instanceof Element && event.target.closest('a')) this.menuOpen.set(false);
-  }
-
-  closeMenu(event: Event, button: HTMLButtonElement) {
-    if (!this.menuOpen()) return;
-    event.preventDefault();
-    this.menuOpen.set(false);
-    button.focus();
+  switchTenant(value: string) {
+    if (value !== this.tenant() && this.adminTenants().some(item => item.slug === value)) {
+      this.closeDrawer();
+      void this.router.navigate(['/t', value, 'admin']);
+    }
   }
 
   private async load(tenant: string, signal: AbortSignal) {
