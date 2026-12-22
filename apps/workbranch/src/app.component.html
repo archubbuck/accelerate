@@ -58,9 +58,9 @@
                 <span class="node-type node-choice" data-canvas-control>
                   <svg [lucideIcon]="typeIcons[type?.icon ?? 'Task']" [size]="14" aria-hidden="true" />
                   <span aria-hidden="true">{{ type?.name ?? node.type }}</span>
-                  <select [attr.aria-label]="'Type for ' + displayId(node)" [value]="node.type"
+                  <select #typeSelect [attr.aria-label]="'Type for ' + displayId(node)" [value]="node.type"
                     (focus)="revealFocusedNode($event, node)"
-                    (change)="saveCanvasField(node.id, 'type', $any($event.target).value)">
+                    (change)="changeType(node, typeSelect)">
                     @if (type?.archived || !type) {
                       <option [value]="node.type" [selected]="true">{{ type?.name ?? node.type }}</option>
                     }

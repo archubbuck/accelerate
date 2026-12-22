@@ -8,7 +8,7 @@ import type { ItemFields, Point, WorkItem } from './board';
 import { TYPE_ICONS } from './icons';
 import { ItemEditorComponent } from './item-editor.component';
 import type { EditorSession } from './item-editor.component';
-import { applyDefaults } from './work-item-types';
+import { applyDefaults, needsFieldInput } from './work-item-types';
 
 type CanvasFields = Pick<ItemFields, 'title' | 'type' | 'status'>;
 
@@ -165,11 +165,16 @@ export class AppComponent {
 
   private placeAt(point: Point): void {
     const { x, y, scale } = this.view();
-    const { fields, position } = this.newItemSession({
+    const session = this.newItemSession({
       x: (point.x - x) / scale - CARD_WIDTH / 2,
       y: (point.y - y) / scale - CARD_HEIGHT / 2,
     });
-    this.store.save(null, { ...fields, title: 'New work item' }, position);
+    const fields = { ...session.fields, title: 'New work item' };
+    if (needsFieldInput(this.typesById().get(fields.type), fields.customValues)) {
+      this.openEditor({ ...session, fields });
+      return;
+    }
+    this.store.save(null, fields, session.position);
   }
 
   placeInCenter(): void {
@@ -239,6 +244,12 @@ export class AppComponent {
     input.blur();
   }
 
+  changeType(node: WorkItem, select: HTMLSelectElement): void {
+    this.saveCanvasField(node.id, 'type', select.value);
+    // The editor may still be collecting required fields, so show the type that is saved.
+    select.value = this.items().find(item => item.id === node.id)?.type ?? node.type;
+  }
+
   saveCanvasField<K extends keyof CanvasFields>(id: string, key: K, value: CanvasFields[K]): void {
     const item = this.items().find(candidate => candidate.id === id);
     if (!item || item[key] === value) return;
@@ -247,6 +258,10 @@ export class AppComponent {
       const type = this.activeTypes().find(type => type.id === value);
       if (!type) return;
       fields.customValues = applyDefaults(type, item.customValues);
+      if (needsFieldInput(type, fields.customValues)) {
+        this.openEditor({ item, fields, position: item });
+        return;
+      }
     }
     this.store.save(item, fields, item);
   }
