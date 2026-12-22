@@ -24,7 +24,7 @@ For the installed CLI, publishing smoke tests, and extension approval, see the [
 Start with the [brief template](../../.accelerator/briefs/template.md). The first pilot plans discovery for [one Workbranch component](../../.accelerator/briefs/workbranch-component.md).
 
 ```sh
-node tools/operations/cli.mjs workflow plan .accelerator/workflows/workbranch-component.yaml --root apps/project-tree
+node tools/operations/cli.mjs workflow plan .accelerator/workflows/workbranch-component.yaml --root apps/workbranch
 ```
 
 The command returns a JSON plan with the workflow digest, dependency order, resolved operation versions, and required inputs. It validates configuration without invoking handlers.
@@ -39,7 +39,7 @@ Use the same YAML and project root for every invocation of a run. Supply a UUID 
 
 ```sh
 workflow=.accelerator/workflows/workbranch-component.yaml
-root=apps/project-tree
+root=apps/workbranch
 run_id=$(node -p 'crypto.randomUUID()')
 node tools/operations/cli.mjs workflow run "$workflow" "$run_id" --root "$root"
 node tools/operations/cli.mjs workflow inspect "$run_id" --root "$root"

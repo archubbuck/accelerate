@@ -11,7 +11,7 @@ import { planWorkflow } from '../operations/workflow-plan.mjs';
 
 const cli = fileURLToPath(new URL('../operations/cli.mjs', import.meta.url));
 const repo = fileURLToPath(new URL('../../', import.meta.url));
-const workbranch = join(repo, 'apps/project-tree');
+const workbranch = join(repo, 'apps/workbranch');
 const execute = promisify(execFile);
 
 function pilotSteps() {

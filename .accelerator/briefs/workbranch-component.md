@@ -6,7 +6,7 @@ Migrate one control on the Work Item Types screen to the Accelerator Button cont
 
 ## Scope
 
-- Project root is `apps/project-tree`. The component entry point is `src/work-item-types.component.ts` and its template is `src/work-item-types.component.html`.
+- Project root is `apps/workbranch`. The component entry point is `src/work-item-types.component.ts` and its template is `src/work-item-types.component.html`.
 - Preserve the existing move handler, disabled boundary state, draft behavior, and save flow. Keep the control keyboard accessible and avoid form submission on activation.
 - Use the Design MCP or reviewed local catalog to inspect the Button contract. Document any adapter needed to preserve behavior.
 
