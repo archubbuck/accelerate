@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { LucideCrosshair as Crosshair, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideX as X } from '@lucide/angular';
-import { ActivatedRoute } from '@angular/router';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { LucideCrosshair as Crosshair, LucideExternalLink as ExternalLink, LucideGitBranch as GitBranch, LucideDynamicIcon, LucideMaximize as Maximize, LucideMinus as Minus, LucidePlus as Plus, LucideSave as Save, LucideX as X } from '@lucide/angular';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { WorkItemsTableComponent } from './work-items-table.component';
+import { AzureApiError, AzureWorkspace, type AzureDetailField, type AzureItemDetails } from './azure-workspace';
+import { AzureAssigneeComponent } from './azure-assignee.component';
+import { AzureTagsComponent, splitAzureTags } from './azure-tags.component';
 import { BoardStore } from './board-store';
 import { CARD_HEIGHT, CARD_WIDTH, connector, displayId, parentOptions, positionBelow } from './board';
 import type { ItemFields, Point, WorkItem } from './board';
@@ -19,16 +22,70 @@ interface Gesture {
   moved: boolean;
 }
 
+const DETAIL_TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'planning', label: 'Planning' },
+  { id: 'history', label: 'History' },
+  { id: 'custom', label: 'Custom fields' },
+  { id: 'other', label: 'Other fields' },
+] as const;
+type DetailTab = typeof DETAIL_TABS[number]['id'];
+
+const OVERVIEW_ORDER = new Map([
+  'System.Title', 'System.Description', 'System.AssignedTo', 'System.State', 'System.WorkItemType', 'System.Tags',
+].map((referenceName, index) => [referenceName, index]));
+const PLANNING_FIELDS = new Set([
+  'System.AreaPath', 'System.IterationPath', 'System.BoardColumn', 'System.BoardColumnDone', 'System.BoardLane',
+  'Microsoft.VSTS.Common.Priority', 'Microsoft.VSTS.Common.Severity', 'Microsoft.VSTS.Common.StackRank',
+  'Microsoft.VSTS.Common.BacklogPriority', 'Microsoft.VSTS.Common.ValueArea', 'Microsoft.VSTS.Common.BusinessValue',
+]);
+
+function detailTabFor(referenceName: string): DetailTab {
+  if (OVERVIEW_ORDER.has(referenceName)) return 'overview';
+  if (PLANNING_FIELDS.has(referenceName) || referenceName.startsWith('Microsoft.VSTS.Scheduling.')) return 'planning';
+  if (/^(?:System|Microsoft[.]VSTS[.]Common)[.](?:(?:Created|Changed|Activated|Resolved|Closed|Authorized)(?:By|As|Date)|StateChangeDate|RevisedDate|History|Rev|CommentCount)$/.test(referenceName)) return 'history';
+  if (!/^(?:System[.]|Microsoft[.]VSTS[.]|WEF_)/.test(referenceName)) return 'custom';
+  return 'other';
+}
+
 @Component({
   selector: 'app-workspace',
   host: { class: 'workspace-route' },
-  imports: [LucideDynamicIcon, ItemEditorComponent, WorkItemsTableComponent],
+  imports: [LucideDynamicIcon, AzureAssigneeComponent, AzureTagsComponent, ItemEditorComponent, WorkItemsTableComponent, RouterLink],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent {
   private readonly store = inject(BoardStore);
-  private readonly destroyRef = inject(DestroyRef);
+  readonly azure = inject(AzureWorkspace);
+  private readonly detailDialog = viewChild<ElementRef<HTMLDialogElement>>('azureDialog');
+  private readonly detailId = signal('');
+  readonly detailItem = computed(() => this.azure.active() ? this.items().find(item => item.id === this.detailId()) : undefined);
+  private readonly detailFields = signal<AzureDetailField[]>([]);
+  private readonly selectedDetailTab = signal<DetailTab>('overview');
+  readonly detailTabs = computed(() => {
+    const groups = DETAIL_TABS.map(tab => ({ ...tab, fields: [] as AzureDetailField[] }));
+    for (const field of this.detailFields()) {
+      groups.find(tab => tab.id === detailTabFor(field.referenceName))!.fields.push(field);
+    }
+    groups[0].fields.sort((a, b) => OVERVIEW_ORDER.get(a.referenceName)! - OVERVIEW_ORDER.get(b.referenceName)!);
+    return groups.filter(tab => tab.fields.length > 0);
+  });
+  readonly activeDetailTab = computed(() => {
+    const selected = this.selectedDetailTab();
+    return this.detailTabs().find(tab => tab.id === selected)?.id ?? this.detailTabs()[0]?.id;
+  });
+  readonly detailState = signal<'loading' | 'ready' | 'error'>('loading');
+  private readonly detailRevision = signal<number | null>(null);
+  private detailRequest = 0;
+  readonly detailSaving = signal(false);
+  readonly detailError = signal('');
+  readonly detailReviewRequired = signal(false);
+  readonly detailReviewed = signal(false);
+  readonly detailDraft = signal<Record<string, string | null>>({});
+  readonly detailDirty = computed(() => Object.keys(this.detailDraft()).length > 0);
+  readonly detailCanEdit = computed(() => this.detailRevision() !== null &&
+    this.azure.active() && this.detailFields().some(field => field.edit));
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private readonly tableHeading = viewChild<ElementRef<HTMLElement>>('tableHeading');
   readonly showTable = inject(ActivatedRoute).snapshot.data['showTable'] === true;
@@ -41,8 +98,9 @@ export class AppComponent {
   readonly preview = signal<(Point & { id: string }) | null>(null);
   readonly placing = signal(false);
   readonly editor = signal<EditorSession | null>(null);
-  readonly items = computed(() => this.store.board().items);
-  readonly types = computed(() => this.store.board().types);
+  private readonly board = computed(() => this.azure.active() ? this.azure.board() : this.store.board());
+  readonly items = computed(() => this.board().items);
+  readonly types = computed(() => this.board().types);
   readonly typesById = computed(() => new Map(this.types().map(type => [type.id, type])));
   readonly nodes = computed(() => {
     const preview = this.preview();
@@ -69,13 +127,35 @@ export class AppComponent {
       height: Math.max(...items.map(item => item.y)) + CARD_HEIGHT - y,
     };
   });
-  readonly icons = { Crosshair, GitBranch, Maximize, Minus, Plus, X };
+  readonly icons = { Crosshair, ExternalLink, GitBranch, Maximize, Minus, Plus, Save, X };
   readonly typeIcons = TYPE_ICONS;
   readonly displayId = displayId;
 
-  ngAfterViewInit(): void {
-    const viewport = this.viewport()?.nativeElement;
-    if (!viewport) return;
+  constructor() {
+    void this.azure.refresh();
+    effect(() => {
+      const dialog = this.detailDialog()?.nativeElement;
+      if (dialog && !dialog.open) dialog.showModal();
+    });
+    effect(onCleanup => {
+      const viewport = this.viewport()?.nativeElement;
+      if (viewport) onCleanup(this.observeViewport(viewport));
+    });
+    let fitted = '';
+    effect(() => {
+      const scope = this.azure.scope();
+      if (!scope) {
+        fitted = '';
+        return;
+      }
+      if (scope !== fitted && this.azure.lastRefresh() && this.size().width) {
+        fitted = scope;
+        this.fit();
+      }
+    });
+  }
+
+  private observeViewport(viewport: HTMLElement): () => void {
     const observer = new ResizeObserver(([entry]) => {
       const previous = this.size();
       const { width, height } = entry.contentRect;
@@ -100,13 +180,14 @@ export class AppComponent {
       this.zoom(Math.exp(-deltaY * pixelsPerUnit * 0.002), this.viewportPoint(event));
     };
     viewport.addEventListener('wheel', wheel, { passive: false });
-    this.destroyRef.onDestroy(() => {
+    return () => {
       observer.disconnect();
       viewport.removeEventListener('wheel', wheel);
-    });
+      this.size.set({ width: 0, height: 0 });
+    };
   }
 
-  fit(minimum = 0.15): void {
+  fit(minimum = this.azure.active() ? 0.03 : 0.15): void {
     const { width, height } = this.size();
     if (!width) return;
     const bounds = this.bounds();
@@ -123,7 +204,7 @@ export class AppComponent {
 
   zoom(factor: number, at = this.viewCenter(), from = at): void {
     this.view.update(view => {
-      const scale = Math.min(2, Math.max(0.15, view.scale * factor));
+      const scale = Math.min(2, Math.max(this.azure.active() ? 0.03 : 0.15, view.scale * factor));
       return {
         x: at.x - (from.x - view.x) * scale / view.scale,
         y: at.y - (from.y - view.y) * scale / view.scale,
@@ -152,6 +233,7 @@ export class AppComponent {
   }
 
   togglePlacement(): void {
+    if (this.azure.active()) return;
     this.placing.update(placing => !placing);
     if (this.placing()) this.viewport()!.nativeElement.focus({ preventScroll: true });
   }
@@ -163,6 +245,7 @@ export class AppComponent {
   }
 
   private newItem(position: Point, parentId = ''): void {
+    if (this.azure.active()) return;
     const type = this.types().find(type => type.id === 'Task' && !type.archived)
       ?? this.types().find(type => !type.archived)!;
     this.openEditor({
@@ -191,11 +274,151 @@ export class AppComponent {
   }
 
   edit(item: WorkItem): void {
+    if (item.azure && this.azure.active()) {
+      this.focusBeforeEditor = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+      this.detailId.set(item.id);
+      this.detailFields.set([]);
+      this.detailRevision.set(null);
+      this.resetDetailDraft();
+      this.selectedDetailTab.set('overview');
+      this.detailState.set('loading');
+      void this.loadDetails(item);
+      return;
+    }
     if (this.placing()) {
       this.addChild(item);
       return;
     }
-    this.openEditor({ item, fields: item, position: item });
+    const fields: ItemFields = {
+      ...item, status: item.status as ItemFields['status'], priority: item.priority as ItemFields['priority'],
+    };
+    this.openEditor({ item, fields, position: item });
+  }
+
+  private async loadDetails(item: WorkItem): Promise<void> {
+    const request = ++this.detailRequest;
+    try {
+      const details = await this.azure.details(item.id);
+      if (this.detailRequest !== request || this.detailItem()?.id !== item.id) return;
+      this.setDetails(item, details);
+      this.detailState.set('ready');
+    } catch {
+      if (this.detailRequest === request && this.detailItem()?.id === item.id) this.detailState.set('error');
+    }
+  }
+
+  private setDetails(item: WorkItem, details: AzureItemDetails): void {
+    const fields = [...details.fields];
+    const parentValue = item.parentId ? '#' + item.parentId : item.azure?.parentUnavailable ? 'Outside this view or unavailable' : null;
+    const parentIndex = fields.findIndex(field => field.referenceName === 'System.Parent');
+    if (parentValue && parentIndex === -1) {
+      fields.push({ referenceName: 'System.Parent', label: 'Parent', value: parentValue });
+    } else if (parentValue && fields[parentIndex]?.value === null) {
+      fields[parentIndex] = { ...fields[parentIndex], value: parentValue };
+    }
+    this.detailRevision.set(details.revision);
+    this.detailFields.set(fields);
+  }
+
+  private resetDetailDraft(): void {
+    this.detailDraft.set({});
+    this.detailError.set('');
+    this.detailReviewRequired.set(false);
+    this.detailReviewed.set(false);
+  }
+
+  detailInputValue(field: AzureDetailField): string {
+    const changes = this.detailDraft();
+    return (Object.hasOwn(changes, field.referenceName) ? changes[field.referenceName] : field.edit?.value) ?? '';
+  }
+
+  changeDetailField(field: AzureDetailField, input: string): void {
+    const edit = field.edit;
+    if (!edit || !this.detailCanEdit() || this.detailSaving()) return;
+    const value = input.trim() ? input : null;
+    const unchanged = field.referenceName === 'System.Tags'
+      ? splitAzureTags(value).join('; ') === splitAzureTags(edit.value).join('; ')
+      : value === edit.value;
+    this.detailDraft.update(current => {
+      const next = { ...current };
+      if (unchanged) delete next[field.referenceName];
+      else next[field.referenceName] = value;
+      return next;
+    });
+  }
+
+  async saveDetailEdits(): Promise<void> {
+    const item = this.detailItem();
+    const revision = this.detailRevision();
+    if (!item || revision === null || !this.detailCanEdit() || !this.detailDirty() || this.detailSaving() || this.detailReviewRequired()) return;
+    this.detailSaving.set(true);
+    this.detailError.set('');
+    try {
+      const changes = Object.entries(this.detailDraft()).map(([referenceName, value]) => ({ referenceName, value }));
+      const details = await this.azure.saveDetails(item.id, revision, changes);
+      if (this.detailItem()?.id !== item.id) return;
+      this.setDetails(this.detailItem() ?? item, details);
+      this.resetDetailDraft();
+    } catch (error) {
+      if (this.detailItem()?.id !== item.id) return;
+      this.detailError.set(error instanceof AzureApiError ? error.message : 'Workbranch could not confirm the save. Review the latest fields before trying again.');
+      this.detailReviewRequired.set(!(error instanceof AzureApiError) ||
+        ['azure_revision_conflict', 'azure_save_uncertain'].includes(error.code));
+    } finally {
+      this.detailSaving.set(false);
+    }
+  }
+
+  async reviewLatestDetails(): Promise<void> {
+    const item = this.detailItem();
+    if (!item || this.detailSaving()) return;
+    this.detailSaving.set(true);
+    try {
+      const details = await this.azure.details(item.id);
+      if (this.detailItem()?.id !== item.id) return;
+      const draft = this.detailDraft();
+      const retained = details.fields.filter(field => field.edit && Object.hasOwn(draft, field.referenceName) &&
+        draft[field.referenceName] !== field.edit.value);
+      this.detailDraft.set(Object.fromEntries(retained.map(field => [field.referenceName, draft[field.referenceName]])));
+      this.setDetails(item, details);
+      this.detailError.set('');
+      this.detailReviewRequired.set(false);
+      this.detailReviewed.set(true);
+    } catch {
+      this.detailError.set('Workbranch could not load the latest fields. Try again.');
+    } finally {
+      this.detailSaving.set(false);
+    }
+  }
+
+  selectDetailTab(tab: DetailTab): void {
+    this.selectedDetailTab.set(tab);
+  }
+
+  moveDetailTab(event: KeyboardEvent, index: number, tabList: HTMLElement): void {
+    const tabs = this.detailTabs();
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+      case 'ArrowRight': next = (index + 1) % tabs.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    this.selectDetailTab(tabs[next].id);
+    tabList.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  }
+
+  closeDetails(): void {
+    if (this.detailSaving()) return;
+    this.detailRequest++;
+    this.resetDetailDraft();
+    this.detailDialog()?.nativeElement.close();
+    this.detailId.set('');
+    this.detailFields.set([]);
+    const trigger = this.focusBeforeEditor;
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   }
 
   closeEditor(restoreFocus = true): void {
@@ -210,7 +433,7 @@ export class AppComponent {
 
   save(fields: ItemFields): void {
     const session = this.editor();
-    if (!session) return;
+    if (!session || this.azure.active()) return;
     const position = this.showTable && !session.item ? this.tableItemPosition(fields.parentId) : session.position;
     this.store.save(session.item, fields, position);
     this.closeEditor(this.showTable || Boolean(session.item));
@@ -238,7 +461,7 @@ export class AppComponent {
 
   deleteItem(): void {
     const item = this.editor()?.item;
-    if (item) this.store.remove(item);
+    if (item && !this.azure.active()) this.store.remove(item);
     this.closeEditor();
   }
 
@@ -315,7 +538,11 @@ export class AppComponent {
     const gesture = this.gesture;
     if (gesture?.pointerId === event.pointerId) {
       const preview = this.preview();
-      if (preview) this.store.move(preview.id, { x: preview.x, y: preview.y });
+      if (preview) {
+        const position = { x: preview.x, y: preview.y };
+        if (this.azure.active()) this.azure.move(preview.id, position);
+        else this.store.move(preview.id, position);
+      }
       if (!gesture.moved && !gesture.item && this.placing()) this.placeAt(this.viewportPoint(event));
     }
     this.clearGesture(event);

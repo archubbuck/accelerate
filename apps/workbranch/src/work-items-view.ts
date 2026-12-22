@@ -72,20 +72,23 @@ export function needsValue(operator: Operator): boolean {
   return operator !== 'empty' && operator !== 'filled';
 }
 
-export function viewFields(types: WorkItemType[], items: WorkItem[]): ViewField[] {
+export function viewFields(types: WorkItemType[], items: WorkItem[], knownStates: string[] = []): ViewField[] {
   const typeOptions = types.map(type => ({ value: type.id, label: type.name }));
   const parentOptions = items.map(item => ({ value: item.id, label: `${item.title} (${displayId(item)})` }));
   const labels = (choices: { value: string; label: string }[]) => {
     const lookup = new Map(choices.map(choice => [choice.value, choice.label]));
     return (value: string) => lookup.get(value) ?? value;
   };
+  const connected = items.some(item => item.azure);
+  const statuses = connected ? [...new Set([...knownStates, ...items.map(item => item.status)].filter(Boolean))].sort() : STATUSES;
+  const priorities = connected ? [...new Set(items.map(item => item.priority).filter(Boolean))].sort(comparable.compare) : PRIORITIES;
   return [
     { id: 'title', label: 'Work item', kind: 'text', read: item => item.title },
     { id: 'id', label: 'ID', kind: 'text', read: displayId },
     { id: 'description', label: 'Description', kind: 'multiline', read: item => item.description },
     { id: 'type', label: 'Type', kind: 'picklist', options: typeOptions, read: item => item.type, labelFor: labels(typeOptions) },
-    { id: 'status', label: 'Status', kind: 'picklist', options: options(STATUSES), read: item => item.status },
-    { id: 'priority', label: 'Priority', kind: 'picklist', options: options(PRIORITIES), read: item => item.priority },
+    { id: 'status', label: 'Status', kind: 'picklist', options: options(statuses), read: item => item.status },
+    { id: 'priority', label: 'Priority', kind: 'picklist', options: options(priorities), read: item => item.priority },
     { id: 'parent', label: 'Parent', kind: 'picklist', options: parentOptions, read: item => item.parentId, labelFor: labels(parentOptions) },
     ...types.flatMap(type => visibleFields(type).map((field): ViewField => ({
       id: customColumnId(type.id, field.id), label: `${type.name} · ${field.name}`, kind: field.kind, typeId: type.id,
