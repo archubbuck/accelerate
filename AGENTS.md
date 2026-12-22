@@ -13,3 +13,5 @@ Before implementing or changing packages, inspect the repository guidance and re
 9. Include README documentation, tests, and accurate registry metadata with package changes. Do not mark tests or documentation complete without verification.
 
 Registry metadata and roadmap priorities are planning aids; implementation and publication remain separate facts.
+
+For the AI-assisted development workflow pilot, see [Development workflow plans](tools/operations/README.md#development-workflow-plans).

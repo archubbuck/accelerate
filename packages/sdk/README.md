@@ -19,7 +19,7 @@ Choose the package you need. For the HTTP family, run `npm install @accelerators
 | [@acceleratorsdk/angular](https://www.npmjs.com/package/@acceleratorsdk/angular) | 0.2.1 | Angular bindings and standalone styled components from the shared UI catalog. |
 | [@acceleratorsdk/ai](https://www.npmjs.com/package/@acceleratorsdk/ai) | 0.4.9 | Model gateways, prompts, structured output, agents and evaluation. |
 | [@acceleratorsdk/testing](https://www.npmjs.com/package/@acceleratorsdk/testing) | 0.1.10 | Fixtures, transport helpers, contract and architecture tests. |
-| [@acceleratorsdk/tooling](https://www.npmjs.com/package/@acceleratorsdk/tooling) | 0.1.0 | Scaffolding, agent operations, AST tools and developer presets. |
+| [@acceleratorsdk/tooling](https://www.npmjs.com/package/@acceleratorsdk/tooling) | 0.2.0 | Scaffolding, AI development workflows, agent operations and developer presets. |
 
 ## Additional canonical entry points
 
