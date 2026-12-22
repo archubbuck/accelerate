@@ -1,0 +1,32 @@
+.workspace-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+  margin: .8rem 0 0;
+}
+.workspace-metrics .panel { margin: 0; min-width: 0; }
+.workspace-metrics dt { color: var(--acc-muted); }
+.workspace-metrics dd { margin: .35rem 0 0; font-size: 1.65rem; font-weight: 700; }
+.workspace-section { margin-top: 1.75rem; }
+.workspace-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem 1rem;
+  margin-bottom: .65rem;
+}
+.workspace-section-heading h2 { margin: 0; }
+.workspace-table { overflow-x: auto; padding: 0; }
+.workspace-table table { width: 100%; border-collapse: collapse; }
+.workspace-table th, .workspace-table td {
+  padding: .7rem .85rem;
+  vertical-align: top;
+  text-align: start;
+}
+.workspace-table tr + tr td { border-top: 1px solid var(--acc-border); }
+.workspace-table thead { border-bottom: 1px solid var(--acc-border); }
+.workspace-table th { color: var(--acc-muted); font-size: .9rem; }
+.workspace-table time { white-space: nowrap; }
+.ticket-reference, .feedback-excerpt { display: block; font-size: .875rem; }
+.feedback-excerpt { overflow-wrap: anywhere; }

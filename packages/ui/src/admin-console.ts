@@ -1,6 +1,7 @@
 import { createDataTable, type DataTableView } from "./data-table.js";
 
 export type AdminSection = "access" | "audit" | "logs";
+type AdminAccessView = "roles" | "permissions" | "users" | "all";
 
 export interface AdminAccessSnapshot {
   permissions: readonly { key: string; label: string }[];
@@ -50,6 +51,7 @@ export interface AdminConsoleClient {
 
 export interface AdminConsoleElement extends HTMLElement {
   client: AdminConsoleClient | null;
+  refresh(): Promise<void>;
 }
 
 const sections: ReadonlyArray<[AdminSection, string]> = [
@@ -62,10 +64,15 @@ export function registerAdminConsole(): void {
   if (typeof customElements === "undefined" || customElements.get(tag)) return;
 
   class AccelerateAdminConsole extends HTMLElement implements AdminConsoleElement {
+    static observedAttributes = [
+      "access-view", "hide-access-heading", "hide-permission-inspector", "hide-audit-refresh", "log-search",
+    ];
+
     private currentClient: AdminConsoleClient | null = null;
     private table = createDataTable({ hideCaption: true });
     private section: AdminSection = "access";
     private lifetime?: AbortController;
+    private reload?: () => Promise<void>;
 
     get client(): AdminConsoleClient | null {
       return this.currentClient;
@@ -89,12 +96,22 @@ export function registerAdminConsole(): void {
       this.render();
     }
 
+    attributeChangedCallback(_name: string, previous: string | null, next: string | null): void {
+      if (previous !== next && this.isConnected && this.currentClient) this.render();
+    }
+
+    async refresh(): Promise<void> {
+      await this.reload?.();
+    }
+
     disconnectedCallback(): void {
+      this.reload = undefined;
       this.lifetime?.abort();
       this.replaceChildren();
     }
 
     private render(): void {
+      this.reload = undefined;
       this.lifetime?.abort();
       const lifetime = new AbortController();
       this.lifetime = lifetime;
@@ -130,9 +147,20 @@ export function registerAdminConsole(): void {
       layout.append(navigation, panel);
       main.append(layout);
 
-      if (this.section === "access" && client.access) renderAccess(panel, client.access, signal, this.table);
-      if (this.section === "audit" && client.audit) renderAudit(panel, client.audit, signal, this.table);
-      if (this.section === "logs" && client.logs) renderLogs(panel, client.logs, signal, this.table);
+      if (this.section === "access" && client.access) {
+        const view = this.getAttribute("access-view");
+        const accessView = view === "roles" || view === "permissions" || view === "users" ? view : "all";
+        this.reload = renderAccess(panel, client.access, signal, this.table, accessView, {
+          heading: !this.hasAttribute("hide-access-heading"),
+          inspector: !this.hasAttribute("hide-permission-inspector"),
+        });
+      }
+      if (this.section === "audit" && client.audit) {
+        this.reload = renderAudit(panel, client.audit, signal, this.table, !this.hasAttribute("hide-audit-refresh"));
+      }
+      if (this.section === "logs" && client.logs) {
+        this.reload = renderLogs(panel, client.logs, signal, this.table, this.getAttribute("log-search"));
+      }
     }
   }
 
@@ -191,21 +219,30 @@ function form(label: string, fields: HTMLElement[], submit: () => void): HTMLFor
   return node;
 }
 
-function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient["access"]>, signal: AbortSignal, table: DataTableView): void {
+function renderAccess(
+  panel: HTMLElement,
+  access: NonNullable<AdminConsoleClient["access"]>,
+  signal: AbortSignal,
+  table: DataTableView,
+  view: AdminAccessView,
+  options: { heading: boolean; inspector: boolean },
+) {
   const feedback = status();
   const content = element("div", "", "acc-admin-panel");
   let pending = false;
+  let sequence = 0;
   panel.append(feedback, content);
 
   async function load(announcement = ""): Promise<void> {
+    const request = ++sequence;
     feedback.textContent = "Loading access settings…";
     try {
       const snapshot = await access.load(signal);
-      if (signal.aborted) return;
+      if (signal.aborted || request !== sequence) return;
       renderSnapshot(snapshot);
       feedback.textContent = announcement;
     } catch {
-      if (signal.aborted) return;
+      if (signal.aborted || request !== sequence) return;
       content.replaceChildren(button("Reload access settings", () => { void load(); }));
       feedback.textContent = announcement
         ? announcement + " Access settings could not be reloaded."
@@ -244,11 +281,23 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
     const managedRoles = snapshot.roles.filter(role => role.managed !== false).map(({ id, name }) => [id, name] as const);
     const users = snapshot.users.map(({ id, name }) => [id, name] as const);
     const roleNames = new Map(roles);
-    const heading = element("h2", "Roles and permissions");
-    heading.tabIndex = -1;
-    const permissionRows = snapshot.roles.map(role => [
-      role.name + (role.active ? "" : " (inactive)"),
-      ...permissions.map(([permission, label]) => {
+    const showPermissions = view === "all" || view === "permissions";
+    const showRoles = view === "all" || view === "roles";
+    const showUsers = view === "all" || view === "users";
+    const title = { all: "Roles and permissions", roles: "Roles", permissions: "Permission matrix", users: "User role assignments" }[view];
+    content.replaceChildren();
+    if (options.heading) {
+      const heading = element("h2", title);
+      heading.tabIndex = -1;
+      content.append(heading);
+    }
+    if (view === "roles") {
+      content.append(table("Roles", ["Role", "Key", "Status"], snapshot.roles.map(role => [
+        role.name, role.id, role.active ? "Active" : "Inactive",
+      ])));
+    }
+    if (showPermissions) {
+      function permissionCell(role: AdminAccessSnapshot["roles"][number], permission: string, label: string) {
         const granted = role.permissions.includes(permission);
         if (!access.apply || role.managed === false) return granted ? "Granted" : "Denied";
         const control = button(granted ? "Granted" : "Denied", () => {
@@ -256,10 +305,21 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
         });
         control.setAttribute("aria-label", (granted ? "Revoke" : "Grant") + " " + label + " for " + role.name);
         return control;
-      }),
-    ]);
-    content.replaceChildren(heading, table("Permission matrix", ["Role", ...permissions.map(([, label]) => label)], permissionRows));
-    if (access.apply) {
+      }
+      const roleTitle = (role: AdminAccessSnapshot["roles"][number]) => role.name + (role.active ? "" : " (inactive)");
+      if (view === "permissions") {
+        const rows = permissions.map(([key, label]) => [
+          label, key, ...snapshot.roles.map(role => permissionCell(role, key, label)),
+        ]);
+        content.append(table("Permission matrix", ["Permission", "Key", ...snapshot.roles.map(roleTitle)], rows));
+      } else {
+        const rows = snapshot.roles.map(role => [
+          roleTitle(role), ...permissions.map(([key, label]) => permissionCell(role, key, label)),
+        ]);
+        content.append(table("Permission matrix", ["Role", ...permissions.map(([, label]) => label)], rows));
+      }
+    }
+    if (showRoles && access.apply) {
       const name = input();
       const key = input();
       name.required = key.required = true;
@@ -275,11 +335,15 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
       }
     }
 
-    const assignmentRows = snapshot.users.map(user => [
-      user.name, user.roleIds.map(id => roleNames.get(id) ?? id).join(", ") || "Unassigned",
-    ]);
-    content.append(element("h2", "Role assignments"), table("Assigned roles", ["User", "Roles"], assignmentRows));
-    if (access.apply && users.length && managedRoles.length) {
+    if (showUsers) {
+      const assignmentRows = snapshot.users.map(user => [
+        user.name, ...(view === "users" ? [user.id] : []),
+        user.roleIds.map(id => roleNames.get(id) ?? id).join(", ") || "Unassigned",
+      ]);
+      if (view === "all") content.append(element("h2", "Role assignments"));
+      content.append(table("Assigned roles", view === "users" ? ["User", "User ID", "Roles"] : ["User", "Roles"], assignmentRows));
+    }
+    if (showUsers && access.apply && users.length && managedRoles.length) {
       const user = select(users);
       const role = select(managedRoles);
       const assignment = select([["assign", "Assign"], ["remove", "Remove"]]);
@@ -288,7 +352,7 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
       }));
     }
 
-    if (users.length && permissions.length) {
+    if (showPermissions && options.inspector && users.length && permissions.length) {
       const user = select(users);
       const permission = select(permissions);
       const result = status();
@@ -310,9 +374,13 @@ function renderAccess(panel: HTMLElement, access: NonNullable<AdminConsoleClient
   }
 
   void load();
+  return load;
 }
 
-function renderAudit(panel: HTMLElement, query: NonNullable<AdminConsoleClient["audit"]>, signal: AbortSignal, table: DataTableView): void {
+function renderAudit(
+  panel: HTMLElement, query: NonNullable<AdminConsoleClient["audit"]>, signal: AbortSignal,
+  table: DataTableView, showRefresh: boolean,
+) {
   const feedback = status();
   const results = element("div");
   let sequence = 0;
@@ -329,15 +397,21 @@ function renderAudit(panel: HTMLElement, query: NonNullable<AdminConsoleClient["
       if (!signal.aborted && request === sequence) feedback.textContent = "Could not load audit history.";
     }
   };
-  panel.append(button("Refresh audit history", () => { void load(); }), feedback, results);
+  if (showRefresh) panel.append(button("Refresh audit history", () => { void load(); }));
+  panel.append(feedback, results);
   void load();
+  return load;
 }
 
-function renderLogs(panel: HTMLElement, query: NonNullable<AdminConsoleClient["logs"]>, signal: AbortSignal, table: DataTableView): void {
+function renderLogs(
+  panel: HTMLElement, query: NonNullable<AdminConsoleClient["logs"]>, signal: AbortSignal,
+  table: DataTableView, searchMode: string | null,
+) {
   const levels = ["trace", "debug", "info", "warn", "error", "fatal"];
-  const level = select([["", "All levels"], ...levels.map(value => [value, value] as const)]);
-  const since = input("datetime-local");
-  const correlationId = input();
+  const fullSearch = searchMode !== "correlation" && searchMode !== "none";
+  const level = fullSearch ? select([["", "All levels"], ...levels.map(value => [value, value] as const)]) : null;
+  const since = fullSearch ? input("datetime-local") : null;
+  const correlationId = searchMode === "none" ? null : input();
   const feedback = status();
   const results = element("div");
   let sequence = 0;
@@ -347,9 +421,9 @@ function renderLogs(panel: HTMLElement, query: NonNullable<AdminConsoleClient["l
     results.replaceChildren();
     try {
       const entries = await query({
-        level: level.value || undefined,
-        since: since.value ? new Date(since.value).toISOString() : undefined,
-        correlationId: correlationId.value.trim() || undefined,
+        level: level?.value || undefined,
+        since: since?.value ? new Date(since.value).toISOString() : undefined,
+        correlationId: correlationId?.value.trim() || undefined,
       }, signal);
       if (signal.aborted || request !== sequence) return;
       results.replaceChildren(table("Logs", ["Time", "Level", "Service", "Message", "Request ID", "Trace ID"],
@@ -359,8 +433,12 @@ function renderLogs(panel: HTMLElement, query: NonNullable<AdminConsoleClient["l
       if (!signal.aborted && request === sequence) feedback.textContent = "Could not load logs.";
     }
   };
-  panel.append(form("Search logs", [field("Level", level), field("Since", since), field("Request or trace ID", correlationId)], () => {
-    void load();
-  }), feedback, results);
+  if (correlationId) {
+    const fields = [field("Request or trace ID", correlationId)];
+    if (level && since) fields.unshift(field("Level", level), field("Since", since));
+    panel.append(form("Search logs", fields, () => { void load(); }));
+  }
+  panel.append(feedback, results);
   void load();
+  return load;
 }

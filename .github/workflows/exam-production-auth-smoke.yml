@@ -1,0 +1,125 @@
+name: Exam Simulator production sign-in smoke test
+on:
+  workflow_dispatch:
+    inputs:
+      question_management:
+        type: boolean
+        description: Verify question bank, read-only editors and tenant isolation at desktop, iPad and phone sizes
+        default: false
+      certification_management:
+        type: boolean
+        description: Verify certification catalog, read-only editors and tenant isolation at desktop, iPad and phone sizes
+        default: false
+      permission_management:
+        type: boolean
+        description: Verify read-only permission catalog and tenant isolation at desktop, iPad and phone sizes
+        default: false
+      role_management:
+        type: choice
+        description: Identify approved fixtures or verify tenant role management without changing roles
+        default: 'off'
+        options:
+          - 'off'
+          - identify_fixture
+          - verify
+      tenant_licenses:
+        type: choice
+        description: Identify the Northline fixture or verify that live tenant checkout is unavailable
+        default: 'off'
+        options:
+          - 'off'
+          - identify_fixture
+          - verify
+      user_activity:
+        type: boolean
+        description: Verify tenant-scoped learner activity and filtered exports
+        default: false
+      user_management:
+        type: boolean
+        description: Verify Northline invitations and learner access with approved fixture identities
+        default: false
+      readiness_reports:
+        type: boolean
+        description: Generate and verify readiness reports and PDFs on the Northline test account
+        default: false
+      scored_progress:
+        type: boolean
+        description: Score timed practice on the Fieldstone test account and compare Dashboard with Progress
+        default: false
+      resume_exam:
+        type: boolean
+        description: Start, save, and resume one timed exam on the Fieldstone test account
+        default: false
+      support_canary:
+        type: boolean
+        description: Exercise the approved production support ticket and reply
+        default: false
+      support_live:
+        type: boolean
+        description: Verify live support email with a fresh synthetic ticket for the approved learner
+        default: false
+      free_samples:
+        type: boolean
+        description: Verify the free Cloud+ and Security+ samples using existing learner fixtures
+        default: false
+      public_checkout:
+        type: boolean
+        description: Verify the live USD offer and the free samples in both tenants without paying
+        default: false
+      customer_portal:
+        type: boolean
+        description: Verify the existing Stripe test customers and tenant billing return links without paying
+        default: false
+      bank_canary:
+        type: boolean
+        description: Verify the temporary Northline subscriber and the free Fieldstone learner
+        default: false
+      subscriber_rollout:
+        type: boolean
+        description: Verify both tenants as free learners before testing a temporary Northline subscriber
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: exam-simulator-production-auth-smoke
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    environment: exam-simulator-production-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/cyber-exam-simulator
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Verify production sign-in and tenant isolation
+        env:
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          EXAM_RUN_SUBSCRIBER_ROLLOUT: ${{ inputs.subscriber_rollout }}
+          EXAM_RUN_BANK_CANARY: ${{ inputs.bank_canary }}
+          EXAM_RUN_QUESTION_MANAGEMENT: ${{ inputs.question_management }}
+          EXAM_RUN_CERTIFICATION_MANAGEMENT: ${{ inputs.certification_management }}
+          EXAM_RUN_PERMISSION_MANAGEMENT: ${{ inputs.permission_management }}
+          EXAM_RUN_ROLE_MANAGEMENT: ${{ inputs.role_management }}
+          EXAM_RUN_TENANT_LICENSES: ${{ inputs.tenant_licenses }}
+          EXAM_RUN_USER_ACTIVITY: ${{ inputs.user_activity }}
+          EXAM_RUN_USER_MANAGEMENT: ${{ inputs.user_management }}
+          EXAM_RUN_READINESS_REPORTS: ${{ inputs.readiness_reports }}
+          EXAM_RUN_SCORED_PROGRESS: ${{ inputs.scored_progress }}
+          EXAM_RUN_RESUME_EXAM: ${{ inputs.resume_exam }}
+          EXAM_RUN_FREE_SAMPLES: ${{ inputs.free_samples }}
+          EXAM_RUN_PUBLIC_CHECKOUT: ${{ inputs.public_checkout }}
+          EXAM_RUN_CUSTOMER_PORTAL: ${{ inputs.customer_portal }}
+          EXAM_RUN_SUPPORT_CANARY: ${{ inputs.support_canary }}
+          EXAM_RUN_SUPPORT_LIVE: ${{ inputs.support_live }}
+          EXAM_SUPPORT_CANARY_RUN: ${{ (inputs.support_canary || inputs.support_live) && secrets.EXAM_SUPPORT_CANARY_RUN || '' }}
+        run: node test/verify-production-browser.mjs

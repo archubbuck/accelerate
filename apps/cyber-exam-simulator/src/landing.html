@@ -1,0 +1,64 @@
+<header class="landing-header">
+  <div class="landing-container header-content">
+    <a class="landing-brand" routerLink="/">
+      <span class="brand-mark" aria-hidden="true">CP</span>
+      <span>Certification Practice</span>
+    </a>
+    <div class="account-actions">
+      <button class="text-action" type="button" [disabled]="busy()" (click)="signIn()">Sign In</button>
+      <button type="button" (click)="accountDialog.showModal()">Create Account</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  @if (error()) { <p class="landing-container notice error" role="alert">{{ error() }}</p> }
+  <section class="landing-hero" aria-labelledby="landing-heading">
+    <div class="landing-container hero-content">
+      <div><h1 id="landing-heading">Practice for your <span>cybersecurity certification</span></h1>
+      <p>Prepare with timed practice exams, study at your own pace, and see where you’re improving.</p>
+      <div class="hero-actions">
+        <button type="button" (click)="accountDialog.showModal()">Create Account</button>
+        <button class="secondary" type="button" [disabled]="busy()" (click)="signIn()">Sign In</button>
+      </div></div>
+      <div class="hero-preview" aria-label="Illustrative practice exam">
+        <h2>Security+ practice</h2>
+        <p>Sample question 18 of 40</p>
+        <progress class="exam-progress" value="18" max="40" aria-label="Example completion progress"></progress>
+        <h3>Which principle limits user access to necessary resources?</h3>
+        <div class="preview-choice">A · Defense in depth</div>
+        <div class="preview-choice selected">B · Least privilege</div>
+        <div class="preview-choice">C · Separation of duties</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-features" aria-labelledby="features-heading">
+    <div class="landing-container">
+      <h2 id="features-heading">Build confidence before exam day</h2>
+      <div class="feature-grid">
+        @for (feature of features; track feature.title) {
+          <article class="feature-card">
+            <h3>{{ feature.title }}</h3>
+            <p>{{ feature.description }}</p>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="landing-footer">
+  <div class="landing-container">Certification Practice</div>
+</footer>
+
+<dialog #accountDialog aria-labelledby="account-heading">
+  <div class="dialog-heading">
+    <h2 id="account-heading">Create Account</h2>
+    <form method="dialog">
+      <button class="text-action close-account" type="submit" aria-label="Close" autofocus>×</button>
+    </form>
+  </div>
+  <p>Contact your organization’s administrator to set up your learner account. If they sent you an invitation, open the link from their message.</p>
+  <button type="button" [disabled]="busy()" (click)="signIn(accountDialog)">Sign In</button>
+</dialog>

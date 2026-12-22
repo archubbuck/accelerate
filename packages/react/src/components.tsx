@@ -167,3 +167,5 @@ export function DetailList({ items, className, ...props }: DetailListProps) {
 export * from "./catalog.js";
 export { ManagedDataTable, type ManagedDataTableProps } from "./managed-data-table.js";
 export { ChartPlot } from "./chart-plot.js";
+
+export { AnnotationToolbar } from "./annotation-toolbar.js";

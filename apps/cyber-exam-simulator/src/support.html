@@ -1,0 +1,130 @@
+@if (ticketId()) {
+  <a class="secondary-link back" [routerLink]="['/t', tenant(), 'support']">Back to support</a>
+  @if (ticket(); as item) {
+    <exam-support-ticket-detail [ticket]="item" [tenant]="tenant()" [tracks]="tracks()"
+      (updated)="ticket.set($event)" (newTicket)="openTicketForm()" />
+  } @else {
+    <h1 #heading tabindex="-1">Support ticket</h1>
+  }
+} @else {
+  <div class="support-header">
+    <div class="support-intro">
+      <span class="support-icon" aria-hidden="true">?</span>
+      <div>
+        <h1 #heading tabindex="-1">Support</h1>
+        <p class="muted">View your tickets or start a new request.</p>
+      </div>
+    </div>
+    <button class="new-ticket" type="button" (click)="openTicketForm()"><span aria-hidden="true">+</span> New ticket</button>
+  </div>
+  @if (!loading() && !error()) {
+    @if (history().length) {
+      <ul class="tickets" aria-label="Ticket history">
+        @for (item of history(); track item.id) {
+          <li>
+            <a class="ticket-card" [routerLink]="['/t', tenant(), 'support', item.id]">
+              <div>
+                <span class="ticket-subject">{{ item.subject }}</span>
+                <div class="ticket-meta">
+                  <span>{{ item.reference }}</span>
+                  <span>{{ categories[item.category] }}</span>
+                  <span>Updated <time [attr.datetime]="item.updatedAt">{{ item.updatedAt | date:'medium' }}</time></span>
+                </div>
+              </div>
+              <div class="ticket-badges">
+                <span class="ticket-badge" [attr.data-priority]="item.priority">{{ priorities[item.priority] }}</span>
+                <span class="ticket-badge" [attr.data-status]="item.status">{{ statusLabels[item.status] }}</span>
+              </div>
+              <span class="ticket-chevron" aria-hidden="true">›</span>
+            </a>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="panel muted empty">No support tickets yet.</p>
+    }
+  }
+}
+
+@if (loading()) {
+  <p class="notice" role="status">Loading support tickets…</p>
+} @else if (error()) {
+  <p class="notice error" role="alert">{{ error() }}</p>
+  <button class="secondary" type="button" (click)="reload()">Try again</button>
+}
+
+<dialog #newTicket class="panel ticket-dialog" aria-labelledby="new-ticket-title" aria-describedby="new-ticket-intro"
+  (cancel)="closeTicketForm($event)">
+  <div class="dialog-heading">
+    <h2 id="new-ticket-title">New support ticket</h2>
+    <button class="secondary dialog-close" type="button" aria-label="Close ticket form"
+      [disabled]="submitting()" (click)="closeTicketForm()">×</button>
+  </div>
+  <p id="new-ticket-intro" class="muted">Tell us what you need help with. You can link a recent exam or readiness report.</p>
+  <form (submit)="submit($event)">
+    <fieldset class="ticket-fields" [disabled]="submitting()">
+      <label for="ticket-subject">Subject</label>
+      <input id="ticket-subject" name="subject" required [maxLength]="limits.subject"
+        placeholder="Brief summary of your issue" />
+      <div class="ticket-options">
+        <div>
+          <label for="ticket-category">Category</label>
+          <select id="ticket-category" name="category" required>
+            @for (category of categoryKeys; track category) {
+              <option [value]="category" [selected]="category === defaultCategory()">{{ categories[category] }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label for="ticket-priority">Priority</label>
+          <select id="ticket-priority" name="priority" required>
+            @for (priority of priorityKeys; track priority) {
+              <option [value]="priority" [selected]="priority === 'medium'">{{ priorities[priority] }}</option>
+            }
+          </select>
+        </div>
+      </div>
+      <label for="ticket-description">Description</label>
+      <textarea id="ticket-description" name="description" rows="4" required [maxLength]="limits.description"
+        placeholder="Describe your issue in detail"></textarea>
+      <fieldset class="context-field">
+        <legend>Linked context <span class="muted">(optional)</span></legend>
+        @if (contextLoading()) {
+          <p class="muted context-note" role="status">Loading recent exams and reports…</p>
+        } @else if (contextError()) {
+          <p class="muted context-note" role="status">Linked context is unavailable. You can still submit this ticket without it.</p>
+          <button class="secondary" type="button" (click)="loadContextOptions()">Retry loading context</button>
+        } @else if (contextOptions()) {
+          @if (contextChoices().length) {
+            <div class="context-options">
+              <label class="context-option">
+                <input type="radio" name="context" value="" [checked]="!selectedContext()" (change)="selectContext('')" />
+                <span>No linked context</span>
+              </label>
+              @for (item of contextChoices(); track item.type + ':' + item.id) {
+                @let value = item.type + ':' + item.id;
+                <label class="context-option">
+                  <input type="radio" name="context" [value]="value" [checked]="selectedContext() === value"
+                    (change)="selectContext(value)" />
+                  <span>
+                    {{ item.type === 'exam' ? 'Exam' : 'Readiness report' }} · {{ trackName(item.track) }}
+                    @if (item.score !== undefined) { · {{ item.score }}/{{ item.count }} }
+                    <time class="muted" [attr.datetime]="item.date">{{ item.date | date:'medium' }}</time>
+                  </span>
+                </label>
+              }
+            </div>
+          } @else {
+            <p class="muted context-note">No recent exams or readiness reports to link.</p>
+          }
+        }
+        @if (linkedQuestion(); as context) { <p class="context-note">Question {{ context.questionNumber }} is linked.</p> }
+      </fieldset>
+    </fieldset>
+    @if (formError()) { <p class="notice error" role="alert">{{ formError() }}</p> }
+    <div class="dialog-actions">
+      <button class="secondary" type="button" [disabled]="submitting()" (click)="closeTicketForm()">Cancel</button>
+      <button type="submit" [disabled]="submitting()">{{ submitting() ? 'Submitting…' : 'Submit ticket' }}</button>
+    </div>
+  </form>
+</dialog>

@@ -1,0 +1,99 @@
+import { paragraphs, type Content, type MediaUse } from "./content";
+
+export const presets = ["harborfield", "alder-trails", "blank"] as const;
+export type Preset = typeof presets[number];
+
+export const seedMedia = [
+  { id: "harborfield-poster", title: "Harborfield poster", alt: "Lighthouse and tidal shore on the Harborfield poster", width: 900, height: 1270 },
+  { id: "alder-trails-poster", title: "Alder Trails poster", alt: "A moss-covered forest on the Alder Trails poster", width: 900, height: 1270 },
+  { id: "harborfield-mark", title: "Harborfield lighthouse mark", alt: "Harborfield lighthouse mark", width: 96, height: 96 },
+  { id: "alder-trails-mark", title: "Alder Trails tree mark", alt: "Alder Trails tree mark", width: 96, height: 96 },
+] as const;
+
+function identifier(position: number) {
+  return `00000000-0000-4000-8000-${String(position).padStart(12, "0")}`;
+}
+
+function asset(item: typeof seedMedia[number]): MediaUse {
+  return { id: item.id, alt: item.alt, x: 0.5, y: 0.5 };
+}
+
+export function initialContent(preset: Preset): Content {
+  const seo = { title: "", description: "", canonical: null, shareTitle: "", shareDescription: "", image: null, index: null };
+  const common: Content = {
+    schemaVersion: 1,
+    identity: { name: "", organization: "", description: "", favicon: null, logo: null, alternateLogo: null, shareImage: null },
+    header: { disclosure: "", contact: null, socials: [], home: { label: "Home", destination: { kind: "top" } }, primary: null },
+    socialStrip: { profile: null, profileLabel: "", posts: [] },
+    about: { eyebrow: "ABOUT", emphasis: "", heading: "", bio: [], portrait: null, commitmentTitle: "Our commitments", commitments: [] },
+    topics: { eyebrow: "", heading: "Our priorities", items: [] },
+    seo: { defaults: { ...seo, index: false }, home: { ...seo } },
+  };
+  if (preset === "blank") return common;
+  const harbor = preset === "harborfield";
+  const organization = harbor ? "Harborfield Community Alliance" : "Alder Trails Foundation";
+  const lead = harbor ? "A stronger waterfront, together" : "Keep the trails open for everyone";
+  const description = harbor
+    ? "Harborfield connects neighbors and local organizations to care for the waterfront and make shared spaces welcoming. We bring volunteers and small businesses together to tend the shoreline, improve public access, and support the people who make this neighborhood home."
+    : "Alder Trails works with neighbors and land stewards to care for the forest paths that connect our communities. We organize trail days, share practical outdoor education, and work to keep local trails safe, accessible, and healthy for the next generation.";
+  const commits = harbor
+    ? ["Keep public paths and waterfront access open.", "Support local shops and independent makers.", "Protect tidal habitats and reduce shoreline litter.", "Make neighborhood decisions easy to follow.", "Create welcoming spaces for families and older neighbors.", "Make room for local art and gatherings.", "Help residents find volunteer opportunities that fit their time.", "Share progress openly with our neighbors."]
+    : ["Maintain well-marked, welcoming paths.", "Restore native habitat along busy trails.", "Offer volunteer days for all experience levels.", "Improve access to trail information.", "Work with local land stewards on erosion and drainage.", "Teach responsible trail use.", "Support safe access for schools and community groups.", "Report on completed work and upcoming needs."];
+  const topics = harbor ? [
+    ["Public access", "A waterfront feels like part of the neighborhood when everyone can reach it. We work with residents to identify missing connections, improve signs, and keep public routes easy to find. Feedback from families, people with disabilities, and longtime neighbors guides what we do first."],
+    ["Local business", "The waterfront supports shops, makers, and jobs. We connect local businesses with neighborhood projects and look for ways to keep public improvements compatible with the day-to-day work that happens here."],
+    ["Shoreline care", "Our volunteers organize shoreline cleanups and record what they find. That gives us a clearer picture of where litter collects and which small changes make the biggest difference."],
+    ["Community spaces", "Public spaces should be useful throughout the year. We listen to neighbors about how they use parks and gathering places, then work with local partners on changes people can see and use."],
+    ["Open decisions", "Residents should be able to see how priorities are set and how work is progressing. We share updates and invite questions before a project moves ahead."],
+  ] : [
+    ["Trail access", "Clear information and well-maintained paths make it easier for more people to enjoy the forest. We prioritize practical improvements such as reliable signs, predictable entry points, and clear information about trail conditions."],
+    ["Habitat care", "Healthy trails depend on healthy forests. We work with local stewards to restore native plants and keep foot traffic away from areas that need time to recover."],
+    ["Volunteer days", "Trail days bring neighbors together for work that fits different abilities and experience levels. A typical day includes a clear task, shared tools, and time to learn from the people who know the site best."],
+    ["Outdoor learning", "Understanding how water, plants, and wildlife shape a trail helps people use it responsibly. We share field notes and hands-on activities for groups and individuals."],
+    ["Trail maintenance", "We plan drainage, surface repairs, and seasonal work in consultation with local stewards. The goal is to keep routes usable while limiting unnecessary disturbance."],
+  ];
+  const portrait = asset(seedMedia[harbor ? 0 : 1]);
+  const logo = asset(seedMedia[harbor ? 2 : 3]);
+  const example = harbor ? "https://example.org/harborfield" : "https://example.com/alder-trails";
+  return {
+    ...common,
+    identity: { name: organization, organization, description: harbor ? "A neighborhood alliance caring for the waterfront and its shared spaces." : "A community foundation caring for local forest trails.", favicon: logo, logo, alternateLogo: null, shareImage: portrait },
+    header: {
+      ...common.header,
+      disclosure: harbor ? "A volunteer-led alliance for the Harborfield waterfront" : "A community-supported foundation for local trails",
+      contact: { email: harbor ? "hello@harborfield.example" : "team@aldertrails.example", label: "" },
+      socials: [
+        { platform: "LinkedIn", url: `${example}/linkedin`, name: "" },
+        { platform: "Facebook", url: `${example}/facebook`, name: "" },
+        { platform: "Instagram", url: `${example}/instagram`, name: "" },
+      ],
+      primary: { label: harbor ? "Get involved" : "Support the trails", destination: { kind: "external", url: example } },
+    },
+    socialStrip: {
+      profile: `${example}/facebook`, profileLabel: "Visit our social profile",
+      posts: harbor ? [] : [
+        {
+          id: identifier(100), status: "included", author: organization, date: "2026-10-08",
+          caption: "Volunteers cleared drainage channels after the first autumn rain. The north trail is open again.",
+          url: `${example}/trail-day`, avatar: logo, photo: null,
+        },
+        {
+          id: identifier(101), status: "included", author: organization, date: "2026-10-22",
+          caption: "A new trail map is available. Check distance and footing before heading out.",
+          url: `${example}/map`, avatar: logo, photo: null,
+        },
+      ],
+    },
+    about: {
+      ...common.about,
+      emphasis: organization.toUpperCase(), heading: lead, bio: paragraphs(description), portrait,
+      commitments: commits.map((text, index) => ({ id: identifier(index + 1), status: "included", text })),
+    },
+    topics: {
+      eyebrow: harbor ? "Have a different perspective? Let’s talk." : "See where we put our time and resources.",
+      heading: harbor ? "Our priorities" : "What we work on",
+      items: topics.map(([label, body], index) => ({ id: identifier(index + 30), status: "included", label, body: paragraphs(body) })),
+    },
+    seo: { defaults: { ...seo, title: `${organization} | ${lead}`, description: description.slice(0, 300), index: false }, home: { ...seo } },
+  };
+}

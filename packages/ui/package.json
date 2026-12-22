@@ -1,7 +1,7 @@
 {
   "name": "@acceleratorsdk/ui",
-  "version": "0.4.0",
-  "description": "Accelerate — Shared component catalog, theme, application state, forms, notifications, tables and administration UI.",
+  "version": "0.4.1",
+  "description": "Accelerate — Shared component catalog, theme, application state, forms, notifications, tables, page annotations, and administration UI.",
   "keywords": [
     "accelerate",
     "typescript",
@@ -14,7 +14,8 @@
   "sideEffects": [
     "./dist/theme.css",
     "./dist/admin-console.css",
-    "./dist/data-table.css"
+    "./dist/data-table.css",
+    "./dist/annotation-toolbar.css"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -26,6 +27,7 @@
     "./theme.css": "./dist/theme.css",
     "./admin-console.css": "./dist/admin-console.css",
     "./data-table.css": "./dist/data-table.css",
+    "./annotation-toolbar.css": "./dist/annotation-toolbar.css",
     "./components": {
       "types": "./dist/features/components.d.ts",
       "default": "./dist/features/components.js"
@@ -37,6 +39,10 @@
     "./data-table": {
       "types": "./dist/features/data-table.d.ts",
       "default": "./dist/features/data-table.js"
+    },
+    "./annotation-toolbar": {
+      "types": "./dist/features/annotation-toolbar.d.ts",
+      "default": "./dist/features/annotation-toolbar.js"
     },
     "./forms": {
       "types": "./dist/modules/forms-core/dist/index.d.ts",

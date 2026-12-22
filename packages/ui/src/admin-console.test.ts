@@ -55,6 +55,68 @@ describe("administration console", () => {
     expect(access.inspect).toHaveBeenCalledWith("alex", "board.edit", expect.any(AbortSignal));
   });
 
+  it("renders the requested access view and keeps its controls scoped to that view", async () => {
+    const root = mount({ access: {
+      load: async () => snapshot,
+      apply: vi.fn().mockResolvedValue(undefined),
+      inspect: vi.fn(),
+    } });
+    const expected = [
+      { view: "roles", table: "Roles", controls: ["Create role", "Update role status"] },
+      { view: "permissions", table: "Permission matrix", controls: ["Revoke Edit boards for Editor", "Check permission"] },
+      { view: "users", table: "Assigned roles", controls: ["Update assignment"] },
+    ];
+    for (const { view, table, controls } of expected) {
+      root.setAttribute("access-view", view);
+      await vi.waitFor(() => {
+        expect([...root.querySelectorAll("table caption")].map(caption => caption.textContent)).toEqual([table]);
+        expect([...root.querySelectorAll(".acc-admin-panel > form button, tbody button")].map(button =>
+          button.getAttribute("aria-label") ?? button.textContent,
+        )).toEqual(controls);
+      });
+    }
+  });
+
+  it("omits configured controls while keeping the tables and correlation search", async () => {
+    const timestamp = "2026-12-04T15:00:00Z";
+    const logs = vi.fn().mockResolvedValue([{ timestamp, level: "info", service: "demo", message: "Saved" }]);
+    const root = mount({
+      access: { load: async () => snapshot, inspect: vi.fn() },
+      audit: async () => [{ timestamp, actor: "Alex", action: "created", target: "board" }],
+      logs,
+    });
+    root.setAttribute("access-view", "permissions");
+    root.setAttribute("hide-access-heading", "");
+    root.setAttribute("hide-permission-inspector", "");
+    root.setAttribute("hide-audit-refresh", "");
+    root.setAttribute("log-search", "correlation");
+
+    await vi.waitFor(() => expect(root.querySelector("table caption")?.textContent).toBe("Permission matrix"));
+    expect(root.querySelector(".acc-admin-panel h2, .acc-admin-controls")).toBeNull();
+
+    click(root, "Audit history");
+    await vi.waitFor(() => expect(root.querySelector("table caption")?.textContent).toBe("Audit history"));
+    expect(root.querySelector(".acc-admin-layout > .acc-admin-panel > button")).toBeNull();
+
+    click(root, "Logs");
+    await vi.waitFor(() => expect(root.querySelector("table caption")?.textContent).toBe("Logs"));
+    const search = root.querySelector(".acc-admin-controls")!;
+    expect(search.querySelectorAll("label")).toHaveLength(1);
+    expect(search.querySelector("label span")?.textContent).toBe("Request or trace ID");
+    search.querySelector("input")!.value = "request-1";
+    click(root, "Search logs");
+    expect(logs).toHaveBeenLastCalledWith({
+      level: undefined, since: undefined, correlationId: "request-1",
+    }, expect.any(AbortSignal));
+
+    root.setAttribute("log-search", "none");
+    await vi.waitFor(() => expect(root.querySelector("table caption")?.textContent).toBe("Logs"));
+    expect(root.querySelector(".acc-admin-controls")).toBeNull();
+    expect(logs).toHaveBeenLastCalledWith({
+      level: undefined, since: undefined, correlationId: undefined,
+    }, expect.any(AbortSignal));
+  });
+
   it("filters logs and renders returned text without interpreting markup", async () => {
     const logs = vi.fn().mockResolvedValue([{
       timestamp: "2026-12-04T15:00:00Z", service: "example", level: "error",
@@ -75,6 +137,14 @@ describe("administration console", () => {
     expect(logs).toHaveBeenLastCalledWith({
       level: "error", since: undefined, correlationId: "request-1",
     }, expect.any(AbortSignal));
+
+    logs.mockResolvedValue([{ timestamp: "2026-12-04T16:00:00Z", service: "example", level: "error",
+      message: "New log", requestId: "request-1" }]);
+    await root.refresh();
+    expect(logs).toHaveBeenLastCalledWith({
+      level: "error", since: undefined, correlationId: "request-1",
+    }, expect.any(AbortSignal));
+    expect(root.textContent).toContain("New log");
   });
 
   it("sorts, filters, groups, colors, and hides columns independently", async () => {

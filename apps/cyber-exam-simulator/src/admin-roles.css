@@ -1,0 +1,19 @@
+.role-catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+.role-card h3 { margin: 0 0 .25rem; }
+.role-card ul { padding-left: 1.25rem; margin-bottom: 0; }
+.role-card li { margin: .25rem 0; }
+.role-search { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: .75rem; }
+.role-search > div { flex: 1 1 15rem; min-width: 0; }
+.role-search input, .role-dialog select, .role-dialog textarea { width: 100%; }
+.role-search button, .assignment-row button, .dialog-actions button { min-height: 2.75rem; }
+.assignment-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, .5fr) auto; align-items: center; gap: .75rem; padding-block: .75rem; border-bottom: 1px solid var(--acc-border); }
+.assignment-row:last-child, .audit-row:last-child { border-bottom: 0; }
+.identity, .audit-row { overflow-wrap: anywhere; }
+.identity span, .audit-row span { display: block; }
+.audit-row { padding-block: .75rem; border-bottom: 1px solid var(--acc-border); }
+.role-dialog { width: min(95vw, 32rem); max-height: 90dvh; overflow: auto; box-sizing: border-box; }
+.role-dialog::backdrop { background: #0009; }
+.role-dialog fieldset { border: 0; padding: 0; min-width: 0; }
+.role-dialog label { display: block; margin-top: 1rem; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-top: 1rem; }
+@media (max-width: 540px) { .assignment-row { grid-template-columns: minmax(0, 1fr) auto; } .identity { grid-column: 1 / -1; } .role-label { overflow-wrap: anywhere; } }

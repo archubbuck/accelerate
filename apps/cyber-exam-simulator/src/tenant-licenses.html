@@ -1,0 +1,96 @@
+<main class="content">
+  <nav aria-label="Breadcrumb"><a [routerLink]="['/t', tenant(), 'admin', 'users']">User management</a></nav>
+  <h1>Tenant licenses</h1>
+  <p class="muted">Purchase seats for your tenant and assign them to learners.</p>
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+    @if (!plan()) { <button class="secondary" type="button" (click)="reload()" [disabled]="loading()">Try again</button> }
+  }
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  @if (loading() && !plan()) { <p role="status">Loading tenant licenses…</p> }
+  @if (plan(); as current) {
+    @if (!current.configured) {
+      <p class="panel">Tenant licensing is unavailable.</p>
+    } @else {
+      <section class="panel license-panel" aria-labelledby="billing-title">
+        <div class="license-heading">
+          <h2 id="billing-title">Subscription</h2>
+          @if (current.canManageBilling && current.billingAvailable) {
+            <button class="secondary" type="button" (click)="mutate('portal')" [disabled]="saving() || loading()">Manage billing</button>
+          }
+        </div>
+        <dl class="license-counts">
+          <div><dt>Paid seats</dt><dd>{{ current.capacity }}</dd></div>
+          <div><dt>Assigned seats</dt><dd>{{ current.seats.length }}</dd></div>
+          <div><dt>Available seats</dt><dd>{{ current.available }}</dd></div>
+        </dl>
+        @if (current.paidThrough) {
+          <p class="muted">{{ current.cancelAtPeriodEnd ? 'Access ends' : 'Current paid period ends' }} {{ current.paidThrough | date:'mediumDate' }}.</p>
+        }
+        @if (checkout === 'success' && !current.capacity) {
+          <p role="status">Stripe is confirming payment. Seats are available after payment clears.</p>
+          <button class="secondary" type="button" (click)="reload()" [disabled]="loading() || saving()">Check payment</button>
+        }
+        @if (current.status === 'past_due' || current.status === 'unpaid') {
+          <p class="notice">Update your payment details in Manage billing.</p>
+        }
+        @if (current.canPurchase && current.offer; as offer) {
+          <form class="license-controls" (submit)="purchase($event)">
+            <div>
+              <label for="license-quantity">Seat quantity</label>
+              <input #qty id="license-quantity" type="number" min="1" [max]="current.maxQuantity" step="1" required
+                [value]="quantity() ?? ''" (input)="quantity.set(qty.value ? qty.valueAsNumber : null)" />
+            </div>
+            <div>
+              <p>{{ (offer.unitAmount / 100) | currency:offer.currency.toUpperCase() }} per seat per month.</p>
+              @if (hasSubscription()) { <p class="muted">Stripe prorates changes for the current billing period.</p> }
+            </div>
+            @if (hasSubscription() && quantity() !== current.quantity) {
+              <label class="charge-confirmation"><input type="checkbox" required /> Confirm the quantity change and any prorated payment.</label>
+            }
+            <button type="submit" [disabled]="saving() || loading() || (hasSubscription() && quantity() === current.quantity)">{{ hasSubscription() ? 'Update seat quantity' : 'Continue to Stripe' }}</button>
+          </form>
+        } @else { <p class="muted">New purchases are unavailable.</p> }
+      </section>
+      <section class="panel license-panel" aria-labelledby="assign-title">
+        <h2 id="assign-title">Assign a license</h2>
+        <form class="license-controls" (submit)="search($event)">
+          <div class="learner-search"><label for="license-search">Find an active learner</label>
+            <input id="license-search" name="search" type="search" placeholder="Name, email or learner ID" maxlength="254" />
+          </div>
+          <button type="submit" class="secondary" [disabled]="searching()">Search</button>
+        </form>
+        @if (searchError()) { <p class="notice error" role="alert">{{ searchError() }}</p> }
+        @if (learners(); as results) {
+          <ul class="license-list">
+            @for (learner of results.items; track learner.id) {
+              <li>
+                <div><strong>{{ learner.name || learner.email || learner.id }}</strong>
+                  @if (learner.email && learner.name) { <span class="muted">{{ learner.email }}</span> }
+                </div>
+                @if (assigned().has(learner.id)) { <span class="muted">Assigned</span> }
+                @else {
+                  <button type="button" (click)="mutate('assign', { learner: learner.id })"
+                    [disabled]="saving() || loading() || !current.available">Assign license</button>
+                }
+              </li>
+            } @empty { <li>No eligible learners found.</li> }
+          </ul>
+          @if (results.before) { <button type="button" class="secondary" [disabled]="searching()" (click)="find(results.before)">Load more</button> }
+        }
+      </section>
+      <section class="panel license-panel" aria-labelledby="seats-title">
+        <h2 id="seats-title">Assigned licenses</h2>
+        <ul class="license-list">
+          @for (seat of current.seats; track seat.id) {
+            <li><div><strong>{{ seat.name || seat.email || seat.id }}</strong>
+                <span class="muted">Seat {{ seat.slot }} · {{ seat.active ? 'Active' : 'Awaiting paid capacity' }}</span></div>
+              <button type="button" class="secondary" (click)="mutate('release', { learner: seat.id })"
+                [disabled]="saving() || loading()">Release license</button>
+            </li>
+          } @empty { <li>No licenses assigned.</li> }
+        </ul>
+      </section>
+    }
+  }
+</main>

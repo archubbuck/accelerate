@@ -1,0 +1,64 @@
+@if (feedbackId) {
+  <div class="feedback-detail">
+    <a class="secondary-link feedback-back" [routerLink]="['/t', tenant, 'feedback']"><span aria-hidden="true">‹</span> Back to feedback</a>
+    @if (detail(); as item) {
+      <article class="panel">
+        <div class="submission-heading">
+          <h1>{{ typeName(item.type) }}</h1>
+          <span class="submission-status">Submitted</span>
+        </div>
+        <p class="muted submitted-at">Submitted <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'medium' }}</time></p>
+        <exam-feedback-details [item]="item" [tracksById]="tracksById()" [learnerView]="true" />
+      </article>
+      <p class="panel feedback-thanks">Thank you for sharing your feedback. Our team reviews submissions to improve the practice experience.</p>
+    } @else {
+      <h1>Feedback details</h1>
+    }
+  </div>
+} @else {
+  <header class="feedback-header">
+    <div class="feedback-intro">
+      <span class="feedback-icon" aria-hidden="true">✦</span>
+      <div>
+        <h1>Feedback</h1>
+        <p class="muted">Tell us about your practice experience or suggest an improvement.</p>
+      </div>
+    </div>
+    <button #giveFeedback type="button" (click)="receipt.set(''); dialog.open(giveFeedback)"
+      [disabled]="loading() && !items().length">Give feedback</button>
+  </header>
+  <p class="feedback-receipt" role="status" [class.notice]="receipt()">{{ receipt() }}</p>
+  <section aria-labelledby="feedback-history">
+    <h2 id="feedback-history">Your submissions</h2>
+    @if (items().length) {
+      <ul class="feedback-list" role="list">
+        @for (item of items(); track item.id) {
+          <li>
+            <a class="feedback-card" [routerLink]="[item.id]">
+              <div>
+                <strong>{{ typeName(item.type) }}</strong>
+                <div class="submission-meta">
+                  <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'medium' }}</time>
+                  @if (item.rating !== null) { <span><span class="star" aria-hidden="true">★</span> {{ item.rating }} / 5</span> }
+                </div>
+              </div>
+              <span class="submission-status">Submitted</span>
+              <span class="feedback-chevron" aria-hidden="true">›</span>
+            </a>
+          </li>
+        }
+      </ul>
+    } @else if (!loading() && !loadError()) {
+      <p class="panel muted">You haven’t submitted any feedback yet.</p>
+    }
+    @if (before(); as cursor) {
+      <button type="button" class="secondary" (click)="load(cursor)" [disabled]="loading()">Load more</button>
+    }
+  </section>
+  <exam-feedback-dialog #dialog [tenant]="tenant" [exams]="exams()" [reports]="reports()" [tracksById]="tracksById()" (saved)="onSaved($event)" />
+}
+@if (loadError()) {
+  <p class="notice error" role="alert">{{ loadError() }}</p>
+  <button type="button" class="secondary" (click)="load()" [disabled]="loading()">Try again</button>
+}
+@if (loading()) { <p class="muted" role="status">Loading feedback…</p> }

@@ -1,0 +1,49 @@
+{
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/simulator/browser",
+  "crons": [
+    { "path": "/api/stripe-delivery-monitor", "schedule": "*/15 * * * *" }
+  ],
+  "rewrites": [
+    { "source": "/organizations", "destination": "/index.html" },
+    { "source": "/api/v1/account", "destination": "/api/account" },
+    { "source": "/t/:tenant", "destination": "/index.html" },
+    { "source": "/t/:tenant/exam-history", "destination": "/index.html" },
+    { "source": "/t/:tenant/practice", "destination": "/index.html" },
+    { "source": "/t/:tenant/dashboard", "destination": "/index.html" },
+    { "source": "/t/:tenant/progress", "destination": "/index.html" },
+    { "source": "/t/:tenant/readiness", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin/certifications", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin/certification-access", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin/questions", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin/users", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin/user-activity", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin/roles", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin/users/:userId/activity", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin/licenses", "destination": "/index.html" },
+    { "source": "/t/:tenant/accept-invitation", "destination": "/index.html" },
+    { "source": "/t/:tenant/admin", "destination": "/index.html" },
+    { "source": "/t/:tenant/support", "destination": "/index.html" },
+    { "source": "/t/:tenant/support/:ticketId", "destination": "/index.html" },
+    { "source": "/t/:tenant/support-queue", "destination": "/index.html" },
+    { "source": "/t/:tenant/support-queue/:ticketId", "destination": "/index.html" },
+    { "source": "/t/:tenant/feedback-queue", "destination": "/index.html" },
+    { "source": "/t/:tenant/feedback-queue/:feedbackId", "destination": "/index.html" },
+    { "source": "/t/:tenant/feedback", "destination": "/index.html" },
+    { "source": "/t/:tenant/feedback/:feedbackId", "destination": "/index.html" },
+    { "source": "/t/:tenant/billing", "destination": "/index.html" },
+    { "source": "/t/:tenant/profile", "destination": "/index.html" },
+    { "source": "/api/v1/tenants/:tenant/:action", "destination": "/api/simulator?tenant=:tenant&action=:action" },
+    { "source": "/api/stripe-webhook", "destination": "/api/stripe-webhook" },
+    { "source": "/api/stripe-delivery-monitor", "destination": "/api/stripe-delivery-monitor" },
+    { "source": "/api/(.*)", "destination": "/api/404" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "same-origin" }
+    ] }
+  ]
+}

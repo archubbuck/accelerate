@@ -124,3 +124,57 @@ The Angular import uses the React name prefixed with `Acc`, except for the manag
 React calendar, combobox, command and toggles expose `onValueChange`. The corresponding Angular directives expose `(valueChange)`. Plain HTML can listen for the bubbling `acc-change` event whose `detail.value` contains the string value. Toast exposes `onDismiss` in React, `(dismissed)` in Angular, and `acc-dismiss` in plain HTML. Use native form events and framework form bindings for `Input`, `Select`, `DatePicker`, `Checkbox`, `Switch`, `Slider`, and related controls.
 
 The popover and menu APIs use the native Popover API. Browser support for native dialogs, popovers and date controls determines their platform behavior. Clipboard copy requires a browser context with clipboard access.
+
+## Annotation toolbar
+
+Mount the toolbar once near the root of a development or review build, inside
+the `acc-theme` container. Load the theme and toolbar styles globally. The
+toolbar starts collapsed at the bottom of the viewport.
+
+```tsx
+// React
+import "@acceleratorsdk/ui/theme.css";
+import "@acceleratorsdk/ui/annotation-toolbar.css";
+import { AnnotationToolbar } from "@acceleratorsdk/react/components";
+
+// Inside the themed app shell
+{showReviewTools && <AnnotationToolbar />}
+```
+
+```ts
+// Angular. Add both CSS files above to your global build styles.
+import { AccAnnotationToolbar } from "@acceleratorsdk/angular/components";
+
+// Add AccAnnotationToolbar to the standalone component's imports.
+```
+
+```html
+<!-- Inside the themed app shell -->
+@if (showReviewTools) {
+  <acc-annotation-toolbar />
+}
+```
+
+Browser apps can also call `mountAnnotationToolbar(host)` from
+`@acceleratorsdk/ui/annotation-toolbar` and invoke the returned cleanup function
+when removing the host.
+
+| Target | How to annotate |
+| --- | --- |
+| Page | Choose **Page** and enter a comment for the current route. |
+| Element | Choose **Element**, then click or focus an element and press Enter. |
+| Region | Choose **Region** and drag a rectangle. Use the arrow keys to move the keyboard rectangle, Shift + arrow keys to resize it, and Enter to confirm. |
+| Group | Choose **Group**, toggle two or more elements, and select **Use selection**. |
+
+Add comments as you review the page. Select a saved target in the list to show
+its outline, or remove its comment. **Copy AI prompt** copies the saved comments
+with each route, viewport, scroll offset, and target. Paste the result into a
+coding assistant with access to the project. If clipboard access is unavailable,
+the toolbar displays the selected prompt for manual copying.
+
+Set a unique `data-annotation-id` on a component's rendered root for a stable
+target across layout changes. An optional `data-annotation-label` or
+`aria-label` describes the element. Otherwise the toolbar uses its HTML ID or
+a structural selector. Drawn regions include document-relative CSS pixel
+bounds and up to twelve nearby element selectors for context. Comments live in
+the mounted toolbar's memory and reset when it unmounts or the page reloads.

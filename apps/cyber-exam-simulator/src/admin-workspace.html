@@ -1,0 +1,106 @@
+@let page = dashboard();
+<main class="content">
+  <h1>Admin workspace</h1>
+  @switch (page.state) {
+    @case ('ready') {
+      <section aria-labelledby="insights-heading">
+        <h2 id="insights-heading">Insights</h2>
+        <dl class="workspace-metrics">
+          <div class="panel"><dt>Learner enrollments</dt><dd>{{ page.summary.enrollments | number }}</dd></div>
+          <div class="panel"><dt>Submitted timed exams</dt><dd>{{ page.summary.submittedExams | number }}</dd></div>
+          <div class="panel"><dt>Open support tickets</dt><dd>{{ page.summary.openTickets | number }}</dd></div>
+        </dl>
+      </section>
+
+      @if (support(); as queue) {
+        <section class="workspace-section" aria-labelledby="support-heading">
+          <div class="workspace-section-heading">
+            <h2 id="support-heading">Support queue</h2>
+            <a [routerLink]="['/t', tenant(), 'support-queue']">View all tickets</a>
+          </div>
+          @if (queue.state === 'ready' && queue.items.length) {
+            <div class="workspace-table panel">
+              <table aria-labelledby="support-heading">
+                <thead><tr><th scope="col">Ticket</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Updated</th></tr></thead>
+                <tbody>
+                  @for (ticket of queue.items; track ticket.id) {
+                    <tr>
+                      <td><a [routerLink]="['/t', tenant(), 'support-queue', ticket.id]">{{ ticket.subject }}</a>
+                        <span class="muted ticket-reference">{{ ticket.reference }}</span></td>
+                      <td>{{ statuses[ticket.status] }}</td>
+                      <td>{{ priorities[ticket.priority] }}</td>
+                      <td><time [attr.datetime]="ticket.updatedAt">{{ ticket.updatedAt | date:'mediumDate' }}</time></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (queue.state === 'ready') {
+            <p class="panel muted">No support tickets yet.</p>
+          } @else if (queue.state === 'loading') {
+            <p role="status">Loading support tickets…</p>
+          } @else {
+            <p class="notice error" role="alert">Could not load support tickets.</p>
+          }
+        </section>
+      }
+
+      @if (feedback(); as queue) {
+        <section class="workspace-section" aria-labelledby="feedback-heading">
+          <div class="workspace-section-heading">
+            <h2 id="feedback-heading">Feedback review</h2>
+            <a [routerLink]="['/t', tenant(), 'feedback-queue']" [queryParams]="{ review: 'all' }">View all feedback</a>
+          </div>
+          @if (queue.state === 'ready' && queue.items.length) {
+            <div class="workspace-table panel">
+              <table aria-labelledby="feedback-heading">
+                <thead><tr><th scope="col">Feedback</th><th scope="col">Review status</th><th scope="col">Received</th></tr></thead>
+                <tbody>
+                  @for (entry of queue.items; track entry.id) {
+                    <tr>
+                      <td><a [routerLink]="['/t', tenant(), 'feedback-queue', entry.id]" [queryParams]="{ review: 'all' }">{{ feedbackType(entry.type) }}</a>
+                        @if (entry.excerpt) { <span class="muted feedback-excerpt">{{ entry.excerpt }}</span> }</td>
+                      <td>{{ entry.reviewedAt ? 'Reviewed' : 'Needs review' }}</td>
+                      <td><time [attr.datetime]="entry.createdAt">{{ entry.createdAt | date:'mediumDate' }}</time></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (queue.state === 'ready') {
+            <p class="panel muted">No feedback submissions yet.</p>
+          } @else if (queue.state === 'loading') {
+            <p role="status">Loading feedback…</p>
+          } @else {
+            <p class="notice error" role="alert">Could not load feedback.</p>
+          }
+        </section>
+      }
+    }
+    @case ('loading') {
+      <p class="notice" role="status">Loading the admin dashboard…</p>
+    }
+    @case ('signed-out') {
+      <section class="panel">
+        <h2>Staff sign-in required</h2>
+        <p>Sign in with a staff account for this tenant to continue.</p>
+        @if (catalog()?.identitySignedIn) {
+          <p class="notice" role="status">This account does not have access to this tenant as an administrator.</p>
+        } @else if (!catalog()?.publishableKey) {
+          <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Go to staff sign-in</a>
+        }
+      </section>
+    }
+    @case ('forbidden') {
+      <section class="panel">
+        <h2>Admin access required</h2>
+        <p>Your staff account can use the support queue for this tenant.</p>
+        <a class="secondary-link" [routerLink]="['/t', tenant(), 'support-queue']">Open support queue</a>
+      </section>
+    }
+    @case ('error') {
+      <p class="notice error" role="alert">{{ page.message }}</p>
+      <button class="secondary" type="button" (click)="reload()">Try again</button>
+    }
+  }
+</main>

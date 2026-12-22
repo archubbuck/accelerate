@@ -1,0 +1,73 @@
+<main class="content">
+  <nav aria-label="Breadcrumb"><a [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a></nav>
+  <h1>Certifications</h1>
+  @switch (state()) {
+    @case ('ready') {
+      @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+      @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+      @if (form(); as item) {
+        <section class="panel editor" aria-labelledby="editor-heading">
+          <div class="toolbar"><h2 id="editor-heading">{{ creating() ? 'New certification' : 'Edit certification' }}</h2>
+            <button type="button" class="secondary" [disabled]="saving()" (click)="form.set(null)">Cancel</button>
+          </div>
+          <form #editor="ngForm" (ngSubmit)="save(creating() ? 'create' : 'update', item)">
+            <div class="fields">
+              <label>Name<input name="name" required maxlength="150" [(ngModel)]="item.name"></label>
+              <label>Slug
+                <div class="inline"><input name="slug" required maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" [(ngModel)]="item.slug" [readonly]="!creating()">
+                  @if (creating()) { <button type="button" class="secondary" (click)="generateSlug()">Generate</button> }
+                </div>
+              </label>
+              <label class="wide">Description<textarea name="description" rows="3" maxlength="4000" [(ngModel)]="item.description"></textarea></label>
+              <label>Difficulty<select name="difficulty" [(ngModel)]="item.difficulty"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+              <label>Passing score (%)<input name="passingScore" type="number" min="1" max="100" required [(ngModel)]="item.passingScore"></label>
+              <label>Estimated study hours<input name="studyHours" type="number" min="0" max="10000" required [(ngModel)]="item.studyHours"></label>
+              <label>Exam duration limit (minutes)<input name="examMinutes" type="number" min="1" max="600" [(ngModel)]="item.examMinutes" placeholder="Membership default"><small>New attempts only; membership and sample limits still apply.</small></label>
+              <label class="wide">Exam objectives<textarea name="objectives" rows="5" maxlength="20000" [(ngModel)]="item.objectives"></textarea></label>
+              <label class="wide">Exam objectives URL<input name="objectivesUrl" type="url" maxlength="2048" [(ngModel)]="item.objectivesUrl" placeholder="https://"><small>Only HTTP and HTTPS links are allowed.</small></label>
+              <label class="check"><input type="checkbox" name="showObjectives" [(ngModel)]="item.showObjectives"> Display objectives to learners</label>
+              <label class="check"><input type="checkbox" name="showObjectivesUrl" [(ngModel)]="item.showObjectivesUrl"> Display objectives link to learners</label>
+            </div>
+            @if (!item.builtin) { <p class="muted">Draft certifications are not available to learners until a question bank is connected.</p> }
+            <div class="toolbar footer"><button class="secondary" type="button" [disabled]="saving()" (click)="form.set(null)">Cancel</button>
+              <button type="submit" [disabled]="saving() || editor.invalid">{{ saving() ? 'Saving…' : creating() ? 'Create certification' : 'Save changes' }}</button></div>
+          </form>
+        </section>
+      } @else {
+        <div class="toolbar">
+          <label class="search">Search certifications<input type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Name, slug, description"></label>
+          <button class="secondary" type="button" (click)="reload()">Refresh</button>
+          @if (allowed()) { <button type="button" (click)="begin()">New certification</button> }
+        </div>
+        @if (confirm(); as item) {
+          <section class="panel" role="alert"><p>Archive {{ item.name }}? This retains its identifier and metadata.</p>
+            <div class="toolbar"><button type="button" class="secondary" (click)="confirm.set(null)" [disabled]="saving()">Cancel</button>
+              <button type="button" (click)="save('archive', item)" [disabled]="saving()">Archive certification</button></div>
+          </section>
+        }
+        @if (visible().length) {
+          <div class="panel table-wrap"><table aria-label="Certifications">
+            <thead><tr><th>Name / identifier</th><th>Description</th><th>Questions</th><th>Difficulty</th><th>Status</th>@if (allowed()) { <th>Actions</th> }</tr></thead>
+            <tbody>@for (item of visible(); track item.slug) {
+              <tr><th scope="row">{{ item.name }}<small>{{ item.slug }}</small>
+                @if (item.id) { <button class="secondary copy" (click)="copy(item.id)" [attr.aria-label]="'Copy UUID for ' + item.name" [title]="item.id">{{ item.id.slice(0,8) }}… Copy</button> }
+              </th><td class="description" data-label="Description">{{ item.description }}</td><td data-label="Questions">{{ item.questionCount }}</td><td data-label="Difficulty">{{ item.difficulty }}</td>
+              <td data-label="Status">{{ item.archived ? 'Archived' : item.builtin ? 'Available' : 'Draft' }}</td>
+              @if (allowed()) { <td data-label="Actions"><div class="actions"><button class="secondary" (click)="begin(item)">Edit</button>
+                @if (!item.builtin) {
+                  @if (item.archived) { <button class="secondary" [disabled]="saving()" (click)="save('restore', item)">Restore</button> }
+                  @else { <button class="secondary" [disabled]="saving()" (click)="confirm.set(item)">Archive</button> }
+                }
+              </div></td> }
+              </tr>
+            }</tbody>
+          </table></div>
+        } @else { <p class="notice">No certifications match your search.</p> }
+      }
+    }
+    @case ('loading') { <p role="status">Loading certifications…</p> }
+    @case ('signed-out') { <p>Staff sign-in is required.</p><a [routerLink]="['/t', tenant(), 'support-queue']">Staff sign-in</a> }
+    @case ('forbidden') { <p role="status">Admin access is required.</p> }
+    @case ('error') { <p class="notice error" role="alert">{{ error() }}</p><button class="secondary" (click)="reload()">Try again</button> }
+  }
+</main>

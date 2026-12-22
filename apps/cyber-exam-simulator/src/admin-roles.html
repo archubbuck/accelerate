@@ -1,0 +1,67 @@
+<main class="content">
+  <a [routerLink]="['/t', tenant(), 'admin']">Admin workspace</a>
+  <h1>Role management</h1>
+  <p class="muted">Manage staff privileges within this tenant. Role changes are recorded in the audit history.</p>
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p><button class="secondary" (click)="reload()">Retry</button> }
+  @if (loading()) { <p role="status">Loading roles…</p> }
+  @if (page(); as result) {
+    <section aria-labelledby="role-catalog-heading">
+      <h2 id="role-catalog-heading">Role catalog</h2>
+      <div class="role-catalog">
+        @for (definition of result.catalog; track definition.id) {
+          <article class="panel role-card"><h3>{{ definition.name }}</h3><span class="muted">Tenant scope</span>
+            @if (definition.permissions.length) {
+              <ul>@for (permission of definition.permissions; track permission) { <li>{{ permissionLabels[permission] || permission }}</li> }</ul>
+            } @else { <p>Existing learner access is unchanged. No access to staff tools.</p> }
+          </article>
+        }
+      </div>
+    </section>
+    <section aria-labelledby="role-users-heading">
+      <h2 id="role-users-heading">User roles</h2>
+      <form class="panel role-search" (submit)="search($event)">
+        <div><label for="role-search">Find a user by name, email or ID</label><input id="role-search" name="search" type="search" maxlength="254" [value]="searchTerm()" /></div>
+        <button type="submit" [disabled]="loading() || saving()">Search</button>
+      </form>
+      <div class="panel assignment-list">
+        @for (user of result.items; track user.id) {
+          <div class="assignment-row">
+            <div class="identity"><strong>{{ user.name || user.email || user.id }}</strong>@if (user.name && user.email) { <span class="muted">{{ user.email }}</span> }</div>
+            <span class="role-label">{{ labels[user.role] }} @if (user.status !== 'active') { <span class="muted">· {{ user.status }}</span> }</span>
+            <button class="secondary" type="button" [disabled]="user.status !== 'active' && user.role === 'learner'" (click)="open(user)" [attr.aria-label]="'Change role for ' + (user.name || user.email || user.id)">{{ user.role === 'learner' ? 'Assign role' : 'Change role' }}</button>
+          </div>
+        } @empty { <p class="muted">No matching users on this page.</p> }
+        @if (result.before) { <button class="secondary" type="button" [disabled]="loading()" (click)="more()">Load more</button> }
+      </div>
+    </section>
+    <section aria-labelledby="role-audit-heading">
+      <h2 id="role-audit-heading">Role change history</h2>
+      <div class="panel assignment-list">
+        @for (entry of result.audit; track entry.id) {
+          <div class="audit-row"><strong>{{ labels[entry.changes.role.before] }} → {{ labels[entry.changes.role.after] }}</strong>
+            <span class="muted">{{ entry.createdAt | date:'medium' }}</span><span>Target: {{ entry.target }}</span><span>Changed by: {{ entry.actor }}</span>
+            @if (entry.changes.reason) { <span>Reason: {{ entry.changes.reason }}</span> }
+          </div>
+        } @empty { <p class="muted">No role changes recorded yet.</p> }
+      </div>
+    </section>
+  }
+  <dialog #changeDialog class="panel role-dialog" aria-labelledby="change-role-title" (cancel)="saving() && $event.preventDefault()">
+    @if (selected(); as user) {
+      <h2 id="change-role-title">{{ user.role === 'learner' ? 'Assign role' : 'Change role' }}</h2>
+      <p>{{ user.name || user.email || user.id }}</p>
+      <p class="muted">Current role: {{ labels[user.role] }} · Scope: {{ tenant() }}</p>
+      <form (submit)="save($event)"><fieldset [disabled]="saving()">
+        <label for="new-role">New role</label><select id="new-role" #roleSelect [value]="role()" (change)="role.set($any(roleSelect.value))">
+          @for (definition of page()?.catalog ?? []; track definition.id) { <option [value]="definition.id">{{ definition.name }}</option> }
+        </select>
+        <label for="role-reason">Reason (optional)</label><textarea id="role-reason" name="reason" maxlength="500" rows="3"></textarea>
+        @if (role() === 'learner') { <p class="notice">Staff access will be revoked. Existing learner access and history are retained.</p> }
+        @if (role() === 'administrator') { <p class="notice">This grants the ability to manage users, licenses and other staff roles for this tenant.</p> }
+        @if (mutationError()) { <p class="notice error" role="alert">{{ mutationError() }}</p> }
+        <div class="dialog-actions"><button class="secondary" type="button" (click)="close()">Cancel</button><button type="submit" [disabled]="role() === user.role || saving()">{{ role() === 'learner' ? 'Revoke staff role' : 'Save role' }}</button></div>
+      </fieldset></form>
+    }
+  </dialog>
+</main>

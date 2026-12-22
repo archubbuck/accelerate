@@ -1,6 +1,6 @@
 {
   "name": "@acceleratorsdk/react",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Accelerate — React bindings and standalone styled components from the shared UI catalog.",
   "keywords": [
     "accelerate",
@@ -76,7 +76,7 @@
   "dependencies": {
     "@acceleratorsdk/identity": "0.5.8",
     "@acceleratorsdk/config": "0.1.0",
-    "@acceleratorsdk/ui": "0.4.0",
+    "@acceleratorsdk/ui": "0.4.1",
     "@acceleratorsdk/http": "0.3.8",
     "@acceleratorsdk/observability": "0.1.0"
   },

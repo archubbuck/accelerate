@@ -1,0 +1,17 @@
+.roster-filters, .roster-filters form { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem 1rem; }
+.roster-filters { margin: 1rem 0; }
+.roster-filters > *, .roster-filters form > div { flex: 1 1 13rem; min-width: 0; }
+.roster-filters input, .roster-filters select { display: block; width: 100%; }
+.roster-table { padding: 0; margin: .6rem 0; }
+.roster-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.roster-table th, .roster-table td { text-align: left; padding: .65rem; overflow-wrap: anywhere; }
+.roster-table th:first-child { width: 54%; }
+.roster-table th span { display: block; font-weight: normal; font-size: .85rem; }
+.roster-table tbody tr { border-top: 1px solid var(--acc-border); }
+
+.roster-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+.roster-actions [aria-pressed="true"] { border-color: var(--acc-primary); }
+.learner-access { margin-top: .45rem; font-size: .85rem; font-weight: normal; }
+.learner-access summary { cursor: pointer; }
+.learner-access dl { margin: .4rem 0; }
+.learner-access dd { margin: 0 0 .4rem; }

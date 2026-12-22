@@ -1,0 +1,156 @@
+import { z } from "zod";
+
+const text = (max: number) => z.string().trim().max(max).refine(
+  (value) => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value),
+  "Use plain text without control characters.",
+);
+export const httpsUrl = z.url({ protocol: /^https$/ }).max(2048).refine((value) => {
+  const url = new URL(value);
+  return !url.username && !url.password;
+}, "Use an HTTPS URL without credentials.");
+export const destination = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("top") }),
+  z.object({ kind: z.literal("home") }),
+  z.object({ kind: z.literal("external"), url: httpsUrl }),
+]);
+const action = z.object({ label: text(40).min(1), destination });
+const media = z.object({
+  id: z.string().regex(/^(?:[a-z0-9-]{1,50}|[0-9a-f-]{36})$/),
+  alt: text(240),
+  x: z.number().min(0).max(1).default(0.5),
+  y: z.number().min(0).max(1).default(0.5),
+});
+export type MediaUse = z.infer<typeof media>;
+export type Destination = z.infer<typeof destination>;
+const span = z.object({
+  text: z.string().max(12000),
+  style: z.enum(["plain", "strong", "emphasis"]).default("plain"),
+  href: httpsUrl.optional(),
+});
+const rich = (total: number, max: number) => z.array(z.array(span).min(1).max(100)).max(max)
+  .refine((paragraphs) => paragraphs.flat().reduce((length, item) => length + item.text.length, 0) <= total,
+    `Use at most ${total} characters.`);
+export type RichText = z.infer<ReturnType<typeof rich>>;
+const record = z.object({ id: z.uuid(), status: z.enum(["draft", "included", "archived"]) });
+const seo = z.object({
+  title: text(80),
+  description: text(320),
+  canonical: httpsUrl.nullable(),
+  shareTitle: text(100),
+  shareDescription: text(300),
+  image: media.nullable(),
+  index: z.boolean().nullable(),
+});
+
+export const contentSchema = z.object({
+  schemaVersion: z.literal(1),
+  identity: z.object({
+    name: text(100), organization: text(100), description: text(200),
+    favicon: media.nullable(), logo: media.nullable(), alternateLogo: media.nullable(), shareImage: media.nullable(),
+  }),
+  header: z.object({
+    disclosure: text(220),
+    contact: z.object({ email: z.email().max(254), label: text(80) }).nullable(),
+    socials: z.array(z.object({
+      platform: z.enum(["LinkedIn", "Facebook", "Instagram"]), url: httpsUrl, name: text(80),
+    })).max(3).refine((items) => new Set(items.map(({ platform }) => platform)).size === items.length, "Use each platform once."),
+    home: action,
+    primary: action.nullable(),
+  }),
+  socialStrip: z.object({
+    profile: httpsUrl.nullable(),
+    profileLabel: text(80),
+    posts: z.array(record.extend({
+      author: text(100), date: z.iso.date(), caption: text(2000), url: httpsUrl,
+      avatar: media.nullable(), photo: media.nullable(),
+    })).max(30),
+  }),
+  about: z.object({
+    eyebrow: text(24), emphasis: text(75), heading: text(100), bio: rich(5000, 12),
+    portrait: media.nullable(), commitmentTitle: text(90),
+    commitments: z.array(record.extend({ text: text(300) })).max(24),
+  }),
+  topics: z.object({
+    eyebrow: text(100), heading: text(100),
+    items: z.array(record.extend({ label: text(60), body: rich(12000, 30) })).max(12),
+  }),
+  seo: z.object({ defaults: seo, home: seo }),
+}).superRefine((content, ctx) => {
+  const collections = [
+    ["socialStrip", "posts", content.socialStrip.posts],
+    ["about", "commitments", content.about.commitments],
+    ["topics", "items", content.topics.items],
+  ] as const;
+  for (const [section, field, records] of collections) {
+    if (new Set(records.map(({ id }) => id)).size !== records.length) {
+      ctx.addIssue({ code: "custom", path: [section, field], message: "Record IDs must be unique." });
+    }
+  }
+});
+
+export type Content = z.infer<typeof contentSchema>;
+export type RecordStatus = z.infer<typeof record>["status"];
+
+export function publicationContent(content: Content): Content {
+  const snapshot = structuredClone(content);
+  snapshot.socialStrip.posts = snapshot.socialStrip.posts.filter(included).slice(0, 5);
+  snapshot.about.commitments = snapshot.about.commitments.filter(included);
+  snapshot.topics.items = snapshot.topics.items.filter(included);
+  return snapshot;
+}
+
+function included(item: { status: RecordStatus }) {
+  return item.status === "included";
+}
+
+export function mediaUses(content: Content) {
+  return [
+    content.identity.favicon, content.identity.logo, content.identity.alternateLogo, content.identity.shareImage,
+    content.about.portrait, content.seo.defaults.image, content.seo.home.image,
+    ...content.socialStrip.posts.flatMap(({ avatar, photo }) => [avatar, photo]),
+  ].filter((value): value is MediaUse => value !== null);
+}
+
+export function publicMediaUses(content: Content) {
+  const identity = { ...content.identity, logo: null, alternateLogo: null };
+  return mediaUses({ ...content, identity });
+}
+
+export function publicationIssues(content: Content, origin: string) {
+  const issues: string[] = [];
+  if (!content.identity.name || !content.identity.organization) issues.push("Enter a website and organization name.");
+  if (!content.about.heading || !hasText(content.about.bio)) issues.push("Enter the About heading and biography.");
+  if (!content.about.portrait?.alt) issues.push("Select an About portrait and provide alternative text.");
+  if (content.about.commitments.length && !content.about.commitmentTitle) issues.push("Enter the commitments heading.");
+  if (content.about.commitments.some((item) => !item.text)) issues.push("Complete the included commitments.");
+  if (!content.topics.heading) issues.push("Enter a Topics heading.");
+  if (content.topics.items.some((item) => !item.label || !hasText(item.body))) issues.push("Complete the included topics.");
+  if (new Set(content.topics.items.map(({ label }) => label.toLowerCase())).size !== content.topics.items.length) {
+    issues.push("Give each included topic a distinct label.");
+  }
+  if (content.socialStrip.posts.some(({ author, caption, photo }) => !author || !caption || (photo && !photo.alt))) {
+    issues.push("Complete the included posts and provide alternative text for post photos.");
+  }
+  if ([content.seo.defaults.canonical, content.seo.home.canonical].some((url) => {
+    if (!url) return false;
+    const canonical = new URL(url);
+    return canonical.origin !== origin || canonical.pathname !== "/" || Boolean(canonical.hash || canonical.search);
+  })) {
+    issues.push("Keep canonical URLs on the configured homepage.");
+  }
+  return issues;
+}
+
+function hasText(value: RichText) {
+  return value.flat().some((item) => item.text.trim().length);
+}
+
+export function paragraphs(...values: string[]): RichText {
+  return values.map((text) => [{ text, style: "plain" }]);
+}
+
+export function hrefFor(value: Destination, preview = false) {
+  if (value.kind === "external") return value.url;
+  if (value.kind === "top") return "#top";
+  return preview ? "/admin/preview" : "/";
+}

@@ -1,0 +1,106 @@
+<dialog #dialog class="panel feedback-dialog" aria-labelledby="feedback-dialog-heading" aria-describedby="feedback-intro"
+  (cancel)="cancel($event)" (close)="close()">
+  <div class="dialog-heading">
+    <h2 id="feedback-dialog-heading">Share feedback</h2>
+    <button type="button" class="secondary dialog-close" aria-label="Close feedback form"
+      (click)="dialog.close()" [disabled]="saving()">×</button>
+  </div>
+  <p id="feedback-intro" class="muted">Our team reviews your feedback to improve the practice experience.</p>
+  <form #form (submit)="submit($event, dialog, form)">
+    <fieldset class="form-fields" [disabled]="saving()">
+      @if (context(); as linked) {
+        <div class="notice linked-context">
+          <strong>{{ typeLabels[linked.type] }} feedback</strong>
+          @switch (linked.type) {
+            @case ('question') { <span>{{ linked.trackName }} · Question {{ linked.position }}</span> }
+            @case ('readiness') { <span>{{ linked.trackName }} · {{ linked.date | date:'mediumDate' }}</span> }
+            @case ('resource') { <span>{{ linked.title }}</span> }
+            @case ('ticket') { <span>{{ linked.reference }} · {{ linked.subject }}</span> }
+          }
+        </div>
+        @if (linked.type === 'ticket') {
+          <p class="muted">Use the ticket conversation if you need a reply from support.</p>
+        }
+      } @else {
+        <label for="feedback-type">Feedback type</label>
+        <select #typeControl id="feedback-type" name="type" (change)="setType(typeControl.value); comment.setCustomValidity('')" autofocus>
+          @for (type of types(); track type[0]) { <option [value]="type[0]">{{ type[1] }}</option> }
+        </select>
+      }
+
+      <fieldset class="rating-field">
+        <legend>Satisfaction rating (1–5) @if (selectedType() !== 'platform') { <span class="muted">· Optional</span> }</legend>
+        <div class="rating-options">
+          @for (rating of ratings; track rating) {
+            <label class="star-option">
+              <input type="radio" name="rating" [value]="rating" [attr.aria-label]="rating + ' out of 5'"
+                [required]="selectedType() === 'platform'">
+              <span aria-hidden="true">★</span>
+            </label>
+          }
+          @if (selectedType() !== 'platform') {
+            <label class="no-rating"><input type="radio" name="rating" value="" checked> No rating</label>
+          }
+        </div>
+      </fieldset>
+
+      @if (selectedType() === 'platform') {
+        <label for="feedback-recommendation">How likely are you to recommend us? (0–10) <span class="muted">· Optional</span></label>
+        <input id="feedback-recommendation" name="recommendation" type="number" min="0" max="10" step="1">
+      }
+
+      <label for="feedback-classification">Issue classification <span class="muted">· Optional</span></label>
+      <select id="feedback-classification" name="classification">
+        <option value="">None</option>
+        @for (classification of classifications; track classification[0]) {
+          <option [value]="classification[0]">{{ classification[1] }}</option>
+        }
+      </select>
+
+      <label for="feedback-comment">Comments @if (selectedType() === 'platform') { <span class="muted">· Optional</span> }</label>
+      <textarea #comment id="feedback-comment" name="comment" rows="4" maxlength="2000" placeholder="Tell us more"
+        [required]="selectedType() !== 'platform'" (input)="comment.setCustomValidity('')"></textarea>
+
+      @if (canLinkExam()) {
+        <fieldset class="context-field">
+          <legend>Link a scored exam <span class="muted">· Optional</span></legend>
+          @if (exams().length) {
+            <div class="context-options">
+              <label class="context-option"><input type="radio" name="attempt" value="" checked> No linked exam</label>
+              @for (exam of exams(); track exam.id) {
+                <label class="context-option">
+                  <input type="radio" name="attempt" [value]="exam.id">
+                  <span>{{ tracksById().get(exam.track) ?? exam.track }}
+                    @if (exam.score != null) { · {{ exam.score }}/{{ exam.count }} }
+                    @if (exam.finishedAt) { <time class="muted" [attr.datetime]="exam.finishedAt">{{ exam.finishedAt | date:'medium' }}</time> }
+                  </span>
+                </label>
+              }
+            </div>
+          } @else {
+            <p class="muted context-empty">No scored exams available.</p>
+          }
+        </fieldset>
+      } @else if (canLinkReport()) {
+        <fieldset class="context-field">
+          <legend>Link a readiness report</legend>
+          <div class="context-options">
+            @for (report of reports(); track report.id) {
+              <label class="context-option">
+                <input type="radio" name="report" [value]="report.id" required>
+                <span>{{ tracksById().get(report.track) ?? report.track }}
+                  <time class="muted" [attr.datetime]="report.createdAt">{{ report.createdAt | date:'medium' }}</time>
+                </span>
+              </label>
+            }
+          </div>
+        </fieldset>
+      }
+    </fieldset>
+    @if (submitError()) { <p class="notice error" role="alert">{{ submitError() }}</p> }
+    <div class="feedback-actions">
+      <button type="button" class="secondary" (click)="dialog.close()" [disabled]="saving()">Cancel</button>
+      <button type="submit" [disabled]="saving()">{{ saving() ? 'Submitting…' : 'Submit feedback' }}</button>
+    </div>
+  </form>
+</dialog>
