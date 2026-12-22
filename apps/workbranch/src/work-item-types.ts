@@ -82,6 +82,11 @@ export function customFieldErrors(type: WorkItemType | undefined, values: Custom
   return errors;
 }
 
+/** The canvas saves without a form, so an item that still needs input has to open in the full editor. */
+export function needsFieldInput(type: WorkItemType | undefined, values: CustomValues): boolean {
+  return Object.keys(customFieldErrors(type, values)).length > 0;
+}
+
 export function typeDefinitionError(
   type: WorkItemType, types: WorkItemType[], itemValues: readonly CustomValues[],
 ): string {

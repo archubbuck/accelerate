@@ -62,6 +62,20 @@ export class BoardStore {
     return '';
   }
 
+  setParent(childId: string, parentId: string): boolean {
+    const board = this.store.getSnapshot();
+    const child = board.items.find(item => item.id === childId);
+    if (!child || (parentId && !parentOptions(board.items, childId).some(item => item.id === parentId))) return false;
+    if (child.parentId === parentId) return true;
+
+    this.store.update(current => ({
+      ...current,
+      items: current.items.map(item => item.id === childId ? { ...item, parentId } : item),
+    }));
+    this.logger.info(parentId ? 'Work item parent changed' : 'Work item parent removed');
+    return true;
+  }
+
   move(id: string, position: Point): void {
     this.store.update(board => ({
       ...board,
