@@ -34,6 +34,8 @@ jobs:
         with:
           name: accelerate-design-mcp-browser
           path: packages/design-mcp/coverage/browser
+      - name: Verify UI inventory and server-backed tables in both frameworks
+        run: node tools/verification/table-adoption/run.mjs
       - name: Audit package artifacts
         run: pnpm registry:audit
       - name: Verify all npm package archives

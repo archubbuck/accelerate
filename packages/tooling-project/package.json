@@ -27,5 +27,12 @@
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
+  },
+  "bin": {
+    "accelerate-ui-inventory": "./dist/ui-inventory-cli.mjs"
+  },
+  "dependencies": {
+    "@accelerate/tooling-ast": "0.1.0",
+    "typescript": "~5.8.3"
   }
 }

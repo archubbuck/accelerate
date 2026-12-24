@@ -86,7 +86,7 @@ export class AccFieldControl {
 }
 
 export * from "./catalog.js";
-export { AccDataTable } from "./managed-data-table.js";
+export { AccDataTable, AccServerDataTable } from "./managed-data-table.js";
 export { AccChartPlot } from "./chart-plot.js";
 
 export { AccAnnotationToolbar } from "./annotation-toolbar.js";

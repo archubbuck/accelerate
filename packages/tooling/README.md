@@ -4,7 +4,7 @@ Scaffolding, agent operations, AST tools and developer presets.
 
 Install with `npm install @acceleratorsdk/tooling`. See the [Accelerate SDK catalog](https://www.npmjs.com/package/@acceleratorsdk/sdk) for the other packages.
 
-Run `npx --package @acceleratorsdk/tooling create-accelerate --help` to use the existing scaffolding CLI. The CLI still accepts existing catalog IDs.
+Run `npx --package @acceleratorsdk/tooling create-accelerate --help` to use the existing scaffolding CLI. The CLI still accepts existing catalog IDs. Use `accelerate-ui-inventory` to identify tables in an existing app. See the [UI adoption guide](../../docs/ui-adoption.md).
 
 ## Import migration
 
